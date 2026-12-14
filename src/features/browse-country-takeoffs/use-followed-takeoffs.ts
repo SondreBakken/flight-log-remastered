@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { fetchFollowedTakeoffs } from './fetch-followed-takeoffs'
 
 // Only `signed-in` is a known follow state; every other kind is a reason a row has none to show.
@@ -19,9 +19,14 @@ export type FollowedTakeoffs = {
 // entries for this countryId go into the set.
 export function useFollowedTakeoffs(countryId: number): FollowedTakeoffs {
   const [state, setState] = useState<FollowedTakeoffsState>({ kind: 'loading' })
+  // Toggles made since the latest read started: that read may have been answered from before
+  // them, so its answer is laid under them rather than over them.
+  const marksSinceReadStartedRef = useRef(new Map<number, boolean>())
 
   useEffect(() => {
     let cancelled = false
+    const marks = marksSinceReadStartedRef.current
+    marks.clear()
 
     fetchFollowedTakeoffs().then(
       (result) => {
@@ -33,6 +38,10 @@ export function useFollowedTakeoffs(countryId: number): FollowedTakeoffs {
         const followedTakeoffIds = new Set(
           result.takeoffs.filter((takeoff) => takeoff.countryId === countryId).map((takeoff) => takeoff.takeoffId),
         )
+        for (const [takeoffId, followed] of marks) {
+          if (followed) followedTakeoffIds.add(takeoffId)
+          else followedTakeoffIds.delete(takeoffId)
+        }
         setState({ kind: 'signed-in', followedTakeoffIds })
       },
       () => {
@@ -46,8 +55,10 @@ export function useFollowedTakeoffs(countryId: number): FollowedTakeoffs {
   }, [countryId])
 
   // Keeps the shared set in step with a successful row action, so a row that remounts (name
-  // filter, MAX_RENDERED_RESULTS cut) seeds its button from the new state, not the fetched one.
+  // filter, MAX_RENDERED_RESULTS cut) gets its button's isFollowed from the new state, not the
+  // fetched one.
   const markFollowed = useCallback((takeoffId: number, followed: boolean) => {
+    marksSinceReadStartedRef.current.set(takeoffId, followed)
     setState((current) => {
       if (current.kind !== 'signed-in') return current
       const followedTakeoffIds = new Set(current.followedTakeoffIds)

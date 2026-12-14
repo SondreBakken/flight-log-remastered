@@ -30,7 +30,7 @@ sequenceDiagram
 
 | Element | Path |
 |---|---|
-| Viewer | src/components/follow-button/actions.ts:32 |
+| Viewer | src/components/follow-button/actions.ts:34 |
 | Session | src/lib/auth/current-user.ts |
 | Flightlog | src/components/follow-button/lookup-follow-name.ts |
 | Follow | src/lib/follows/follow-pilot.ts |

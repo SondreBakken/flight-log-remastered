@@ -1,5 +1,6 @@
 'use server'
 
+import { refresh } from 'next/cache'
 import { getDb } from '@/lib/db/client'
 import { getCurrentUserId } from '@/lib/auth/current-user'
 import { followPilot } from '@/lib/follows/follow-pilot'
@@ -21,11 +22,12 @@ const UNFOLLOW_GENERIC_ERROR_MESSAGE = 'Something went wrong unfollowing this pi
 // actual re-derivation of who's asking, same rule as every other write in this app — a follow
 // row is always inserted under the caller's own session id, never a client-supplied one.
 //
-// No revalidatePath here, unlike comments' actions: a comment's delete/post changes what one
-// specific page (/flights/[tripId]) shows, but a follow button is rendered on five independent
-// pages with no single path to revalidate. The button already reflects the new state locally
-// (see index.tsx's own optimistic local state) — the next time any page resolves the viewer's
-// follow state server-side, it reads the row this just wrote.
+// Each action ends in refresh() rather than revalidatePath, unlike comments' actions: a follow
+// button is rendered on five independent pages with no single path to revalidate, and refresh()
+// re-renders whichever page the click came from without expiring any cache entry. That re-render
+// resolves the viewer's follow state again, so the page hands the button the row this just wrote
+// (see use-followed-state.ts for how the button shows it meanwhile). Cost: on /pilots/search the
+// re-render repeats the uncached search, once per successful toggle.
 //
 // The name stored on the row comes from a server-side flightlog.org lookup, never from the
 // client, and a failed or slow lookup stores null rather than failing the follow.
@@ -37,6 +39,7 @@ export async function followPilotAction(pilotId: PilotId): Promise<FollowActionR
   const result = await followPilot(getDb(), { userId, pilotId, name })
   if (result.kind === 'db-error') return { status: 'error', message: FOLLOW_GENERIC_ERROR_MESSAGE }
 
+  refresh()
   return { status: 'success' }
 }
 
@@ -47,6 +50,7 @@ export async function unfollowPilotAction(pilotId: PilotId): Promise<FollowActio
   const result = await unfollowPilot(getDb(), { userId, pilotId })
   if (result.kind === 'db-error') return { status: 'error', message: UNFOLLOW_GENERIC_ERROR_MESSAGE }
 
+  refresh()
   return { status: 'success' }
 }
 
@@ -70,6 +74,7 @@ export async function followTakeoffAction(takeoff: TakeoffRef): Promise<FollowAc
   })
   if (result.kind === 'db-error') return { status: 'error', message: FOLLOW_TAKEOFF_ERROR_MESSAGE }
 
+  refresh()
   return { status: 'success' }
 }
 
@@ -80,5 +85,6 @@ export async function unfollowTakeoffAction(takeoff: TakeoffRef): Promise<Follow
   const result = await unfollowTakeoff(getDb(), { userId, countryId: takeoff.countryId, takeoffId: takeoff.takeoffId })
   if (result.kind === 'db-error') return { status: 'error', message: UNFOLLOW_TAKEOFF_ERROR_MESSAGE }
 
+  refresh()
   return { status: 'success' }
 }

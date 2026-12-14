@@ -1,3 +1,4 @@
+import { Activity, createElement, type ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { useFollowedTakeoffs } from './use-followed-takeoffs'
@@ -77,5 +78,75 @@ describe('useFollowedTakeoffs', () => {
     act(() => result.current.markFollowed(9, true))
 
     expect(result.current.state).toEqual({ kind: 'signed-out' })
+  })
+})
+
+describe('useFollowedTakeoffs, a read that is overtaken by a toggle', () => {
+  function stubReadsAnsweredByHand() {
+    const answers: Array<(takeoffIds: number[]) => void> = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            answers.push((takeoffIds) =>
+              resolve(new Response(JSON.stringify({ takeoffs: takeoffIds.map((takeoffId) => ({ countryId: 160, takeoffId })) }), { status: 200 })),
+            )
+          }),
+      ),
+    )
+    return answers
+  }
+
+  function renderInActivity() {
+    let mode: 'visible' | 'hidden' = 'visible'
+    // ActivityProps requires children in props, which createElement's overloads only accept there.
+    // eslint-disable-next-line react/no-children-prop
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(Activity, { mode, children })
+    const rendered = renderHook(() => useFollowedTakeoffs(160), { wrapper })
+    return {
+      ...rendered,
+      setMode(next: 'visible' | 'hidden') {
+        mode = next
+        rendered.rerender()
+      },
+    }
+  }
+
+  it('keeps a toggle made while a later read was pending, and drops it once a newer read starts', async () => {
+    const answers = stubReadsAnsweredByHand()
+    const { result, setMode } = renderInActivity()
+    await act(async () => answers[0]([5]))
+    await waitFor(() => expect(result.current.state).toEqual({ kind: 'signed-in', followedTakeoffIds: new Set([5]) }))
+
+    setMode('hidden')
+    setMode('visible')
+    await waitFor(() => expect(answers).toHaveLength(2))
+    act(() => result.current.markFollowed(9, true))
+    await act(async () => answers[1]([5]))
+
+    expect(result.current.state).toEqual({ kind: 'signed-in', followedTakeoffIds: new Set([5, 9]) })
+
+    setMode('hidden')
+    setMode('visible')
+    await waitFor(() => expect(answers).toHaveLength(3))
+    await act(async () => answers[2]([5]))
+
+    expect(result.current.state).toEqual({ kind: 'signed-in', followedTakeoffIds: new Set([5]) })
+  })
+
+  it('replays an unfollow over a later read that still lists the takeoff', async () => {
+    const answers = stubReadsAnsweredByHand()
+    const { result, setMode } = renderInActivity()
+    await act(async () => answers[0]([5]))
+    await waitFor(() => expect(result.current.state.kind).toBe('signed-in'))
+
+    setMode('hidden')
+    setMode('visible')
+    await waitFor(() => expect(answers).toHaveLength(2))
+    act(() => result.current.markFollowed(5, false))
+    await act(async () => answers[1]([5]))
+
+    expect(result.current.state).toEqual({ kind: 'signed-in', followedTakeoffIds: new Set() })
   })
 })
