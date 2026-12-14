@@ -1,13 +1,15 @@
-import { vi } from 'vitest'
+import { vi, type Mock } from 'vitest'
 import { MapLibreMap } from 'maplibre-gl'
 
 // Stand-ins for `new MapLibreMap(...)` in a jsdom test that mocks `maplibre-gl` with
 // `MapLibreMap: vi.fn()`. The mock implementation is a real `function`, not an arrow: only a
 // `function` supports `new`.
-export function makeMapConstructionThrow(message: string): void {
+export function makeMapConstructionThrow(message: string): Error {
+  const thrown = new Error(message)
   vi.mocked(MapLibreMap).mockImplementation(function MapConstructionFailure() {
-    throw new Error(message)
+    throw thrown
   } as unknown as typeof MapLibreMap)
+  return thrown
 }
 
 // Only the calls the three maps make before any style loads: `isStyleLoaded` answers false, so
@@ -23,4 +25,10 @@ export function makeMapConstructionSucceed(): void {
       isStyleLoaded: vi.fn(() => false),
     })
   } as unknown as typeof MapLibreMap)
+}
+
+// The maps built so far, read back from the `MapLibreMap: vi.fn()` mock that
+// `makeMapConstructionSucceed` fills in.
+export function constructedMaps(): Array<{ remove: Mock; off: Mock }> {
+  return vi.mocked(MapLibreMap).mock.instances as unknown as Array<{ remove: Mock; off: Mock }>
 }

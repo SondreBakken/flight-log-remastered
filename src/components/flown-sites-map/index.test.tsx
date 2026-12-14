@@ -2,7 +2,7 @@ import { Activity } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MapLibreMap } from 'maplibre-gl'
-import { makeMapConstructionSucceed, makeMapConstructionThrow } from '@/lib/testing/map-construction'
+import { constructedMaps, makeMapConstructionSucceed, makeMapConstructionThrow } from '@/lib/testing/map-construction'
 import { FlownSitesMap } from './index'
 import type { FlownSiteMarker } from './build-flown-sites-geojson'
 
@@ -59,10 +59,7 @@ describe('FlownSitesMap when the map cannot be constructed', () => {
   })
 
   it('logs the very error object the constructor threw', () => {
-    const thrown = new Error('Failed to initialize WebGL')
-    vi.mocked(MapLibreMap).mockImplementation(function () {
-      throw thrown
-    })
+    const thrown = makeMapConstructionThrow('Failed to initialize WebGL')
 
     renderBesideLogbook()
 
@@ -98,10 +95,6 @@ describe('FlownSitesMap when the map cannot be constructed', () => {
 })
 
 describe('FlownSitesMap when the data is refreshed', () => {
-  function constructedMaps() {
-    return vi.mocked(MapLibreMap).mock.instances as unknown as Array<{ remove: ReturnType<typeof vi.fn> }>
-  }
-
   function constructorBounds(call: number) {
     const options = vi.mocked(MapLibreMap).mock.calls[call]![0]
     return options.bounds as { contains: (lngLat: [number, number]) => boolean }

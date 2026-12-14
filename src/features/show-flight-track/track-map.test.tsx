@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MapLibreMap } from 'maplibre-gl'
 import type { ScoringGeometryKind, Track, TrackPoint } from '@/lib/flightlog/types'
-import { makeMapConstructionSucceed, makeMapConstructionThrow } from '@/lib/testing/map-construction'
+import { constructedMaps, makeMapConstructionSucceed, makeMapConstructionThrow } from '@/lib/testing/map-construction'
 import { SCORING_KINDS } from './scoring-overlay'
 import { TrackHoverView } from './track-hover-view'
 import { TrackMap } from './track-map'
@@ -106,21 +106,11 @@ describe('TrackHoverView when the data is refreshed', () => {
     distance_open: { shape: 'line', kind: 'distance_open', name: 'Open distance', distanceKm: 12, turnpointIndices: [0, 1, 2] },
   }
 
-  type FakeMap = { remove: ReturnType<typeof vi.fn>; off: ReturnType<typeof vi.fn> }
-
-  function constructedMaps() {
-    return vi.mocked(MapLibreMap).mock.instances as unknown as FakeMap[]
-  }
-
-  function copyOf<T>(value: T): T {
-    return structuredClone(value)
-  }
-
   it('keeps the map and its overlay when points and scoring arrive as equal copies', () => {
     makeMapConstructionSucceed()
     const { rerender } = render(<TrackHoverView points={POINTS} scoring={OPEN_DISTANCE} />)
 
-    rerender(<TrackHoverView points={copyOf(POINTS)} scoring={copyOf(OPEN_DISTANCE)} />)
+    rerender(<TrackHoverView points={structuredClone(POINTS)} scoring={structuredClone(OPEN_DISTANCE)} />)
 
     expect(vi.mocked(MapLibreMap)).toHaveBeenCalledTimes(1)
     expect(constructedMaps()[0]!.remove).not.toHaveBeenCalled()
@@ -140,7 +130,7 @@ describe('TrackHoverView when the data is refreshed', () => {
   it('removes the map once on unmount after an equal-content rerender', () => {
     makeMapConstructionSucceed()
     const { rerender, unmount } = render(<TrackHoverView points={POINTS} scoring={OPEN_DISTANCE} />)
-    rerender(<TrackHoverView points={copyOf(POINTS)} scoring={copyOf(OPEN_DISTANCE)} />)
+    rerender(<TrackHoverView points={structuredClone(POINTS)} scoring={structuredClone(OPEN_DISTANCE)} />)
 
     unmount()
 
@@ -151,7 +141,7 @@ describe('TrackHoverView when the data is refreshed', () => {
     makeMapConstructionSucceed()
     const inActivity = (mode: 'visible' | 'hidden') => (
       <Activity mode={mode}>
-        <TrackHoverView points={copyOf(POINTS)} scoring={copyOf(OPEN_DISTANCE)} />
+        <TrackHoverView points={structuredClone(POINTS)} scoring={structuredClone(OPEN_DISTANCE)} />
       </Activity>
     )
     const { rerender } = render(inActivity('visible'))

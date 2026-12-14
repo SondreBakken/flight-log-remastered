@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import type { MapMouseEvent } from 'maplibre-gl'
 import { MapLibreMap, Popup } from 'maplibre-gl'
-import { makeMapConstructionSucceed, makeMapConstructionThrow } from '@/lib/testing/map-construction'
+import { constructedMaps, makeMapConstructionSucceed, makeMapConstructionThrow } from '@/lib/testing/map-construction'
 import { buildSitePopupContent, TakeoffsMap, TakeoffsMapLegend, unclusteredCategoryFilter, wireSitePopups } from './index'
 import { UNCLUSTERED_NONE_LAYER_ID } from './site-layer-ids'
 import type { TakeoffsMapData } from './build-takeoffs-geojson'
@@ -18,12 +18,10 @@ import type { TakeoffsMapData } from './build-takeoffs-geojson'
 // browser script (scripts/verify-sites-map.mts) is still what proves the map actually renders
 // these, but a green `pnpm run check` should not depend on remembering to run that by hand.
 
+// maplibre-gl is CommonJS, so the module's named exports are listed here rather than spread.
 vi.mock('maplibre-gl', async (importOriginal) => {
   const actual = await importOriginal<typeof import('maplibre-gl')>()
   return {
-    ...actual,
-    // maplibre-gl is CommonJS, so `...actual` carries no named exports: the ones TakeoffsMap
-    // imports are listed here.
     LngLatBounds: actual.LngLatBounds,
     MapLibreMap: vi.fn(),
     NavigationControl: vi.fn(),
@@ -284,10 +282,6 @@ describe('TakeoffsMap', () => {
   })
 
   describe('when the data is refreshed', () => {
-    function constructedMaps() {
-      return vi.mocked(MapLibreMap).mock.instances as unknown as Array<{ remove: ReturnType<typeof vi.fn> }>
-    }
-
     it('keeps the map when a new array holds equal content for the same country', () => {
       makeMapConstructionSucceed()
       const { rerender } = render(<TakeoffsMap takeoffs={LOCATED} countryId={160} />)
