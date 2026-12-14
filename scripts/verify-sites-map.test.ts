@@ -68,7 +68,11 @@ vi.mock('playwright', () => {
           calls().clicks += 1
           if (!hydrated) return
           document.body.insertAdjacentHTML('beforeend', '<canvas class="maplibregl-canvas"></canvas>')
-          if (url.includes('__verifyMap')) window_.__takeoffsMap = { isSourceLoaded: (id: string) => id === 'takeoff-sites' }
+          if (url.includes('__verifyMap')) window_.__takeoffsMap = {
+              style: {},
+              getSource: (id: string) => (id === 'takeoff-sites' ? {} : undefined),
+              isSourceLoaded: (id: string) => id === 'takeoff-sites',
+            }
         },
       }),
       waitForSelector: async (selector: string) => {
