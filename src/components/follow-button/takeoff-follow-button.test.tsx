@@ -1,3 +1,4 @@
+import { Activity } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { TakeoffFollowButton } from './takeoff-follow-button'
@@ -167,5 +168,104 @@ describe('TakeoffFollowButton, when the action call rejects', () => {
     } finally {
       consoleError.mockRestore()
     }
+  })
+})
+
+describe('TakeoffFollowButton follows the server state', () => {
+  const button = () => screen.getByRole<HTMLButtonElement>('button')
+  const renderButton = (isFollowed: boolean, onChange?: (followed: boolean) => void) => (
+    <TakeoffFollowButton {...TAKEOFF} isFollowed={isFollowed} isSignedIn onChange={onChange} />
+  )
+  const inActivity = (mode: 'visible' | 'hidden', isFollowed: boolean, onChange?: (followed: boolean) => void) => (
+    <Activity mode={mode}>{renderButton(isFollowed, onChange)}</Activity>
+  )
+
+  it.each([
+    { from: true, to: false, label: 'Follow', pressed: 'false' },
+    { from: false, to: true, label: 'Following', pressed: 'true' },
+  ])('follows a changed isFollowed prop from $from to $to', ({ from, to, label, pressed }) => {
+    const { rerender } = render(renderButton(from))
+
+    rerender(renderButton(to))
+
+    expect(button().textContent).toBe(label)
+    expect(button().getAttribute('aria-pressed')).toBe(pressed)
+  })
+
+  it('shows the server value after unfollow, then a follow elsewhere, then return (A, B, A)', async () => {
+    mockUnfollowTakeoffAction.mockResolvedValue({ status: 'success' })
+    const { rerender } = render(renderButton(true))
+    fireEvent.click(button())
+    await screen.findByText('Follow')
+    await waitFor(() => expect(button().disabled).toBe(false))
+
+    rerender(renderButton(false))
+    rerender(renderButton(true))
+
+    expect(button().textContent).toBe('Following')
+  })
+
+  it('keeps the toggled label once the button is enabled again and the prop has not changed', async () => {
+    mockUnfollowTakeoffAction.mockResolvedValue({ status: 'success' })
+    render(renderButton(true))
+    fireEvent.click(button())
+
+    await waitFor(() => expect(button().disabled).toBe(false))
+
+    expect(button().textContent).toBe('Follow')
+  })
+
+  it('shows the newest server value when the prop changes while the action is pending and it succeeds', async () => {
+    let resolveAction!: (result: { status: 'success' }) => void
+    mockFollowTakeoffAction.mockReturnValue(new Promise((resolve) => (resolveAction = resolve)))
+    const { rerender } = render(renderButton(false))
+    fireEvent.click(button())
+
+    rerender(renderButton(true))
+    resolveAction({ status: 'success' })
+
+    await waitFor(() => expect(button().disabled).toBe(false))
+    expect(button().textContent).toBe('Following')
+  })
+
+  it('shows the error and the newest server value when the prop changes while the action is pending and it fails', async () => {
+    let resolveAction!: (result: { status: 'error'; message: string }) => void
+    mockFollowTakeoffAction.mockReturnValue(new Promise((resolve) => (resolveAction = resolve)))
+    const { rerender } = render(renderButton(false))
+    fireEvent.click(button())
+
+    rerender(renderButton(true))
+    resolveAction({ status: 'error', message: 'nope' })
+
+    await screen.findByText('nope')
+    expect(button().textContent).toBe('Following')
+  })
+
+  it('keeps the server value after a toggle confirmed while the page was hidden, and still calls onChange', async () => {
+    const onChange = vi.fn()
+    let resolveAction!: (result: { status: 'success' }) => void
+    mockUnfollowTakeoffAction.mockReturnValue(new Promise((resolve) => (resolveAction = resolve)))
+    const { rerender } = render(inActivity('visible', true, onChange))
+    fireEvent.click(button())
+
+    rerender(inActivity('hidden', true, onChange))
+    resolveAction({ status: 'success' })
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith(false))
+    rerender(inActivity('visible', true, onChange))
+
+    expect(button().textContent).toBe('Following')
+  })
+
+  it('keeps the server value after a toggle confirmed before the page was hidden', async () => {
+    mockUnfollowTakeoffAction.mockResolvedValue({ status: 'success' })
+    const { rerender } = render(inActivity('visible', true))
+    fireEvent.click(button())
+    await screen.findByText('Follow')
+    await waitFor(() => expect(button().disabled).toBe(false))
+
+    rerender(inActivity('hidden', true))
+    rerender(inActivity('visible', true))
+
+    expect(button().textContent).toBe('Following')
   })
 })
