@@ -237,7 +237,7 @@ describe('TakeoffsMap', () => {
 
   it('shows the message and no legend when construction throws', () => {
     const consoleError = silenceConsoleError()
-    makeMapConstructionThrow(vi.mocked(MapLibreMap), 'Failed to initialize WebGL')
+    makeMapConstructionThrow('Failed to initialize WebGL')
 
     render(<TakeoffsMap takeoffs={LOCATED} countryId={160} legend={legend} />)
 
@@ -248,7 +248,7 @@ describe('TakeoffsMap', () => {
   })
 
   it('shows the legend and no message when construction succeeds', () => {
-    makeMapConstructionSucceed(vi.mocked(MapLibreMap))
+    makeMapConstructionSucceed()
 
     render(<TakeoffsMap takeoffs={LOCATED} countryId={160} legend={legend} />)
 
@@ -261,7 +261,7 @@ describe('TakeoffsMap', () => {
     ['a passed className', 'h-64 w-full', 'h-64 w-full'],
   ])('keeps the map size classes on the placeholder: %s', (_label, className, expected) => {
     const consoleError = silenceConsoleError()
-    makeMapConstructionThrow(vi.mocked(MapLibreMap), 'Failed to initialize WebGL')
+    makeMapConstructionThrow('Failed to initialize WebGL')
 
     render(<TakeoffsMap takeoffs={LOCATED} countryId={160} className={className} />)
 

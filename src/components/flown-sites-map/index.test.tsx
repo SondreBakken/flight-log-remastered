@@ -39,7 +39,7 @@ describe('FlownSitesMap when the map cannot be constructed', () => {
   it.each(['Failed to initialize WebGL', '{"message":"Failed to initialize WebGL"}'])(
     'keeps the page and shows the message for %s',
     (message) => {
-      makeMapConstructionThrow(vi.mocked(MapLibreMap), message)
+      makeMapConstructionThrow(message)
 
       renderBesideLogbook()
 
@@ -49,7 +49,7 @@ describe('FlownSitesMap when the map cannot be constructed', () => {
   )
 
   it('treats an error unrelated to WebGL the same and logs the original error', () => {
-    makeMapConstructionThrow(vi.mocked(MapLibreMap), "Invalid type: 'container' must be a String or HTMLElement.")
+    makeMapConstructionThrow("Invalid type: 'container' must be a String or HTMLElement.")
 
     renderBesideLogbook()
 
@@ -72,7 +72,7 @@ describe('FlownSitesMap when the map cannot be constructed', () => {
     ['the default', undefined, 'h-[60vh] w-full'],
     ['a passed className', 'h-64 w-full', 'h-64 w-full'],
   ])('keeps the map size classes on the placeholder: %s', (_label, className, expected) => {
-    makeMapConstructionThrow(vi.mocked(MapLibreMap), 'Failed to initialize WebGL')
+    makeMapConstructionThrow('Failed to initialize WebGL')
 
     renderBesideLogbook(className)
 
@@ -82,7 +82,7 @@ describe('FlownSitesMap when the map cannot be constructed', () => {
   })
 
   it('constructs once and does not retry on re-render', () => {
-    makeMapConstructionThrow(vi.mocked(MapLibreMap), 'Failed to initialize WebGL')
+    makeMapConstructionThrow('Failed to initialize WebGL')
 
     const { rerender } = renderBesideLogbook()
     rerender(
