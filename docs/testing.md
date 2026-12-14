@@ -125,7 +125,7 @@ user and a single-use magic-link token straight into the app's Postgres (`DATABA
 opens Better Auth's own `/api/auth/magic-link/verify` URL in the page, which sets the real session
 cookie. No email is sent. The script then writes/clears that user's rows in the same database's
 `follows` table between scenarios. See the module doc comment at the top of
-`scripts/verify-feed.mts` for the full mechanism. It checks row navigation by clicking the Track cell of a tracked row and waiting for a `/flights/<id>` URL, and reads the rows through `scripts/lib/feed-rows.ts`, which `scripts/verify-feed.test.ts` runs against the real `FeedEntryRow`. It needs `DATABASE_URL` in its own Node process,
+`scripts/verify-feed.mts` for the full mechanism. It checks row navigation by clicking the Track cell of a tracked row and waiting for a `/flights/<id>` URL, and reads the rows through `scripts/lib/feed-rows.ts`, which `scripts/verify-feed.test.ts` runs against the real `FeedEntryRow`. Its three page waits are the predicates in `scripts/lib/feed-settle.ts`. They look inside `main` only, because the app streams the feed and React first writes it into a hidden container outside `main`; `scripts/verify-feed.test.ts` renders the app's components into both places and runs each predicate from its own source, as Playwright does. `scripts/verify-feed-run.test.ts` runs the whole script against a stand-in browser and database. Scenario 4 reports every failed request except its own stubbed 502 for pilot 555555, so a failed request for the working pilot is named in the output. It can still fail when flightlog.org does not answer. It needs `DATABASE_URL` in its own Node process,
 pointing at the same database as the running app, so run it with:
 
 ```bash
