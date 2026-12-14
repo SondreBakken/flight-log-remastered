@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { AccountForm } from './account-form'
+import { renderInErrorBoundary } from '@/lib/testing/error-boundary'
 
 const mockSaveDisplayName = vi.fn()
 
@@ -94,6 +95,40 @@ describe('AccountForm saving', () => {
     expect(screen.getByLabelText('Display name')).toBeTruthy()
     expect(onSaved).not.toHaveBeenCalled()
   })
+})
+
+describe('AccountForm failed submits', () => {
+  it('shows an inline error, keeps the typed name and re-enables Save when the action rejects', async () => {
+    mockSaveDisplayName.mockRejectedValue(new TypeError('Failed to fetch'))
+    const onSaved = vi.fn()
+    renderInErrorBoundary(<AccountForm initialDisplayName="Alex" onSaved={onSaved} />)
+
+    fireEvent.click(screen.getByRole('button', { name: EDIT_NAME }))
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Sam' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await screen.findByText('Something went wrong. Try again.')
+    expect(screen.queryByText('boundary')).toBeNull()
+    expect(screen.getByLabelText('Display name')).toHaveProperty('value', 'Sam')
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false)
+    expect(onSaved).not.toHaveBeenCalled()
+  })
+
+  it.each(['Sam', 'Sam Jones the Third', 'x'.repeat(300), ''])(
+    'keeps the typed name %j when the action returns an error, and calls the action once',
+    async (typed) => {
+      mockSaveDisplayName.mockResolvedValue({ status: 'error', message: 'Too long.' })
+      render(<AccountForm initialDisplayName="Alex" />)
+
+      fireEvent.click(screen.getByRole('button', { name: EDIT_NAME }))
+      fireEvent.change(screen.getByLabelText('Display name'), { target: { value: typed } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      await screen.findByText('Too long.')
+      expect(screen.getByLabelText('Display name')).toHaveProperty('value', typed)
+      expect(mockSaveDisplayName).toHaveBeenCalledTimes(1)
+    },
+  )
 })
 
 describe('AccountForm focus', () => {

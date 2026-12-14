@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { ConfirmPilotVerificationForm } from './confirm-pilot-verification-form'
+import { renderInErrorBoundary } from '@/lib/testing/error-boundary'
 
 const mockConfirmPilotVerificationAction = vi.fn()
 
@@ -46,6 +47,30 @@ describe('ConfirmPilotVerificationForm', () => {
     // Settle pending effects so a late second call would be caught.
     await act(async () => {})
     expect(onConfirmed).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows an inline error and keeps the typed code when the action rejects', async () => {
+    const onConfirmed = vi.fn()
+    mockConfirmPilotVerificationAction.mockRejectedValue(new TypeError('Failed to fetch'))
+
+    renderInErrorBoundary(<ConfirmPilotVerificationForm onConfirmed={onConfirmed} />)
+    fillAndSubmit('000000')
+
+    await screen.findByText('Something went wrong. Try again.')
+    expect(screen.queryByText('boundary')).toBeNull()
+    expect(screen.getByLabelText('Verification code')).toHaveProperty('value', '000000')
+    expect(onConfirmed).not.toHaveBeenCalled()
+  })
+
+  it('keeps the typed code when the action returns an error, and calls the action once', async () => {
+    mockConfirmPilotVerificationAction.mockResolvedValue({ status: 'error', message: 'Wrong code.' })
+
+    render(<ConfirmPilotVerificationForm />)
+    fillAndSubmit('000000')
+
+    await screen.findByText('Wrong code.')
+    expect(screen.getByLabelText('Verification code')).toHaveProperty('value', '000000')
+    expect(mockConfirmPilotVerificationAction).toHaveBeenCalledTimes(1)
   })
 
   it('does not call onConfirmed on mount, before any submission', () => {
