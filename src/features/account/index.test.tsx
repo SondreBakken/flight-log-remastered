@@ -260,6 +260,30 @@ describe('AccountSettings', () => {
     expect(mockRefresh).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps focus and typed text in the pilot id input when the display name save closes its form meanwhile', async () => {
+    let resolveSave: (result: { status: 'success' }) => void = () => {}
+    mockSaveDisplayName.mockReturnValue(new Promise((resolve) => (resolveSave = resolve)))
+
+    const { rerender } = await renderAccountSettings()
+
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Alex' } })
+    fireEvent.click(within(formOf('Display name')).getByRole('button', { name: 'Save' }))
+    await vi.waitFor(() => expect(mockSaveDisplayName).toHaveBeenCalledTimes(1))
+
+    screen.getByLabelText('flightlog.org pilot id').focus()
+    fireEvent.change(screen.getByLabelText('flightlog.org pilot id'), { target: { value: '126' } })
+    resolveSave({ status: 'success' })
+    await vi.waitFor(() => expect(mockRefresh).toHaveBeenCalledTimes(1))
+
+    // router.refresh() re-renders the server component; simulate it with the saved name.
+    mockGetProfile.mockResolvedValue({ displayName: 'Alex', flightlogPilotId: null })
+    rerender(await AccountSettings())
+    await screen.findByRole('button', { name: 'Edit display name' })
+
+    expect(document.activeElement).toBe(screen.getByLabelText('flightlog.org pilot id'))
+    expect(screen.getByLabelText('flightlog.org pilot id')).toHaveProperty('value', '126')
+  })
+
   it('tells the site nav the verification may have changed after each refresh', async () => {
     const onChanged = vi.fn()
     const stop = subscribeOwnVerificationChanged(onChanged)

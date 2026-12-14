@@ -101,3 +101,58 @@ describe('EditableValueRow toggle mode', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit it' }))
   })
 })
+
+describe('EditableValueRow focus on close', () => {
+  function Row({ showForm }: { showForm: boolean }) {
+    return (
+      <>
+        <EditableValueRow
+          editLabel="Edit it"
+          isEditing={false}
+          label="Thing:"
+          onEdit={() => {}}
+          showForm={showForm}
+          value="v1"
+        >
+          <form>
+            <input aria-label="field" />
+          </form>
+        </EditableValueRow>
+        <input aria-label="other field" />
+      </>
+    )
+  }
+
+  it('leaves focus on a sibling input when a form open on mount closes', () => {
+    const { rerender } = render(<Row showForm />)
+    screen.getByLabelText('other field').focus()
+
+    rerender(<Row showForm={false} />)
+
+    expect(document.activeElement).toBe(screen.getByLabelText('other field'))
+  })
+
+  it('returns focus to the pencil when focus was inside a form open on mount that closes', () => {
+    const { rerender } = render(<Row showForm />)
+    screen.getByLabelText('field').focus()
+
+    rerender(<Row showForm={false} />)
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit it' }))
+  })
+
+  it.each([false, true])('leaves focus on a sibling input when an opened form closes (toggle %s)', (toggle) => {
+    render(
+      <>
+        <Harness toggle={toggle} />
+        <input aria-label="other field" />
+      </>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Edit it' }))
+    screen.getByLabelText('other field').focus()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+
+    expect(document.activeElement).toBe(screen.getByLabelText('other field'))
+  })
+})
