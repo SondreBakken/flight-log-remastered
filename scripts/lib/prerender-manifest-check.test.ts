@@ -50,9 +50,8 @@ function listPaths(root: string, relativePath: string): string[] {
   return out.stdout.split('\n').filter((line) => line !== '')
 }
 
-// Children are stamped before parents so stamping a directory is never undone by a later write.
 function stampTree(root: string, relativePath: string, seconds: number): void {
-  const paths = listPaths(root, relativePath).sort((a, b) => b.length - a.length)
+  const paths = listPaths(root, relativePath)
   for (const path of paths) utimesSync(join(root, path), seconds, seconds)
 }
 
@@ -127,8 +126,6 @@ describe('requireFreshPrerenderManifest', () => {
   it.each(SOURCE_ROOTS)('fails when %s is missing from the working tree', (missing) => {
     makeFullFixture()
     rmSync(missing, { recursive: true })
-    // Restamp every remaining root so only the missing root can trip the guard.
-    for (const source of SOURCE_ROOTS.filter((s) => s !== missing)) stampTree(process.cwd(), source, SOURCE_SECONDS)
     expect(() => requireFreshPrerenderManifest(failByThrowing)).toThrow(`${missing} missing from the working tree`)
   })
 })

@@ -125,8 +125,9 @@ export function requireFreshPrerenderManifest(fail: (message: string) => never):
     )
   }
 
-  // Checked after staleness: a deletion that empties a root is then reported as the stale build
-  // it is, and the missing-root message is reserved for a root that was already absent.
+  // Checked after staleness so a change inside a surviving root is reported as a stale build even
+  // when another root is absent. A root deleted after the build leaves no counted mtime, so only
+  // this check catches it.
   const missingRoots = findMissingSourceRoots()
   if (missingRoots.length > 0) {
     fail(
