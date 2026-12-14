@@ -116,8 +116,8 @@ afterEach(() => {
 
 describe('verify-sites-map.mts negative probe', () => {
   const NEVER_RENDERED: [string, Scenario][] = [
-    ['the Map button is never visible', { ...RENDERED, buttonWaitRejects: true, renderRejects: true }],
-    ['the Map click rejects', { ...RENDERED, clickRejects: true, renderRejects: true }],
+    ['the Map button is never visible', { ...RENDERED, buttonWaitRejects: true }],
+    ['the Map click rejects', { ...RENDERED, clickRejects: true }],
     ['the canvas wait rejects', { ...RENDERED, renderRejects: true }],
   ]
 
