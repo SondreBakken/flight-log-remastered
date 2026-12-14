@@ -14,8 +14,8 @@ import {
 import { user } from './auth-schema'
 
 // The SQL functions and the pilot-id trigger that guard profile_verifications and comments live
-// in the custom migration drizzle/0002_domain_functions.sql, not here: drizzle-kit does not model
-// functions or triggers.
+// in the custom migrations drizzle/0002_domain_functions.sql and 0005, not here: drizzle-kit does not
+// model functions or triggers.
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true })
 

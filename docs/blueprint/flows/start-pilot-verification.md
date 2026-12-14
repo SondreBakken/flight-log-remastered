@@ -56,5 +56,5 @@ sequenceDiagram
 | Profile | src/lib/profiles/get-profile.ts |
 | Flightlog | src/lib/flightlog/get-pilot-email.ts |
 | OTP code | src/lib/profiles/generate-otp-code.ts |
-| Verification issuance | drizzle/0002_domain_functions.sql |
+| Verification issuance | drizzle/0005_lock_profile_on_issue.sql |
 | Pilot verification | src/lib/profiles/issue-pilot-verification.ts, src/lib/email/send-verification-email.ts |

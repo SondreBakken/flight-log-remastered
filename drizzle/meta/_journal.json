@@ -36,6 +36,13 @@
       "when": 1794507508085,
       "tag": "0004_common_kat_farrell",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797274303638,
+      "tag": "0005_lock_profile_on_issue",
+      "breakpoints": true
     }
   ]
 }
