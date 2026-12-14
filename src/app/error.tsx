@@ -1,11 +1,11 @@
 'use client'
 
 import { RotateCw } from 'lucide-react'
+import type { ErrorInfo } from 'next/error'
 import { Callout } from '@/components/callout'
 
-type ErrorPageProps = {
+type ErrorPageProps = Pick<ErrorInfo, 'retry'> & {
   error: Error & { digest?: string }
-  retry: () => void
 }
 
 export default function ErrorPage({ error, retry }: ErrorPageProps) {

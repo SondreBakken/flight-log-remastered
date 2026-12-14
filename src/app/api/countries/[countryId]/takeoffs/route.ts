@@ -13,9 +13,8 @@ import { encodeTakeoffRow, type TakeoffRow } from './contract'
 // build output rather than trusting this comment.
 //
 // Measured, not assumed: the docs (generate-static-params.md) say Cache Components makes an
-// empty return here a build ERROR. For THIS route, on Next.js 16.3.8/Turbopack (and on the
-// release before it), that did not hold — returning `[]` built successfully with zero instances
-// prerendered, silently.
+// empty return here a build ERROR. For THIS route, on Next.js 16.3.8/Turbopack (and on 16.2), that did not hold —
+// returning `[]` built successfully with zero instances prerendered, silently.
 // check-takeoffs-prerender.mts is what actually catches that (asserted against a real build
 // with this function mutated to `return []`), not the build step itself.
 export async function generateStaticParams(): Promise<{ countryId: string }[]> {
