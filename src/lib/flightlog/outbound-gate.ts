@@ -55,9 +55,9 @@ export const REQUEST_GATE_MIN_SPACING_MS = 50
 export const REQUEST_GATE_TIMEOUT_MS = 8_000
 
 // One shared gate for every raw fetch() to flightlog.org — both the session mint and the
-// data request in http.ts are wrapped through this single instance today. Nothing enforces
-// that; a future raw fetch added to that file could bypass it — this only guarantees that
-// today's two call sites don't.
+// data request in http-core.ts are wrapped through this single instance. A bare fetch() in
+// any other .ts file under src/lib/flightlog fails lint (no-restricted-globals in
+// eslint.config.mjs), so none can bypass it.
 export const flightlogRequestGate: RequestGate = createRequestGate({
   limit: REQUEST_GATE_LIMIT,
   minSpacingMs: REQUEST_GATE_MIN_SPACING_MS,
@@ -71,14 +71,14 @@ export type GatedFetchResult = {
   readonly text: string
 }
 
-// The only place a raw fetch() to flightlog.org is allowed to happen (enforced for
-// src/lib/flightlog/http.ts by the no-restricted-globals rule scoped to it in
-// eslint.config.mjs). Both http.ts call sites become one-line callers of this, which is
+// The only place a raw fetch() to flightlog.org is allowed to happen (enforced for every
+// .ts file in src/lib/flightlog except this one by the no-restricted-globals rule in
+// eslint.config.mjs). Both http-core.ts call sites are one-line callers of this, which is
 // what makes the gate's real behaviour — slot acquisition, timeout, and the body read that
 // must happen INSIDE the slot (see requestOnce's old doc comment, now here) — directly
 // testable with a stubbed global fetch, instead of living entirely behind 'server-only'.
 //
-// `gate` defaults to the production singleton, so http.ts's two call sites (which never
+// `gate` defaults to the production singleton, so http-core.ts's two call sites (which never
 // pass it) always run through the real limit/spacing/timeout. Tests inject a fake-clock
 // gate instead — asserting a real 8s timeout would mean actually waiting 8 real seconds
 // every check run, which a fake clock avoids without weakening what gets asserted.
