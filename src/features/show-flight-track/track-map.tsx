@@ -11,6 +11,8 @@ import {
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { ScoringGeometry, TrackPoint } from '@/lib/flightlog/types'
 import { MapFrame } from '@/components/map-frame'
+import { MapPlaceholder, MapUnavailable } from '@/components/map-placeholder'
+import { useCreateMap } from '@/lib/maplibre/use-create-map'
 import { osmRasterStyle } from '@/lib/maplibre/osm-raster-style'
 import { isMapDebugEnabled } from '@/lib/maplibre/map-debug'
 import { altitudeColorRampCss, buildAltitudeGradient, type GradientStop } from './altitude-color'
@@ -123,17 +125,19 @@ export function TrackMap({ points, hoveredIndex, onHoverIndex, scoringGeometry, 
   const hoverMarkerRef = useRef<Marker | null>(null)
   const turnpointMarkersRef = useRef<Marker[]>([])
   const gradient = buildAltitudeGradient(points)
+  const { createMap, isMapUnavailable } = useCreateMap('TrackMap')
 
   useEffect(() => {
     const container = containerRef.current
     if (!container || mapRef.current || points.length === 0) return
 
-    const map = new MapLibreMap({
+    const map = createMap({
       container,
       style: osmRasterStyle(),
       bounds: trackBounds(points),
       fitBoundsOptions: { padding: 48, maxZoom: 14 },
     })
+    if (!map) return
     mapRef.current = map
     // Vitest runs under jsdom, not a real browser (see docs/testing.md's own note on this), so it can't
     // hold a live MapLibre GL instance; browser verification scripts (scripts/verify-track-gradient.mts,
@@ -224,7 +228,7 @@ export function TrackMap({ points, hoveredIndex, onHoverIndex, scoringGeometry, 
         window.__flightTrackMap = undefined
       }
     }
-  }, [points, gradient.stops, onHoverIndex])
+  }, [points, gradient.stops, onHoverIndex, createMap])
 
   useEffect(() => {
     const hoverMarker = hoverMarkerRef.current
@@ -351,27 +355,20 @@ export function TrackMap({ points, hoveredIndex, onHoverIndex, scoringGeometry, 
 
   if (points.length === 0) {
     return (
-      <div
-        className={classes(
-          DEFAULT_SIZE_CLASSES,
-          'flex items-center justify-center rounded-md border border-dashed border-rule text-sm opacity-60',
-          className,
-        )}
-      >
-        No track points
-      </div>
+      <MapPlaceholder className={classes(DEFAULT_SIZE_CLASSES, className)}>No track points</MapPlaceholder>
     )
   }
 
   return (
     <div className={classes('flex flex-col gap-2', className)}>
       <MapFrame>
-        <div
-          ref={containerRef}
-          className={classes(DEFAULT_SIZE_CLASSES, 'overflow-hidden rounded-md')}
-        />
+        {isMapUnavailable ? (
+          <MapUnavailable className={DEFAULT_SIZE_CLASSES} />
+        ) : (
+          <div ref={containerRef} className={classes(DEFAULT_SIZE_CLASSES, 'overflow-hidden rounded-md')} />
+        )}
       </MapFrame>
-      <AltitudeLegend minAltitude={gradient.minAltitude} maxAltitude={gradient.maxAltitude} />
+      {!isMapUnavailable && <AltitudeLegend minAltitude={gradient.minAltitude} maxAltitude={gradient.maxAltitude} />}
     </div>
   )
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import { classes } from '@/lib/classes'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import {
   LngLatBounds,
   MapLibreMap,
@@ -14,6 +14,8 @@ import {
 } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { MapFrame } from '@/components/map-frame'
+import { MapPlaceholder, MapUnavailable } from '@/components/map-placeholder'
+import { useCreateMap } from '@/lib/maplibre/use-create-map'
 import { osmRasterStyle } from '@/lib/maplibre/osm-raster-style'
 import { isMapDebugEnabled } from '@/lib/maplibre/map-debug'
 import {
@@ -62,6 +64,9 @@ type TakeoffsMapProps = {
   // (DEFAULT_SIZE_CLASSES). A caller embedding a single-site map inline (e.g. the takeoff
   // detail page) passes its own, smaller sizing here instead.
   className?: string
+  // Rendered under the map, and only while a map is actually shown: not for "no takeoffs with
+  // a recorded location" and not when the map cannot be constructed.
+  legend?: ReactNode
 }
 
 const DEFAULT_SIZE_CLASSES = 'h-[70vh] w-full'
@@ -276,26 +281,28 @@ function mapSizeClasses(className: string | undefined): string {
 // deliberate categories), reusing the same OSM raster style and map-instance-on-window pattern
 // track-map.tsx already established rather than a second map configuration. Shared UI, not a
 // feature: it has two page-owning callers (the takeoffs directory and the takeoff detail page),
-// each composing its own surrounding chrome (the directory renders TakeoffsMapLegend alongside
-// it; the detail page does not — a page about one site has no use for a three-category wind
+// each choosing its own surrounding chrome (the directory passes TakeoffsMapLegend as `legend`;
+// the detail page passes none — a page about one site has no use for a three-category wind
 // key) rather than this component switching on a mode flag for either.
-export function TakeoffsMap({ takeoffs, countryId, className }: TakeoffsMapProps) {
+export function TakeoffsMap({ takeoffs, countryId, className, legend }: TakeoffsMapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const mapData = useMemo(() => buildTakeoffsMapData(takeoffs), [takeoffs])
   const sizeClasses = mapSizeClasses(className)
+  const { createMap, isMapUnavailable } = useCreateMap('TakeoffsMap')
 
   useEffect(() => {
     const container = containerRef.current
     const bounds = siteBounds(mapData.sites.features)
     if (!container || mapRef.current || !bounds) return
 
-    const map = new MapLibreMap({
+    const map = createMap({
       container,
       style: osmRasterStyle(),
       bounds,
       fitBoundsOptions: { padding: 32, maxZoom: 12 },
     })
+    if (!map) return
     mapRef.current = map
     // See src/lib/maplibre/map-debug.ts for why this is a query param, not a NODE_ENV gate:
     // this route's data is the prerendered takeoffs asset check-takeoffs-prerender.mts and
@@ -337,33 +344,31 @@ export function TakeoffsMap({ takeoffs, countryId, className }: TakeoffsMapProps
         window.__takeoffsMapData = undefined
       }
     }
-  }, [mapData, countryId])
+  }, [mapData, countryId, createMap])
 
   if (mapData.plottedCount === 0) {
-    return (
-      <div
-        className={classes(
-          sizeClasses,
-          'flex items-center justify-center rounded-md border border-dashed border-rule text-sm opacity-60',
-        )}
-      >
-        No takeoffs with a recorded location
-      </div>
-    )
+    return <MapPlaceholder className={sizeClasses}>No takeoffs with a recorded location</MapPlaceholder>
   }
 
   return (
-    <MapFrame>
-      <div ref={containerRef} className={classes(sizeClasses, 'overflow-hidden rounded-md')} />
-    </MapFrame>
+    <>
+      <MapFrame>
+        {isMapUnavailable ? (
+          <MapUnavailable className={sizeClasses} />
+        ) : (
+          <div ref={containerRef} className={classes(sizeClasses, 'overflow-hidden rounded-md')} />
+        )}
+      </MapFrame>
+      {!isMapUnavailable && legend}
+    </>
   )
 }
 
 // Exported so the excluded-count clause (#12/#10's shared "excluding is fine, doing it
 // silently is not" rule) is pinned by rendering this component directly, without mounting the
 // whole map (which needs a real GL context this test suite has none of). A separate component
-// from TakeoffsMap itself — see that component's own doc comment on why: each caller composes
-// this alongside the map only when it actually wants a legend, rather than TakeoffsMap deciding
+// from TakeoffsMap itself — see that component's own doc comment on why: each caller passes
+// this as the map's `legend` only when it actually wants one, rather than TakeoffsMap deciding
 // that for every caller via a mode flag.
 export function TakeoffsMapLegend({ mapData }: { mapData: TakeoffsMapData }) {
   return (

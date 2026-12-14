@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef } from 'react'
 import { LngLatBounds, MapLibreMap, NavigationControl, Popup, type MapGeoJSONFeature, type MapMouseEvent } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { MapFrame } from '@/components/map-frame'
+import { MapUnavailable } from '@/components/map-placeholder'
+import { useCreateMap } from '@/lib/maplibre/use-create-map'
 import { osmRasterStyle } from '@/lib/maplibre/osm-raster-style'
 import { isMapDebugEnabled } from '@/lib/maplibre/map-debug'
 import { buildFlownSitesGeoJSON, type FlownSiteMarker, type FlownSitesGeoJSON } from './build-flown-sites-geojson'
@@ -102,18 +104,21 @@ export function FlownSitesMap({ sites, className }: FlownSitesMapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const geojson = useMemo(() => buildFlownSitesGeoJSON(sites), [sites])
+  const { createMap, isMapUnavailable } = useCreateMap('FlownSitesMap')
+  const sizeClasses = className ?? DEFAULT_SIZE_CLASSES
 
   useEffect(() => {
     const container = containerRef.current
     const bounds = siteBounds(geojson)
     if (!container || mapRef.current || !bounds) return
 
-    const map = new MapLibreMap({
+    const map = createMap({
       container,
       style: osmRasterStyle(),
       bounds,
       fitBoundsOptions: { padding: 32, maxZoom: 12 },
     })
+    if (!map) return
     mapRef.current = map
 
     // See map-debug.ts's own doc comment for why this is a query param, not a NODE_ENV gate.
@@ -145,11 +150,15 @@ export function FlownSitesMap({ sites, className }: FlownSitesMapProps) {
         window.__flownSitesMapData = undefined
       }
     }
-  }, [geojson])
+  }, [geojson, createMap])
 
   return (
     <MapFrame>
-      <div ref={containerRef} className={classes(className ?? DEFAULT_SIZE_CLASSES, 'overflow-hidden rounded-md')} />
+      {isMapUnavailable ? (
+        <MapUnavailable className={sizeClasses} />
+      ) : (
+        <div ref={containerRef} className={classes(sizeClasses, 'overflow-hidden rounded-md')} />
+      )}
     </MapFrame>
   )
 }
