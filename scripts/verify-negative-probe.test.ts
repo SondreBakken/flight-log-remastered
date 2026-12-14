@@ -3,15 +3,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Drives the three verify scripts' negative probe (the page opened WITHOUT ?__verifyMap) against
 // a stand-in browser, so a probe that passes on a page that never rendered fails in `pnpm test`
-// and not only in a live run. The stand-in main page (the ?__verifyMap one) rejects its settle
-// waits, so every script ends right after the probe: the sites-map exit code is therefore not
-// proven here (see the reproduction in the plan for #35).
+// and not only in a live run. Unless a scenario sets sectionText, the stand-in main page (the
+// ?__verifyMap one) rejects its settle waits, so every script ends right after the probe: the
+// sites-map exit code is therefore not proven here (see the reproduction in the plan for #35).
+// With sectionText set, getByText waits settle only for a pattern that matches that text, which is
+// how the flown-sites one-site runs prove both of its settle waits accept the singular summary.
 
 type Scenario = {
   buttonWaitRejects: boolean
   clickRejects: boolean
   renderRejects: boolean // the canvas wait (sites-map, gradient) or the section-text wait (flown-sites)
   handleSetDuringTail: boolean // set only when the page waits its 1000 ms tail
+  sectionText?: string // the flown-sites section text: getByText settles only on a pattern matching it
 }
 
 const stand = vi.hoisted(() => ({
@@ -25,6 +28,10 @@ vi.mock('playwright', () => {
     let isNegative = false
     const rejectIf = (rejects: boolean) => (rejects ? Promise.reject(new Error('stand-in timeout')) : Promise.resolve())
     const settleWaitRejects = () => rejectIf(isNegative ? stand.scenario!.renderRejects : true)
+    const textWaitRejects = (pattern: RegExp) => {
+      const { sectionText } = stand.scenario!
+      return sectionText === undefined ? settleWaitRejects() : rejectIf(!pattern.test(sectionText))
+    }
     return {
       on: () => undefined,
       close: async () => undefined,
@@ -38,7 +45,7 @@ vi.mock('playwright', () => {
         waitFor: () => rejectIf(isNegative ? stand.scenario!.buttonWaitRejects : false),
         click: () => rejectIf(isNegative ? stand.scenario!.clickRejects : false),
       }),
-      getByText: () => ({ first: () => ({ waitFor: settleWaitRejects }) }),
+      getByText: (pattern: RegExp) => ({ first: () => ({ waitFor: () => textWaitRejects(pattern) }) }),
       waitForSelector: settleWaitRejects,
       waitForFunction: () => Promise.reject(new Error('stand-in timeout')),
       waitForTimeout: async (ms: number) => {
@@ -110,6 +117,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks()
   process.argv = originalArgv
+  document.body.textContent = ''
   for (const handle of HANDLES) delete (window as unknown as Record<string, unknown>)[handle]
   stand.scenario = undefined
 })
@@ -171,5 +179,26 @@ describe.each(SCRIPTS)('$file negative probe when the page rendered', ({ file, h
       output.filter((line) => line.startsWith(`ok - window.${handle} stays undefined on an ordinary navigation without ?__verifyMap`)),
     ).toHaveLength(1)
     expect(output.filter((line) => line.includes("the negative probe's page never rendered"))).toEqual([])
+  })
+})
+
+describe('verify-flown-sites.mts on a page with exactly one matched site', () => {
+  const ONE_SITE_TEXTS = ['1 site mapped', '1 site mapped, 2 takeoffs could not be located']
+
+  it.each(ONE_SITE_TEXTS)('settles both waits on %j', async (sectionText) => {
+    document.body.textContent = sectionText
+    process.argv = ['node', 'script', 'http://localhost:3000/pilots/900024?__verifyMap']
+
+    await runScript('verify-flown-sites.mts', '__flownSitesMap', { ...RENDERED, sectionText })
+
+    const output = [...logLines, ...errorLines]
+    expect(
+      output.filter((line) => line.startsWith('ok - window.__flownSitesMap stays undefined on an ordinary navigation without ?__verifyMap')),
+    ).toHaveLength(1)
+    expect(output.filter((line) => line.includes("the negative probe's page never rendered"))).toEqual([])
+    expect(output.filter((line) => line === 'ok - the flown-sites section resolves to one of its three states within the timeout')).toHaveLength(1)
+    const summaryLines = output.filter((line) => line.startsWith('ok - the summary line matches'))
+    expect(summaryLines).toHaveLength(1)
+    expect(summaryLines[0]).not.toContain('MISSING')
   })
 })
