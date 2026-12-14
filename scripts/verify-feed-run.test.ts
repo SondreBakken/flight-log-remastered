@@ -158,7 +158,6 @@ class ExitCalled extends Error {
 }
 
 let logLines: string[]
-let errorLines: string[]
 let exitCodes: (number | undefined)[]
 const originalArgv = process.argv
 
@@ -185,7 +184,6 @@ function responseFor(pilotId: number, status: number): ResponseStub {
 
 beforeEach(() => {
   logLines = []
-  errorLines = []
   exitCodes = []
   stand.follows = []
   stand.signedIn = false
@@ -195,7 +193,7 @@ beforeEach(() => {
   process.argv = ['node', 'script']
   vi.stubEnv('DATABASE_URL', 'postgres://stand-in')
   vi.spyOn(console, 'log').mockImplementation((...args) => void logLines.push(args.join(' ')))
-  vi.spyOn(console, 'error').mockImplementation((...args) => void errorLines.push(args.join(' ')))
+  vi.spyOn(console, 'error').mockImplementation(() => undefined)
   vi.spyOn(process, 'exit').mockImplementation((code) => {
     exitCodes.push(code as number | undefined)
     throw new ExitCalled(code as number | undefined)
