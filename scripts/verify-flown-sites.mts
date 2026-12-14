@@ -49,10 +49,8 @@ const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 const baseUrl = url.split('?')[0]
 const negativePage = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
 await negativePage.goto(baseUrl, { waitUntil: 'domcontentloaded' })
-// probeHandleWithoutParam fails BY NAME (never-rendered) when the section never rendered: the
-// handle is vacuously undefined on a page that never rendered, so asserting it would pass
-// trivially. The render signal is the section text, not a canvas: a pilot with zero matched
-// sites renders no map at all.
+// The render signal is the section text, not a canvas: a pilot with zero matched sites renders no
+// map at all.
 const negativeProbe = await probeHandleWithoutParam(negativePage, {
   handle: '__flownSitesMap',
   waitForRender: () =>

@@ -7,7 +7,7 @@ import type { Page } from 'playwright'
 // (waitForPaintIdle, kept separate since sites-map never paint-idles and scoring's tail differs
 // from hover/gradient's), and the same four page listeners (collectPageDiagnostics). Gradient,
 // sites-map and flown-sites also share the negative probe (probeHandleWithoutParam), which
-// asserts the handle stays undefined without ?__verifyMap only after a map rendered. Previously
+// asserts the handle stays undefined without ?__verifyMap only after the caller's render signal appeared (a map canvas, or flown-sites' section text). Previously
 // copy-pasted, with drift risk, across the scripts. verify-shot.mts has a structurally
 // identical wait but is not one of them: it settles on TWO sources (flight-track and osm)
 // conjoined, which waitForMapSettled's single-sourceId signature does not cover — it, along with

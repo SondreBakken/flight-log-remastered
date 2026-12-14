@@ -142,7 +142,6 @@ against a build and PASS against dev, purely from timing slack. Dev's extra fram
 happened to leave enough time for the real fetch and filter to finish before the assertions ran,
 so the same underlying bug passed there and failed against a build. Running against a build is
 what makes a PASS trustworthy, not a guarantee that dev cannot serve the route at all.
-The negative probe (the page opened without `?__verifyMap`, which must leave the handle undefined) is shared by `verify-sites-map.mts`, `verify-track-gradient.mts` and `verify-flown-sites.mts` as `probeHandleWithoutParam` in `scripts/lib/verify-settle.ts`: a page that never rendered a map is its own `never-rendered` outcome, which each script reports as a FAIL. `scripts/verify-negative-probe.test.ts` covers it with a stand-in browser in `pnpm test`.
 `verify-track-gradient.mts` and `verify-track-hover.mts` (#47) are different: the
 `window.__flightTrackMap` handle they depend on is gated behind the `?__verifyMap`
 query param rather than `NODE_ENV` *precisely so it works against either mode* — a `NODE_ENV` gate
@@ -151,6 +150,8 @@ test (see `src/lib/maplibre/map-debug.ts`). Run them against `pnpm run build && 
 anyway, by preference rather than necessity: dev is not forbidden, just the least likely place to
 reproduce a bundler-specific failure, which is the whole reason these two scripts exist (see the
 maplibre-gl v6/Turbopack note below).
+
+The negative probe (the page opened without `?__verifyMap`, which must leave the handle undefined) is shared by `verify-sites-map.mts`, `verify-track-gradient.mts` and `verify-flown-sites.mts` as `probeHandleWithoutParam` in `scripts/lib/verify-settle.ts`. It fails as its own `never-rendered` outcome when the caller's render signal never appears (a map canvas for sites-map and gradient, the section text for flown-sites), which each script reports as a FAIL. `scripts/verify-negative-probe.test.ts` covers it with a stand-in browser in `pnpm test`.
 
 `verify-scoring.mts` (#15, extended by #58, #78, #83) shares `verify-track-hover.mts`'s
 `?__verifyMap` gate to check the scoring overlay against six real flights, each exercising a
