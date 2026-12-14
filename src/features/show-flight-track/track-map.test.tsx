@@ -1,3 +1,4 @@
+import { Activity } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MapLibreMap } from 'maplibre-gl'
@@ -96,5 +97,70 @@ describe('TrackMap', () => {
 
     expect(screen.getByText('No track points')).toBeTruthy()
     expect(vi.mocked(MapLibreMap)).not.toHaveBeenCalled()
+  })
+})
+
+describe('TrackHoverView when the data is refreshed', () => {
+  const OPEN_DISTANCE: Track['scoring'] = {
+    ...NO_SCORING,
+    distance_open: { shape: 'line', kind: 'distance_open', name: 'Open distance', distanceKm: 12, turnpointIndices: [0, 1, 2] },
+  }
+
+  type FakeMap = { remove: ReturnType<typeof vi.fn>; off: ReturnType<typeof vi.fn> }
+
+  function constructedMaps() {
+    return vi.mocked(MapLibreMap).mock.instances as unknown as FakeMap[]
+  }
+
+  function copyOf<T>(value: T): T {
+    return structuredClone(value)
+  }
+
+  it('keeps the map and its overlay when points and scoring arrive as equal copies', () => {
+    makeMapConstructionSucceed()
+    const { rerender } = render(<TrackHoverView points={POINTS} scoring={OPEN_DISTANCE} />)
+
+    rerender(<TrackHoverView points={copyOf(POINTS)} scoring={copyOf(OPEN_DISTANCE)} />)
+
+    expect(vi.mocked(MapLibreMap)).toHaveBeenCalledTimes(1)
+    expect(constructedMaps()[0]!.remove).not.toHaveBeenCalled()
+    expect(constructedMaps()[0]!.off).not.toHaveBeenCalled()
+  })
+
+  it('rebuilds the map when the points change', () => {
+    makeMapConstructionSucceed()
+    const { rerender } = render(<TrackHoverView points={POINTS} scoring={OPEN_DISTANCE} />)
+
+    rerender(<TrackHoverView points={[...POINTS, point(180, 1700)]} scoring={OPEN_DISTANCE} />)
+
+    expect(vi.mocked(MapLibreMap)).toHaveBeenCalledTimes(2)
+    expect(constructedMaps()[0]!.remove).toHaveBeenCalledTimes(1)
+  })
+
+  it('removes the map once on unmount after an equal-content rerender', () => {
+    makeMapConstructionSucceed()
+    const { rerender, unmount } = render(<TrackHoverView points={POINTS} scoring={OPEN_DISTANCE} />)
+    rerender(<TrackHoverView points={copyOf(POINTS)} scoring={copyOf(OPEN_DISTANCE)} />)
+
+    unmount()
+
+    expect(constructedMaps()[0]!.remove).toHaveBeenCalledTimes(1)
+  })
+
+  it('removes the map when hidden in an Activity and builds a second one when shown again', () => {
+    makeMapConstructionSucceed()
+    const inActivity = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <TrackHoverView points={copyOf(POINTS)} scoring={copyOf(OPEN_DISTANCE)} />
+      </Activity>
+    )
+    const { rerender } = render(inActivity('visible'))
+    rerender(inActivity('visible'))
+
+    rerender(inActivity('hidden'))
+    expect(constructedMaps()[0]!.remove).toHaveBeenCalledTimes(1)
+
+    rerender(inActivity('visible'))
+    expect(vi.mocked(MapLibreMap)).toHaveBeenCalledTimes(2)
   })
 })

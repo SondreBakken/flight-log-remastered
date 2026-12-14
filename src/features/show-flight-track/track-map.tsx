@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { classes } from '@/lib/classes'
 import {
   LngLatBounds,
@@ -12,6 +12,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import type { ScoringGeometry, TrackPoint } from '@/lib/flightlog/types'
 import { MapFrame } from '@/components/map-frame'
 import { MapPlaceholder, MapUnavailable } from '@/components/map-placeholder'
+import { useContentStable } from '@/lib/maplibre/use-content-stable'
 import { useCreateMap } from '@/lib/maplibre/use-create-map'
 import { osmRasterStyle } from '@/lib/maplibre/osm-raster-style'
 import { isMapDebugEnabled } from '@/lib/maplibre/map-debug'
@@ -119,12 +120,22 @@ function toLineGradientExpression(stops: GradientStop[]): ExpressionSpecificatio
   ] as ExpressionSpecification
 }
 
-export function TrackMap({ points, hoveredIndex, onHoverIndex, scoringGeometry, className }: TrackMapProps) {
+export function TrackMap({
+  points: pointsProp,
+  hoveredIndex,
+  onHoverIndex,
+  scoringGeometry: scoringGeometryProp,
+  className,
+}: TrackMapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const hoverMarkerRef = useRef<Marker | null>(null)
   const turnpointMarkersRef = useRef<Marker[]>([])
-  const gradient = buildAltitudeGradient(points)
+  // A server refresh (a posted comment) delivers equal data in new references. Keyed on those,
+  // the effects below would rebuild the map and lose the user's zoom.
+  const points = useContentStable(pointsProp)
+  const scoringGeometry = useContentStable(scoringGeometryProp)
+  const gradient = useMemo(() => buildAltitudeGradient(points), [points])
   const { createMap, isMapUnavailable } = useCreateMap('TrackMap')
 
   useEffect(() => {
@@ -257,7 +268,7 @@ export function TrackMap({ points, hoveredIndex, onHoverIndex, scoringGeometry, 
     if (!map) return
 
     // Reset per effect run (mirrors turnpointMarkersRef, which this closure over `map` also
-    // owns exclusively for the run's lifetime): a fresh scoringGeometry/points always means a
+    // owns exclusively for the run's lifetime): changed scoringGeometry/points always mean a
     // fresh sync, never a stale signature from the previous run suppressing the first render.
     let turnpointGroupSignature: string | null = null
 
