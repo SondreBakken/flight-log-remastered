@@ -1,4 +1,4 @@
-import { PGlite } from '@electric-sql/pglite'
+import { PGlite, type PGliteOptions } from '@electric-sql/pglite'
 import { eq } from 'drizzle-orm'
 import { drizzle, type PgliteDatabase } from 'drizzle-orm/pglite'
 import { migrate } from 'drizzle-orm/pglite/migrator'
@@ -13,8 +13,8 @@ export type TestDatabase = {
 }
 
 // PGlite is in-process Postgres, so the real drizzle/ migrations run in tests without a server.
-export async function createTestDatabase(): Promise<TestDatabase> {
-  const client = new PGlite()
+export async function createTestDatabase(extensions?: PGliteOptions['extensions']): Promise<TestDatabase> {
+  const client = new PGlite({ extensions })
   const db = drizzle({ client, schema })
   await migrate(db, { migrationsFolder: join(import.meta.dirname, '..', '..', '..', 'drizzle') })
   return { client, db }
