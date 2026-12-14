@@ -39,7 +39,7 @@ export function createChecker(checkName: string) {
   }
 }
 
-// Every file that can change what next build produces for either prerendered route, OR change
+// Every path that can change what next build produces for either prerendered route, OR change
 // what this check itself verifies — walked wholesale rather than hand-picked (route.ts,
 // page.tsx, contract.ts, curated-countries.ts, country-id.ts, takeoffs.ts, clubs.ts, http.ts,
 // next.config.ts, ...) because an incomplete hand-picked list is exactly how a real dependency
@@ -54,7 +54,7 @@ export function createChecker(checkName: string) {
 // (`html.includes(...)` down to `html.length >= 0`, the club-count regex down to `new
 // RegExp('')`, both trivially true) against an already-fresh, untouched `.next` previously
 // still printed `PASS - 0 failure(s)` — the freshness guard had nothing to say about it since
-// nothing under `roots` had changed. Watching `scripts` doesn't make a gutted assertion fail
+// nothing under `SOURCE_ROOTS` had changed. Watching `scripts` doesn't make a gutted assertion fail
 // on its own (weakened logic against a truly fresh build still passes, and rightly so — the
 // guard's job is staleness, not linting the checks' own rigor) but it does force the edit
 // through the same "must re-run `pnpm run build` before this check is trusted" gate every
@@ -64,18 +64,29 @@ export function createChecker(checkName: string) {
 // Next or React itself) can change what `next build` produces without touching anything under
 // `src/` or any of the explicit config files already here, and the same "costs an unneeded
 // rebuild, not a false ok" tradeoff applies to it as to everything else in this list.
+//
+// The list is fixed on purpose: a root removed deliberately keeps failing `findMissingSourceRoots`
+// until it is dropped here.
+const SOURCE_ROOTS = ['src', 'scripts', 'next.config.ts', 'tsconfig.json', 'package.json', 'pnpm-lock.yaml']
+
+function findMissingSourceRoots(): string[] {
+  return SOURCE_ROOTS.filter((root) => !existsSync(root))
+}
+
+// Directories count as well as files, and each root's own mtime counts: a deleted file has no
+// mtime and a moved file keeps its old one, so the only trace of either is the mtime of the
+// directory that lost or gained the entry. The repo root itself is NOT counted — `.next`,
+// `test-results/` and friends change it on every build or test run, which would mark every tree
+// stale. Symlink entries are ignored (neither file nor directory per Dirent).
 function newestSourceMtimeMs(): number {
-  const roots = ['src', 'scripts', 'next.config.ts', 'tsconfig.json', 'package.json', 'pnpm-lock.yaml']
   let newest = 0
-  for (const root of roots) {
+  for (const root of SOURCE_ROOTS) {
     if (!existsSync(root)) continue
     const stat = statSync(root)
-    if (stat.isFile()) {
-      newest = Math.max(newest, stat.mtimeMs)
-      continue
-    }
+    newest = Math.max(newest, stat.mtimeMs)
+    if (stat.isFile()) continue
     for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
-      if (!entry.isFile()) continue
+      if (!entry.isFile() && !entry.isDirectory()) continue
       newest = Math.max(newest, statSync(join(entry.parentPath ?? root, entry.name)).mtimeMs)
     }
   }
@@ -83,7 +94,7 @@ function newestSourceMtimeMs(): number {
 }
 
 // `.next` absent (a clean checkout — nothing has ever built) and `.next` present but STALE
-// (source edited since the last successful build, or the last build failed and deleted
+// (source edited, deleted or moved since the last successful build, or the last build failed and deleted
 // prerender-manifest.json) are made indistinguishable on purpose: both FAIL loudly rather
 // than silently pass or silently skip. Unlike check:parsers' fixtures/ (which requires a
 // manual scrape neither script can automate), producing `.next` is a one-command `pnpm run
@@ -108,8 +119,20 @@ export function requireFreshPrerenderManifest(fail: (message: string) => never):
   if (sourceMtimeMs > manifestMtimeMs) {
     fail(
       `source under src/ or scripts/ (or next.config.ts/tsconfig.json/package.json/pnpm-lock.yaml) was modified after ` +
-        `${PRERENDER_MANIFEST_PATH} was written — the build on disk predates the working tree and proves ` +
-        'nothing about it. Run `pnpm run build` again, then re-run this check.',
+        `${PRERENDER_MANIFEST_PATH} was written (an edit, or a file or directory added, deleted, moved or renamed) — ` +
+        'the build on disk predates the working tree and proves nothing about it. Run `pnpm run build` again, ' +
+        'then re-run this check.',
+    )
+  }
+
+  // Checked after staleness: a deletion that empties a root is then reported as the stale build
+  // it is, and the missing-root message is reserved for a root that was already absent.
+  const missingRoots = findMissingSourceRoots()
+  if (missingRoots.length > 0) {
+    fail(
+      `${missingRoots.join(', ')} missing from the working tree — a deleted source root cannot be checked ` +
+        'for freshness. Restore it, or if the removal is intended, drop it from SOURCE_ROOTS in ' +
+        'scripts/lib/prerender-manifest-check.ts. Then run `pnpm run build` and re-run this check.',
     )
   }
 }
