@@ -52,8 +52,10 @@ export function EditableValueRow({
     const rowReappeared = isRowVisible && !wasRowVisible.current
     wasEditing.current = isEditing
     wasRowVisible.current = isRowVisible
+    // Closing is asynchronous, so the user may already be in another control: only refocus when focus fell to body with the removed form.
+    const focusWasLost = document.activeElement === document.body
     if (opened) wrapperRef.current?.querySelector<HTMLElement>(FIRST_FIELD)?.focus()
-    else if (closed || rowReappeared) pencilRef.current?.focus()
+    else if ((closed || rowReappeared) && focusWasLost) pencilRef.current?.focus()
   }, [isEditing, isRowVisible])
 
   return (
