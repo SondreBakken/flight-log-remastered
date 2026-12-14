@@ -16,7 +16,7 @@ pnpm run check:takeoffs-prerender         # takeoffs API route is prerendered at
 pnpm run check:clubs-prerender            # clubs page is prerendered for the curated set at build time; needs a fresh `pnpm run build`
 pnpm run check:barogram                   # barogram downsampling and scaling math
 pnpm run check:track-gradient             # altitude colour ramp and gradient-stop distance math
-pnpm run check:track-hover                # map/chart hover identity (shared index, not seconds)
+pnpm run check:track-hover                # map/chart hover identity (shared index) + expected chart-hover seconds
 pnpm run check:scoring                    # scoring-overlay geometries against saved KML fixtures; SKIPs (exit 0) if fixtures/ is absent
 pnpm run check:follow-button              # follow button presentation (label, aria-pressed, classes) and sign-in-prompt sizing
 pnpm run check:feed                       # recent-flights feed: merge/sort/slice, year derivation, concurrency cap
