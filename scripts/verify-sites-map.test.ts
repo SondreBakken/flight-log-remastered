@@ -10,7 +10,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 type HydrationState = 'hydrates' | 'never-hydrates' | 'fetch-fails'
 type Scenario = { negative: HydrationState; main: HydrationState }
 type PageName = 'negative' | 'main'
-type PageCalls = { clicks: number; selectorWaits: string[]; functionWaits: number }
 
 const COUNT_REASON = 'fetched "N takeoffs" count'
 const NEVER_RENDERED_CANVAS = "the negative probe's page never rendered a map canvas"
