@@ -42,9 +42,10 @@ stub that rejects every query, so failure-path tests do not boot a second PGlite
 exceptions**: `check:takeoffs-prerender` and `check:clubs-prerender` both read
 `.next/prerender-manifest.json` and need a local `pnpm run build` to exist and be currently up to
 date with the working tree first (each compares mtimes and FAILs, rather than silently skipping or
-passing, if the build is missing or stale — see `scripts/lib/prerender-manifest-check.ts`, shared by
-both). Run `pnpm run build` before `pnpm run check` if you've touched anything under `src/` since
-your last build.
+passing, if the build is missing or stale, or if one of the watched source roots is missing — see
+`scripts/lib/prerender-manifest-check.ts`, shared by both). Run `pnpm run build` before
+`pnpm run check` if you've edited, deleted or moved anything under `src/` or `scripts/`, or touched
+`next.config.ts`, `tsconfig.json`, `package.json` or `pnpm-lock.yaml`, since your last build.
 
 ## Frozen pins vs. live pins
 
