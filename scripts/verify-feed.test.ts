@@ -3,11 +3,18 @@ import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FeedEntryRow } from '@/features/browse-flight-feed/components/feed-entry-row'
 import type { FeedEntry } from '@/features/browse-flight-feed/feed'
+import { FeedView, FlightFeedView } from '@/features/browse-flight-feed'
+import { SignedOutHome } from '@/features/browse-flight-feed/signed-out-home'
+import { getRecentTrackedFlights } from '@/lib/flightlog/recent-public-flights'
+import type { TakeoffFlight } from '@/lib/flightlog/types'
 import { areRowsNewestFirst, everyRowIsUntracked, readRows, type RowInfo } from './lib/feed-rows'
+import { isFeedSettled, isNotFollowingPromptShown, isSignedOutHomeSettled } from './lib/feed-settle'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
 }))
+
+vi.mock('@/lib/flightlog/recent-public-flights', () => ({ getRecentTrackedFlights: vi.fn() }))
 
 const PILOT_WITH_TRACK = 4549
 const PILOT_WITHOUT_TRACK = 12677
@@ -34,7 +41,10 @@ const baseEntry: FeedEntry = {
   trackedAt: '20260501000000',
 }
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  document.body.replaceChildren()
+})
 
 function renderRows(entries: FeedEntry[]): HTMLElement {
   const { container } = render(
@@ -140,5 +150,128 @@ describe('areRowsNewestFirst', () => {
 
   it.each(['yesterday', 'Foo 2026'])('is false for a single row whose date text %j is unparseable', (date) => {
     expect(areRowsNewestFirst([row({ date })])).toBe(false)
+  })
+})
+
+const PUBLIC_FLIGHT: TakeoffFlight = {
+  tripId: 9000002,
+  userId: 900002,
+  pilotName: 'Pilot Two',
+  club: null,
+  glider: null,
+  duration: '00:07',
+  distanceKm: 2.9,
+  note: null,
+  date: '2026-11-09',
+  timeOfDay: null,
+}
+
+const FEED_PROPS = {
+  shownCount: 1,
+  followedCount: null,
+  shownTakeoffCount: 0,
+  followedTakeoffCount: null,
+  isLoading: false,
+  entries: [],
+  failedPilots: [],
+  failedTakeoffs: [],
+  hasSeenBefore: true,
+}
+
+type Predicate = () => boolean
+type Settled = { signal: string; predicate: Predicate; renderSettled: (container: HTMLElement) => Promise<void> }
+
+// What each wait settles on, rendered by the app's own components so a text change fails here.
+const SETTLED: Settled[] = [
+  {
+    signal: 'signed-out rows',
+    predicate: isSignedOutHomeSettled,
+    renderSettled: async (container) => {
+      vi.mocked(getRecentTrackedFlights).mockResolvedValue([PUBLIC_FLIGHT])
+      render(await SignedOutHome({ defaultPilotId: 1 }), { container })
+    },
+  },
+  {
+    signal: 'signed-out fallback',
+    predicate: isSignedOutHomeSettled,
+    renderSettled: async (container) => {
+      vi.mocked(getRecentTrackedFlights).mockResolvedValue([])
+      render(await SignedOutHome({ defaultPilotId: 1 }), { container })
+    },
+  },
+  {
+    signal: 'not-following prompt',
+    predicate: isNotFollowingPromptShown,
+    renderSettled: async (container) => {
+      render(
+        createElement(FlightFeedView, {
+          follows: { status: 'resolved', followedPilotIds: [], followedTakeoffs: [] },
+          defaultPilotId: 1,
+        }),
+        { container },
+      )
+    },
+  },
+  {
+    signal: 'feed rows',
+    predicate: isFeedSettled,
+    renderSettled: async (container) => {
+      render(createElement(FeedView, { ...FEED_PROPS, entries: [baseEntry] }), { container })
+    },
+  },
+  {
+    signal: 'feed empty text',
+    predicate: isFeedSettled,
+    renderSettled: async (container) => {
+      render(createElement(FeedView, FEED_PROPS), { container })
+    },
+  },
+]
+
+function attach(tag: 'main' | 'div', attributes: Record<string, string> = {}): HTMLElement {
+  const element = document.createElement(tag)
+  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value)
+  document.body.append(element)
+  return element
+}
+
+const attachStreamingContainer = () => attach('div', { id: 'S:0', hidden: '' })
+
+function rebuildFromSource(predicate: Predicate): Predicate {
+  return new Function(`return (${predicate.toString()})`)() as Predicate
+}
+
+describe.each(SETTLED)('$signal wait', ({ predicate, renderSettled }) => {
+  it('is settled when the content is in main', async () => {
+    await renderSettled(attach('main'))
+    expect(predicate()).toBe(true)
+  })
+
+  it('is not settled while the content sits in the hidden streaming container and main is empty', async () => {
+    attach('main')
+    await renderSettled(attachStreamingContainer())
+    expect(predicate()).toBe(false)
+  })
+
+  it('is not settled for an empty main', () => {
+    attach('main')
+    expect(predicate()).toBe(false)
+  })
+
+  it('is not settled, and does not throw, for a document with no main', async () => {
+    await renderSettled(attach('div'))
+    expect(predicate()).toBe(false)
+  })
+
+  it('settles on its own source, rebuilt without module scope as Playwright sends it', async () => {
+    await renderSettled(attach('main'))
+    expect(rebuildFromSource(predicate)()).toBe(true)
+  })
+})
+
+describe('isFeedSettled while the feed is still loading', () => {
+  it('is not settled when main shows "Loading recent flights…"', () => {
+    render(createElement(FeedView, { ...FEED_PROPS, isLoading: true }), { container: attach('main') })
+    expect(isFeedSettled()).toBe(false)
   })
 })
