@@ -105,7 +105,7 @@ if (sectionSettled) {
     )
   } else {
     const summaryMatch = bodyText.match(/(\d+) sites? mapped(?:, (\d+) takeoffs? could not be located)?/)
-    report(summaryMatch !== null, `the summary line matches "N site(s) mapped[, M takeoff(s) could not be located]" (body text: ${bodyText.includes('sites mapped') ? 'contains "sites mapped"' : 'MISSING "sites mapped"'})`)
+    report(summaryMatch !== null, `the summary line matches "N site(s) mapped[, M takeoff(s) could not be located]" (${summaryMatch ? `found "${summaryMatch[0]}"` : 'no summary line found'})`)
 
     const matchedCount = summaryMatch ? Number(summaryMatch[1]) : -1
     const unmatchedCount = summaryMatch?.[2] ? Number(summaryMatch[2]) : 0
