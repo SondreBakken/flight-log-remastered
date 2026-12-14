@@ -3,10 +3,10 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import ErrorPage from './error'
 
 describe('ErrorPage', () => {
-  it('shows the error message and an icon-bearing "Try again" button that refetches via unstable_retry', () => {
+  it('shows the error message and an icon-bearing "Try again" button that refetches via retry', () => {
     const reset = vi.fn()
     const retry = vi.fn()
-    const props = { error: new Error('scrape failed'), reset, unstable_retry: retry }
+    const props = { error: new Error('scrape failed'), reset, retry }
     const { container } = render(<ErrorPage {...props} />)
 
     screen.getByRole('heading', { name: 'Could not load this from flightlog.org' })

@@ -5,10 +5,10 @@ import { Callout } from '@/components/callout'
 
 type ErrorPageProps = {
   error: Error & { digest?: string }
-  unstable_retry: () => void
+  retry: () => void
 }
 
-export default function ErrorPage({ error, unstable_retry }: ErrorPageProps) {
+export default function ErrorPage({ error, retry }: ErrorPageProps) {
   return (
     <Callout tone="error">
       <h2 className="text-lg font-semibold">Could not load this from flightlog.org</h2>
@@ -16,7 +16,7 @@ export default function ErrorPage({ error, unstable_retry }: ErrorPageProps) {
       <button
         className="flex items-center gap-1.5 rounded border border-frame px-3 py-1.5 text-sm"
         // reset() only re-renders the RSC payload the router already holds, so it would throw the same error again.
-        onClick={() => unstable_retry()}
+        onClick={() => retry()}
         type="button"
       >
         <RotateCw aria-hidden="true" size={14} />
