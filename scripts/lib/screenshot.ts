@@ -63,11 +63,12 @@ export async function captureFullDocumentScreenshot(page: Page, outPath: string)
  */
 export async function captureUrlScreenshot(browser: Browser, url: string, outPath: string): Promise<CaptureResult> {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
-  const badResponses: string[] = []
+  const failedResponses: { status: number; url: string }[] = []
+  const pageErrors: string[] = []
   page.on('response', (r) => {
-    if (r.status() >= 400 && r.url().startsWith('http://localhost')) badResponses.push(`${r.status()} ${r.url()}`)
+    if (r.status() >= 400) failedResponses.push({ status: r.status(), url: r.url() })
   })
-  page.on('pageerror', (e) => badResponses.push('pageerror: ' + e.message))
+  page.on('pageerror', (e) => pageErrors.push('pageerror: ' + e.message))
 
   await page.goto(url, { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('.maplibregl-canvas', { timeout: 8000 }).catch(() => {})
@@ -82,6 +83,13 @@ export async function captureUrlScreenshot(browser: Browser, url: string, outPat
   await page.waitForTimeout(5000)
   const documentSize = await captureFullDocumentScreenshot(page, outPath)
 
+  // Read after the capture: a redirect or client-side navigation makes the page's origin
+  // unknown until the page has settled.
+  const pageOrigin = new URL(page.url()).origin
+  const ownFailures = failedResponses
+    .filter((r) => new URL(r.url).origin === pageOrigin)
+    .map((r) => `${r.status} ${r.url}`)
+
   await page.close()
-  return { badResponses, documentSize }
+  return { badResponses: [...ownFailures, ...pageErrors], documentSize }
 }
