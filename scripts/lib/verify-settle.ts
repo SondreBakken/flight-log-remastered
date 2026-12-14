@@ -8,9 +8,10 @@ import type { Page } from 'playwright'
 // from hover/gradient's), and the same four page listeners (collectPageDiagnostics). Gradient,
 // sites-map and flown-sites also share the negative probe (probeHandleWithoutParam), which
 // asserts the handle stays undefined without ?__verifyMap only after the caller's render signal appeared (a map canvas, or flown-sites' section text). Previously
-// copy-pasted, with drift risk, across the scripts. verify-shot.mts has a structurally
-// identical wait but is not one of them: it settles on TWO sources (flight-track and osm)
-// conjoined, which waitForMapSettled's single-sourceId signature does not cover — it, along with
+// copy-pasted, with drift risk, across the scripts. verify-shot.mts has a similar wait but is
+// not one of them: it settles on TWO sources (flight-track and osm) conjoined, which
+// waitForMapSettled's single-sourceId signature does not cover, and it has no source-exists
+// guard, which is harmless because that script never asserts on console errors — it, along with
 // verify-takeoffs.mts and verify-feed.mts, instead uses waitForCondition below (as does
 // verify-sites-map.mts, besides waitForMapSettled), which hides
 // Playwright's waitForFunction(fn, arg, options) three-arg contract behind a single
@@ -23,6 +24,10 @@ type MapHandle = '__flightTrackMap' | '__takeoffsMap' | '__flownSitesMap'
 /**
  * The definitive settle condition every caller above needs: the window map handle exists AND
  * the named source has actually finished loading, not just "the canvas element is in the DOM."
+ * The source's existence is checked first: the app exposes the handle right after creating the
+ * map but adds the source later, and isSourceLoaded on a missing source fires a MapLibre error
+ * the scripts that assert on console errors count as a failure. getSource throws without a style,
+ * so the style is checked before it.
  * handle and sourceId are passed in as waitForFunction arguments, not read from an outer
  * closure variable, since this callback serializes into the browser context and only its
  * arguments cross that boundary intact.
@@ -30,7 +35,11 @@ type MapHandle = '__flightTrackMap' | '__takeoffsMap' | '__flownSitesMap'
 export function waitForMapSettled(page: Page, { handle, sourceId }: { handle: MapHandle; sourceId: string }): Promise<boolean> {
   return page
     .waitForFunction(
-      ({ handle, sourceId }) => window[handle] !== undefined && window[handle]!.isSourceLoaded(sourceId) === true,
+      ({ handle, sourceId }) => {
+        const map = window[handle]
+        if (!map?.style || map.getSource(sourceId) === undefined) return false
+        return map.isSourceLoaded(sourceId) === true
+      },
       { handle, sourceId },
       { timeout: 20000 },
     )
