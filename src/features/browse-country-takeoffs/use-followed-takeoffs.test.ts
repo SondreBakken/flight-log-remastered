@@ -100,6 +100,8 @@ describe('useFollowedTakeoffs, a read that is overtaken by a toggle', () => {
 
   function renderInActivity() {
     let mode: 'visible' | 'hidden' = 'visible'
+    // ActivityProps requires children in props, which createElement's overloads only accept there.
+    // eslint-disable-next-line react/no-children-prop
     const wrapper = ({ children }: { children: ReactNode }) => createElement(Activity, { mode, children })
     const rendered = renderHook(() => useFollowedTakeoffs(160), { wrapper })
     return {
