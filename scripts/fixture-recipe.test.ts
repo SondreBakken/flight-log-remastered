@@ -2,20 +2,9 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { readRequiredFixtures } from './lib/required-fixtures'
 
 const SCRIPTS = ['check-parsers.mts', 'check-scoring.mts']
-
-// The scripts run and call process.exit at import, so they are read as text.
-function readRequiredFixtures(scriptName: string): string[] {
-  const source = readFileSync(join(__dirname, scriptName), 'utf8')
-  const array = /const requiredFixtures = \[\n([\s\S]*?)\n\]/.exec(source)
-  if (!array) return []
-  const withoutComments = array[1]
-    .split('\n')
-    .filter((line) => !line.trim().startsWith('//'))
-    .join('\n')
-  return [...withoutComments.matchAll(/'(fixtures\/[^']+)'/g)].map((m) => m[1])
-}
 
 function readRecipeOutputs(): string[] {
   const doc = readFileSync(join(__dirname, '..', 'docs', 'testing.md'), 'utf8')
