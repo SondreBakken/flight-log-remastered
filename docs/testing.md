@@ -142,6 +142,7 @@ against a build and PASS against dev, purely from timing slack. Dev's extra fram
 happened to leave enough time for the real fetch and filter to finish before the assertions ran,
 so the same underlying bug passed there and failed against a build. Running against a build is
 what makes a PASS trustworthy, not a guarantee that dev cannot serve the route at all.
+The negative probe (the page opened without `?__verifyMap`, which must leave the handle undefined) is shared by `verify-sites-map.mts`, `verify-track-gradient.mts` and `verify-flown-sites.mts` as `probeHandleWithoutParam` in `scripts/lib/verify-settle.ts`: a page that never rendered a map is its own `never-rendered` outcome, which each script reports as a FAIL. `scripts/verify-negative-probe.test.ts` covers it with a stand-in browser in `pnpm test`.
 `verify-track-gradient.mts` and `verify-track-hover.mts` (#47) are different: the
 `window.__flightTrackMap` handle they depend on is gated behind the `?__verifyMap`
 query param rather than `NODE_ENV` *precisely so it works against either mode* — a `NODE_ENV` gate

@@ -11,7 +11,7 @@ import { RAY_MIN_ZOOM } from '../src/components/takeoffs-map/build-takeoffs-geoj
 import { TAKEOFF_ROW_COUNT_EXPECTATIONS } from './lib/curated-country-expectations'
 import { formatRange, inRange } from './lib/range'
 import { createReporter } from './lib/verify-report'
-import { waitForMapSettled } from './lib/verify-settle'
+import { probeHandleWithoutParam, waitForMapSettled } from './lib/verify-settle'
 
 // #10's end-to-end proof that a green build proves nothing about a map in this repo — that has
 // literally happened here (a clean build once coexisted with a completely blank one, see
@@ -85,19 +85,30 @@ page.on('console', (m) => {
 // pinned the gate's NEGATIVE direction — that window.__takeoffsMap stays undefined on an
 // ORDINARY navigation, without the param. A call site degraded to `if (true)` (see
 // takeoffs-map.tsx) would have stayed green through this whole script and every other check in
-// the repo, since every one of them sends the param. Runs first, in its own throwaway page, so
+// the repo, since every one of them sends the param. A page that renders no canvas is a FAIL, not
+// a pass: the handle is vacuously undefined there. Runs first, in its own throwaway page, so
 // it cannot leave state the main run below depends on.
 const baseUrl = url.split('?')[0]
 const negativePage = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
 await negativePage.goto(baseUrl, { waitUntil: 'domcontentloaded' })
-const negativeMapButton = negativePage.getByRole('button', { name: 'Map' })
-await negativeMapButton.waitFor({ state: 'visible', timeout: 20000 }).catch(() => {})
-await negativeMapButton.click().catch(() => {})
-await negativePage.waitForSelector('.maplibregl-canvas', { timeout: 20000 }).catch(() => {})
-await negativePage.waitForTimeout(1000)
-const handleExposedWithoutParam = await negativePage.evaluate(() => window.__takeoffsMap !== undefined)
+const negativeProbe = await probeHandleWithoutParam(negativePage, {
+  handle: '__takeoffsMap',
+  waitForRender: async () => {
+    const negativeMapButton = negativePage.getByRole('button', { name: 'Map' })
+    await negativeMapButton.waitFor({ state: 'visible', timeout: 20000 })
+    await negativeMapButton.click()
+    await negativePage.waitForSelector('.maplibregl-canvas', { timeout: 20000 })
+  },
+})
 await negativePage.close()
-report(!handleExposedWithoutParam, 'window.__takeoffsMap stays undefined on an ordinary navigation without ?__verifyMap (the gate\'s negative direction)')
+if (negativeProbe === 'never-rendered') {
+  report(
+    false,
+    "the negative probe's page never rendered a map canvas, within the timeout (cannot prove the gate's negative direction on a page that never rendered)",
+  )
+} else {
+  report(negativeProbe === 'handle-absent', 'window.__takeoffsMap stays undefined on an ordinary navigation without ?__verifyMap (the gate\'s negative direction)')
+}
 
 await page.goto(url, { waitUntil: 'domcontentloaded' })
 

@@ -1,5 +1,5 @@
 import { chromium } from 'playwright'
-import { waitForMapSettled, waitForPaintIdle, collectPageDiagnostics } from './lib/verify-settle'
+import { waitForMapSettled, waitForPaintIdle, collectPageDiagnostics, probeHandleWithoutParam } from './lib/verify-settle'
 
 // Headless, never the Chrome extension: an unfocused extension window pauses
 // requestAnimationFrame and would photograph (and let map internals report) an empty
@@ -29,17 +29,14 @@ const negativePage = await browser.newPage({ viewport: { width: 1400, height: 10
 const { logs: negativeLogs, bad: negativeBad } = collectPageDiagnostics(negativePage)
 
 await negativePage.goto(baseUrl, { waitUntil: 'domcontentloaded' })
-// "the handle stays undefined" is only meaningful if the map had a chance to render first: on
-// a page that never rendered at all, the handle is vacuously undefined and the check below
-// would prove nothing about the __verifyMap gating it claims to test. The base URL renders the
-// map without ?__verifyMap (the param gates only the debug handle, not the map itself), so a
-// missing canvas here means the server is dead, not that the gate works, hence the hard abort
-// instead of falling through to the (meaningless) assertion.
-const negativeCanvasAppeared = await negativePage
-  .waitForSelector('.maplibregl-canvas', { timeout: 20000 })
-  .then(() => true)
-  .catch(() => false)
-if (!negativeCanvasAppeared) {
+// The base URL renders the map without ?__verifyMap (the param gates only the debug handle, not
+// the map itself), so a missing canvas here means the server is dead, not that the gate works,
+// hence the hard abort instead of reporting a (meaningless) negative direction.
+const negativeProbe = await probeHandleWithoutParam(negativePage, {
+  handle: '__flightTrackMap',
+  waitForRender: () => negativePage.waitForSelector('.maplibregl-canvas', { timeout: 20000 }),
+})
+if (negativeProbe === 'never-rendered') {
   // Also fires for a real flight with zero track points (see track-map.tsx): that renders a
   // "No track points" placeholder with no canvas at all, which reads identically to a dead
   // server here even though the server is fine.
@@ -50,8 +47,7 @@ if (!negativeCanvasAppeared) {
   await browser.close()
   process.exit(1)
 }
-await negativePage.waitForTimeout(1000)
-const handleExposedWithoutParam = await negativePage.evaluate(() => window.__flightTrackMap !== undefined)
+const handleExposedWithoutParam = negativeProbe === 'handle-exposed'
 await negativePage.close()
 console.log(
   handleExposedWithoutParam

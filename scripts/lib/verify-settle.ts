@@ -1,13 +1,15 @@
 import type { Page } from 'playwright'
 
-// Shared by scripts/verify-track-hover.mts, verify-track-gradient.mts, verify-scoring.mts and
-// verify-sites-map.mts: each drives a real MapLibre map handle exposed only behind
+// Shared by scripts/verify-track-hover.mts, verify-track-gradient.mts, verify-scoring.mts,
+// verify-sites-map.mts and verify-flown-sites.mts: each drives a real MapLibre map handle exposed only behind
 // ?__verifyMap and needs the same boolean settle gate (the handle exists and its source has
 // actually finished loading, waitForMapSettled), the same paint-idle wait once settled
 // (waitForPaintIdle, kept separate since sites-map never paint-idles and scoring's tail differs
-// from hover/gradient's), and the same four page listeners (collectPageDiagnostics). Previously
-// copy-pasted, with drift risk, across all four scripts. verify-shot.mts has a structurally
-// identical wait but is not one of the four: it settles on TWO sources (flight-track and osm)
+// from hover/gradient's), and the same four page listeners (collectPageDiagnostics). Gradient,
+// sites-map and flown-sites also share the negative probe (probeHandleWithoutParam), which
+// asserts the handle stays undefined without ?__verifyMap only after a map rendered. Previously
+// copy-pasted, with drift risk, across the scripts. verify-shot.mts has a structurally
+// identical wait but is not one of them: it settles on TWO sources (flight-track and osm)
 // conjoined, which waitForMapSettled's single-sourceId signature does not cover — it, along with
 // verify-takeoffs.mts and verify-feed.mts, instead uses waitForCondition below, which hides
 // Playwright's waitForFunction(fn, arg, options) three-arg contract behind a single
@@ -66,6 +68,30 @@ export function waitForConditionWithArg<A>(
     .waitForFunction(predicate as (arg: unknown) => boolean | undefined, arg, { timeout: timeoutMs })
     .then(() => true)
     .catch(() => false)
+}
+
+/**
+ * The negative direction of the ?__verifyMap gate, on a page opened WITHOUT the param: the
+ * window handle must stay undefined. "Undefined" is only meaningful if the map had a chance to
+ * render first: on a page that never rendered (dead server, no hydration, a flight with zero
+ * track points) the handle is vacuously undefined and the check proves nothing about the gate.
+ * waitForRender signals a page that never rendered by rejecting; only this helper catches it and
+ * returns 'never-rendered', so each caller picks its own report-or-exit policy. The 1000 ms
+ * tail lets a handle assigned in a client effect after the render signal show up before the read.
+ * handle is passed as the evaluate argument because only arguments cross into the page.
+ */
+export async function probeHandleWithoutParam(
+  page: Page,
+  { handle, waitForRender }: { handle: MapHandle; waitForRender: () => Promise<unknown> },
+): Promise<'never-rendered' | 'handle-exposed' | 'handle-absent'> {
+  const rendered = await waitForRender().then(
+    () => true,
+    () => false,
+  )
+  if (!rendered) return 'never-rendered'
+  await page.waitForTimeout(1000)
+  const isExposed = await page.evaluate((handle) => window[handle] !== undefined, handle)
+  return isExposed ? 'handle-exposed' : 'handle-absent'
 }
 
 /**
