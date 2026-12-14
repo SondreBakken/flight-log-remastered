@@ -1,6 +1,7 @@
 'use client'
 
 import { useActionState } from 'react'
+import { catchActionRejection } from '@/lib/server-actions/catch-action-rejection'
 import { submitComment } from './actions'
 import type { CommentFormState } from './comment-form-state'
 
@@ -11,7 +12,12 @@ const initialState: CommentFormState = { status: 'idle' }
 // gating alone is never a security boundary).
 export function CommentForm({ tripId }: { tripId: number }) {
   const submitCommentForFlight = submitComment.bind(null, tripId)
-  const [state, formAction, pending] = useActionState(submitCommentForFlight, initialState)
+  async function submitWithoutRejection(previous: CommentFormState, formData: FormData): Promise<CommentFormState> {
+    const next = await catchActionRejection(submitCommentForFlight(previous, formData))
+    // A rejection carries no body; a server-sent body wins over the submitted one.
+    return next.status === 'error' ? { body: String(formData.get('body') ?? ''), ...next } : next
+  }
+  const [state, formAction, pending] = useActionState(submitWithoutRejection, initialState)
 
   // React resets the form after every action, success or error. The textarea is restored to its
   // defaultValue: the echoed body on error (typed text survives), empty otherwise (cleared).

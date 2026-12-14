@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { CommentForm } from './comment-form'
+import { renderInErrorBoundary } from '@/lib/testing/error-boundary'
 
 const mockSubmitComment = vi.fn()
 
@@ -88,6 +89,23 @@ describe('CommentForm', () => {
     resolveSecond({ status: 'success' })
     await waitFor(() => expect(textarea.value).toBe(''))
     expect(screen.queryByText('Try again.')).toBeNull()
+  })
+
+  it('shows an inline error and keeps a multi-line comment when the action rejects, then clears on success', async () => {
+    mockSubmitComment.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+
+    renderInErrorBoundary(<CommentForm tripId={1} />)
+    fillAndSubmit('line one\nline two')
+
+    await screen.findByText('Something went wrong. Try again.')
+    expect(screen.queryByText('boundary')).toBeNull()
+    const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+    expect(textarea.value).toBe('line one\nline two')
+
+    mockSubmitComment.mockResolvedValueOnce({ status: 'success' })
+    fireEvent.click(screen.getByRole('button', { name: 'Post comment' }))
+    await waitFor(() => expect(textarea.value).toBe(''))
+    expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
   })
 
   it('disables the submit button while the action is pending', async () => {

@@ -1,10 +1,16 @@
 'use client'
 
 import { useActionState, useEffect } from 'react'
+import { catchActionRejection } from '@/lib/server-actions/catch-action-rejection'
 import { confirmPilotVerificationAction } from './actions'
+import { submitWithoutReset } from './submit-without-reset'
 import type { ConfirmPilotVerificationState } from './confirm-pilot-verification-state'
 
 const initialState: ConfirmPilotVerificationState = { status: 'idle' }
+
+function confirmWithoutRejection(previous: ConfirmPilotVerificationState, formData: FormData) {
+  return catchActionRejection(confirmPilotVerificationAction(previous, formData))
+}
 
 type ConfirmPilotVerificationFormProps = {
   // Called once, right after a submit resolves to 'success' — not on mount, and not again on a
@@ -22,7 +28,7 @@ type ConfirmPilotVerificationFormProps = {
 // rendered by pilot-verification.tsx while status is 'pending' — there's nothing to confirm
 // otherwise.
 export function ConfirmPilotVerificationForm({ onConfirmed }: ConfirmPilotVerificationFormProps) {
-  const [state, formAction, pending] = useActionState(confirmPilotVerificationAction, initialState)
+  const [state, formAction, pending] = useActionState(confirmWithoutRejection, initialState)
 
   useEffect(() => {
     if (state.status === 'success') onConfirmed?.()
@@ -34,7 +40,7 @@ export function ConfirmPilotVerificationForm({ onConfirmed }: ConfirmPilotVerifi
   }, [state])
 
   return (
-    <form action={formAction} className="flex max-w-sm flex-col gap-2">
+    <form action={formAction} className="flex max-w-sm flex-col gap-2" onSubmit={submitWithoutReset(formAction)}>
       <label className="flex flex-col gap-1 text-sm" htmlFor="pilot-verification-code">
         Verification code
         <input
