@@ -112,6 +112,8 @@ describe('TakeoffFollowButton variant and onChange', () => {
     await screen.findByText('Following')
     expect(onChange).toHaveBeenLastCalledWith(true)
 
+    // The new label can render before the transition ends, while the button is still disabled and ignores clicks.
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button').disabled).toBe(false))
     fireEvent.click(screen.getByRole('button'))
     await screen.findByText('Follow')
     expect(onChange).toHaveBeenLastCalledWith(false)
@@ -154,12 +156,16 @@ describe('TakeoffFollowButton, when the action call rejects', () => {
     const onChange = vi.fn(() => {
       throw new Error('parent blew up')
     })
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-    renderInErrorBoundary(<TakeoffFollowButton {...TAKEOFF} isFollowed={false} isSignedIn onChange={onChange} />)
-    fireEvent.click(screen.getByRole('button'))
+    try {
+      renderInErrorBoundary(<TakeoffFollowButton {...TAKEOFF} isFollowed={false} isSignedIn onChange={onChange} />)
+      fireEvent.click(screen.getByRole('button'))
 
-    await screen.findByText('boundary')
-    expect(screen.queryByText(/something went wrong/i)).toBeNull()
+      await screen.findByText('boundary')
+      expect(screen.queryByText(/something went wrong/i)).toBeNull()
+    } finally {
+      consoleError.mockRestore()
+    }
   })
 })

@@ -89,7 +89,7 @@ describe('CommentItem', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
 
     await screen.findByText(/something went wrong/i)
-    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Delete' })
+    const button = await screen.findByRole<HTMLButtonElement>('button', { name: 'Delete' })
     await waitFor(() => expect(button.disabled).toBe(false))
     expect(screen.getByText('nice flight')).toBeTruthy()
     expect(screen.queryByText('boundary')).toBeNull()
