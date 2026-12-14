@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { CommentItem } from './comment-item'
 import type { Comment } from '@/lib/comments/types'
+import { renderInErrorBoundary } from '@/lib/testing/error-boundary'
 
 const mockDeleteCommentAction = vi.fn()
 
@@ -79,5 +80,18 @@ describe('CommentItem', () => {
     const { container } = render(<CommentItem comment={comment} isOwnComment tripId={1} />)
 
     expect(container.querySelector('svg')).toBeTruthy()
+  })
+
+  it('shows an inline error and keeps the comment when the delete call rejects', async () => {
+    mockDeleteCommentAction.mockRejectedValue(new TypeError('Failed to fetch'))
+
+    renderInErrorBoundary(<CommentItem comment={comment} isOwnComment tripId={1} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+
+    await screen.findByText(/something went wrong/i)
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Delete' })
+    await waitFor(() => expect(button.disabled).toBe(false))
+    expect(screen.getByText('nice flight')).toBeTruthy()
+    expect(screen.queryByText('boundary')).toBeNull()
   })
 })
