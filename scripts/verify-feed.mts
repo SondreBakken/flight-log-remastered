@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import pg from 'pg'
 import { chromium, type Page } from 'playwright'
 import { areRowsNewestFirst, everyRowIsUntracked, readRows, type RowInfo } from './lib/feed-rows'
+import { isFeedSettled, isNotFollowingPromptShown, isSignedOutHomeSettled } from './lib/feed-settle'
 import { createReporter } from './lib/verify-report'
 import { waitForCondition } from './lib/verify-settle'
 
@@ -104,16 +105,6 @@ async function waitForOrReport(page: Page, predicate: () => boolean, label: stri
   return settled
 }
 
-// A DEFINITIVE settle condition: rows rendered, or the feed explicitly reports it has
-// none. Deliberately NOT "loading text is absent" — that is trivially true before
-// hydration even starts (no "loading…" text exists yet either), which is exactly the
-// `[].every(...)`-shaped vacuous-pass bug this script was rejected for elsewhere.
-function isFeedSettled(): boolean {
-  const hasRows = document.querySelectorAll('table tbody tr').length > 0
-  const hasEmptyText = document.body.textContent?.includes('No recent flights from the pilots you follow') ?? false
-  return hasRows || hasEmptyText
-}
-
 // Replaces whatever this test user follows with exactly `pilotIds`, then reloads so the
 // server component (which resolves follows on the request, not client-side) picks up the new
 // state — the same round-trip a real visitor clicking follow/unfollow would cause.
@@ -190,8 +181,11 @@ function resetCapture(): void {
   bad = []
 }
 
-function reportNoUnexpectedFailures(scenarioLabel: string): void {
-  report(bad.length === 0, `${scenarioLabel}: no unexpected 4xx/5xx responses or failed requests (saw: ${bad.length ? bad.join('; ') : 'none'})`)
+// stubbedFailure is the one entry a scenario provokes on purpose; any other entry, even for the
+// same URL with another status, is still unexpected.
+function reportNoUnexpectedFailures(scenarioLabel: string, stubbedFailure?: string): void {
+  const unexpected = bad.filter((entry) => entry !== stubbedFailure)
+  report(unexpected.length === 0, `${scenarioLabel}: no unexpected 4xx/5xx responses or failed requests (saw: ${unexpected.length ? unexpected.join('; ') : 'none'})`)
   const pageErrors = logs.filter((l) => l.startsWith('[pageerror]'))
   report(pageErrors.length === 0, `${scenarioLabel}: no uncaught page errors (saw: ${pageErrors.length ? pageErrors.join('; ') : 'none'})`)
 }
@@ -205,11 +199,6 @@ await page.goto(url, { waitUntil: 'domcontentloaded' })
 // reported on its own line; only the two row-link assertions are skipped (no rows to inspect), the heading,
 // prompt and link assertions still run, and none of it fails.
 const SIGNED_OUT_FALLBACK_TEXT = 'Recent flights are unavailable right now.'
-function isSignedOutHomeSettled(): boolean {
-  const hasRows = document.querySelectorAll('table tbody tr').length > 0
-  const hasFallback = document.body.textContent?.includes('Recent flights are unavailable right now.') ?? false
-  return hasRows || hasFallback
-}
 const signedOutSettled = await waitForOrReport(
   page,
   isSignedOutHomeSettled,
@@ -273,7 +262,7 @@ await clearFollows(testUserId)
 await page.goto(url, { waitUntil: 'domcontentloaded' })
 const emptyStateReady = await waitForOrReport(
   page,
-  () => document.body.textContent?.includes('You are not following any pilots yet') ?? false,
+  isNotFollowingPromptShown,
   'empty state: a signed-in user who follows nobody sees the not-following prompt within the timeout',
 )
 if (emptyStateReady) {
@@ -371,6 +360,7 @@ if (failureScenarioReady) {
     'failure-surfacing: the client-facing message from the route is shown verbatim (proves the route sends a stable string, not upstream-leaking detail, all the way to the DOM)',
   )
 }
+reportNoUnexpectedFailures('failure-surfacing', `502 ${new URL(`/api/pilots/${FAILING_PILOT_ID}/recent-flights`, url)}`)
 await page.unroute(`**/api/pilots/${FAILING_PILOT_ID}/recent-flights`)
 
 // Leaves the test user's row in place (harmless, reused next run) but not garbage follows rows.
