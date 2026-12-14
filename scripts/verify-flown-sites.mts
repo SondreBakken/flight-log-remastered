@@ -1,5 +1,6 @@
 import { chromium } from 'playwright'
 import { FLOWN_SITES_LAYER_ID, FLOWN_SITES_SOURCE_ID } from '../src/components/flown-sites-map/site-layer-ids'
+import { FLOWN_SITES_SETTLED_TEXT } from './lib/flown-sites-summary'
 import { createReporter } from './lib/verify-report'
 import { collectPageDiagnostics, probeHandleWithoutParam, waitForMapSettled, waitForPaintIdle } from './lib/verify-settle'
 
@@ -55,7 +56,7 @@ const negativeProbe = await probeHandleWithoutParam(negativePage, {
   handle: '__flownSitesMap',
   waitForRender: () =>
     negativePage
-      .getByText(/sites mapped|flown sites will appear|could not be loaded/)
+      .getByText(FLOWN_SITES_SETTLED_TEXT)
       .first()
       .waitFor({ timeout: 20000 }),
 })
@@ -77,7 +78,7 @@ await page.goto(url, { waitUntil: 'domcontentloaded' })
 // The section streams in behind its own <Suspense> (page.tsx) — wait for ANY of its three
 // possible states to actually render before asserting on which one showed up.
 const sectionSettled = await page
-  .getByText(/sites mapped|flown sites will appear|could not be loaded/)
+  .getByText(FLOWN_SITES_SETTLED_TEXT)
   .first()
   .waitFor({ timeout: 20000 })
   .then(() => true)
