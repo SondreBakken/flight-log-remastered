@@ -152,6 +152,9 @@ describe('verify-sites-map.mts when Map clicks do nothing until hydration', () =
     expect(mapSettlesLines()).toEqual([expect.stringMatching(/^ok - the map settles/)])
     expect(stand.calls.negative!.clicks).toBe(1)
     expect(stand.calls.main!.clicks).toBe(1)
+    expect(responseLine()).toBe('ok - no unexpected 4xx/5xx responses (saw: none)')
+    expect(consoleLine()).toContain('(saw: none)')
+    expect(consoleLine()).toMatch(/^ok - /)
     // The stand-in leaves window.__takeoffsMapData unset, so this is the only expected failure.
     expect(failLines()).toEqual([expect.stringContaining('window.__takeoffsMapData is present after settling')])
   })
@@ -192,14 +195,6 @@ describe('verify-sites-map.mts and the signed-out follows request', () => {
     expect(responseLine()).toBe('ok - no unexpected 4xx/5xx responses (saw: none)')
     expect(consoleLine()).toBe("ok - no console errors, including MapLibre's own 'error' events (saw: none)")
     expect(failLines()).toEqual([expect.stringContaining('window.__takeoffsMapData is present after settling')])
-  })
-
-  it('does not require the 401 to appear', async () => {
-    await runScript({ negative: 'hydrates', main: 'hydrates' })
-
-    expect(responseLine()).toBe('ok - no unexpected 4xx/5xx responses (saw: none)')
-    expect(consoleLine()).toContain('(saw: none)')
-    expect(consoleLine()).toMatch(/^ok - /)
   })
 
   it('still fails a 401 for another path, naming only that response and its console error', async () => {

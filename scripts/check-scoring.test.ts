@@ -14,6 +14,8 @@ const UNPARSEABLE_ENDING = "is a geometry or null, not 'unparseable'"
 const CROSS_CHECK_OK =
   "ok - fixtures/track-742436.kml: distance_4_point's turnpoint indices resolve (up to rotation) to the placemark's own coordinates"
 const TRIANGLE_KINDS = ['distance_flat_triangle', 'distance_fai_triangle']
+const LINE_KIND_COUNT = 5
+const SCORING_KIND_COUNT = LINE_KIND_COUNT + TRIANGLE_KINDS.length
 
 const TRACK_COORDINATES = [
   '9.000000,61.000000,800',
@@ -137,7 +139,7 @@ afterAll(() => {
 describe('scripts/check-scoring.mts unparseable scoring geometries', () => {
   it('accepts absent and real geometries', () => {
     const okLines = baseline.lines.filter((line) => line.startsWith('ok - ') && line.endsWith(UNPARSEABLE_ENDING))
-    expect(okLines).toHaveLength(9 * 7)
+    expect(okLines).toHaveLength(readRequiredFixtures(SCRIPT).length * SCORING_KIND_COUNT)
     expect(unparseableFailLines(baseline.lines)).toEqual([])
     expect(baseline.lines).toContain(CROSS_CHECK_OK)
     expect(baseline.failureCount).toBeGreaterThanOrEqual(0)
