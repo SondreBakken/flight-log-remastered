@@ -367,11 +367,10 @@ export function TakeoffsMap({ takeoffs, countryId, className, legend }: Takeoffs
 }
 
 // Exported so the excluded-count clause (#12/#10's shared "excluding is fine, doing it
-// silently is not" rule) is pinned by rendering this component directly, without mounting the
-// whole map (which needs a real GL context this test suite has none of). A separate component
-// from TakeoffsMap itself — see that component's own doc comment on why: each caller passes
-// this as the map's `legend` only when it actually wants one, rather than TakeoffsMap deciding
-// that for every caller via a mode flag.
+// silently is not" rule) can be rendered and tested directly, without a mocked map. A separate
+// component from TakeoffsMap itself — see that component's own doc comment on why: each caller
+// passes this as the map's `legend` only when it actually wants one, rather than TakeoffsMap
+// deciding that for every caller via a mode flag.
 export function TakeoffsMapLegend({ mapData }: { mapData: TakeoffsMapData }) {
   return (
     <div className="flex flex-col gap-1 text-xs opacity-70">

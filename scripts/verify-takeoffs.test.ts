@@ -2,8 +2,9 @@ import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Runs scripts/verify-takeoffs.mts against a stand-in browser. The page settles on a fetched
-// count and never renders the later wind or distance states, so the script ends early and most
-// of its other assertions FAIL: these tests read the 4xx/5xx response line, not the exit code.
+// count and never renders the later wind or distance states, so the script skips the wind
+// navigations, still reaches the response report, and most other assertions FAIL: these tests
+// read the 4xx/5xx response line, not the exit code.
 
 type ResponseEvent = { status: number; url: string }
 
