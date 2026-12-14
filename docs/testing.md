@@ -124,7 +124,7 @@ user and a single-use magic-link token straight into the app's Postgres (`DATABA
 opens Better Auth's own `/api/auth/magic-link/verify` URL in the page, which sets the real session
 cookie. No email is sent. The script then writes/clears that user's rows in the same database's
 `follows` table between scenarios. See the module doc comment at the top of
-`scripts/verify-feed.mts` for the full mechanism. It needs `DATABASE_URL` in its own Node process,
+`scripts/verify-feed.mts` for the full mechanism. It checks row navigation by clicking the Track cell of a tracked row and waiting for a `/flights/<id>` URL, and reads the rows through `scripts/lib/feed-rows.ts`, which `scripts/verify-feed.test.ts` runs against the real `FeedEntryRow`. It needs `DATABASE_URL` in its own Node process,
 pointing at the same database as the running app, so run it with:
 
 ```bash
