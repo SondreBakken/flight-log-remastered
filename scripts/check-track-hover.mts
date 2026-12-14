@@ -12,6 +12,7 @@ import {
   nearestPointBySeconds,
   sortBySeconds,
 } from '../src/features/show-flight-track/track-hover'
+import { expectedSecondsAtFraction } from './lib/chart-hover'
 
 let failures = 0
 
@@ -155,6 +156,25 @@ function haversineMetres(a: { lon: number; lat: number }, b: { lon: number; lat:
   assert(scale.maxSeconds === 0, 'sanity: a single-point series has zero duration')
   assertEqual(xToSecondsFromStart(scale, 400), 0, 'any x on a zero-duration series resolves to second 0')
   assert(Number.isFinite(xToSecondsFromStart(scale, -50)), 'a zero-duration series stays finite off the left edge')
+}
+
+// --- expectedSecondsAtFraction: the time the chart maps to a fraction of the full SVG width ---
+{
+  const longScale = createAltitudeScale(Array.from({ length: 14401 }, (_, i) => point(i, 1000)), DEFAULT_CHART_BOUNDS)
+  assertEqual(longScale.maxSeconds, 14400, 'sanity: a 1 Hz 0..14400 s series has maxSeconds 14400')
+  const midSvg = expectedSecondsAtFraction(14400, 0.5)
+  assert(
+    Math.abs(midSvg - xToSecondsFromStart(longScale, longScale.bounds.width * 0.5)) < 1,
+    'the SVG midpoint matches the chart mapping of x = width * 0.5',
+  )
+  assert(Math.abs(midSvg - 6890.32) < 1, `the SVG midpoint is 6890.32 s, not half the duration (got ${midSvg})`)
+  assertEqual(expectedSecondsAtFraction(14400, 0), 0, 'fraction 0 (inside the left padding) clamps to second 0')
+  assertEqual(expectedSecondsAtFraction(14400, 1), 14400, 'fraction 1 (inside the right padding) clamps to the last second')
+  const plotCentreFraction =
+    (DEFAULT_CHART_BOUNDS.paddingLeft + (DEFAULT_CHART_BOUNDS.width - DEFAULT_CHART_BOUNDS.paddingLeft - DEFAULT_CHART_BOUNDS.paddingRight) / 2) /
+    DEFAULT_CHART_BOUNDS.width
+  assert(Math.abs(expectedSecondsAtFraction(14400, plotCentreFraction) - 7200) < 1e-6, 'the plot centre maps to half the duration')
+  assertEqual(expectedSecondsAtFraction(0, 0.5), 0, 'a zero-duration series expects second 0')
 }
 
 // --- nearestPointBySeconds: exact and between-point matches agree with a brute-force oracle ---
