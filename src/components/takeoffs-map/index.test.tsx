@@ -1,13 +1,15 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import type { MapLibreMap, MapMouseEvent } from 'maplibre-gl'
-import { Popup } from 'maplibre-gl'
-import { buildSitePopupContent, TakeoffsMapLegend, unclusteredCategoryFilter, wireSitePopups } from './index'
+import type { MapMouseEvent } from 'maplibre-gl'
+import { MapLibreMap, Popup } from 'maplibre-gl'
+import { makeMapConstructionSucceed, makeMapConstructionThrow } from '@/lib/testing/map-construction'
+import { buildSitePopupContent, TakeoffsMap, TakeoffsMapLegend, unclusteredCategoryFilter, wireSitePopups } from './index'
 import { UNCLUSTERED_NONE_LAYER_ID } from './site-layer-ids'
 import type { TakeoffsMapData } from './build-takeoffs-geojson'
 
 // The real TakeoffsMap mounts an actual maplibre-gl MapLibreMap against a canvas — jsdom has no
-// WebGL context. But not everything this file exports needs one: buildSitePopupContent is plain
+// WebGL context, so the TakeoffsMap cases below mock `MapLibreMap` to throw or to return a fake
+// map. But not everything this file exports needs one: buildSitePopupContent is plain
 // DOM, TakeoffsMapLegend is a plain React component that only reads TakeoffsMapData,
 // unclusteredCategoryFilter is a pure function building a filter expression, and wireSitePopups
 // only needs a fake object shaped like the slice of MapLibreMap it actually calls (`on` and
@@ -19,6 +21,11 @@ vi.mock('maplibre-gl', async (importOriginal) => {
   const actual = await importOriginal<typeof import('maplibre-gl')>()
   return {
     ...actual,
+    // maplibre-gl is CommonJS, so `...actual` carries no named exports: the ones TakeoffsMap
+    // imports are listed here.
+    LngLatBounds: actual.LngLatBounds,
+    MapLibreMap: vi.fn(),
+    NavigationControl: vi.fn(),
     // A real `function`, not an arrow — `new Popup()` needs a constructor, and only a
     // `function`-based mock implementation supports `new`.
     Popup: vi.fn().mockImplementation(function PopupMock(this: unknown) {
@@ -212,5 +219,66 @@ describe('wireSitePopups', () => {
     expect(Popup).not.toHaveBeenCalled()
     expect(consoleError).toHaveBeenCalled()
     consoleError.mockRestore()
+  })
+})
+
+describe('TakeoffsMap', () => {
+  const MESSAGE = 'The map cannot be displayed.'
+  const LOCATED = [{ takeoffId: 179, name: 'Bergen', lat: 60.4, lon: 5.3, wind: 255 }]
+  const legend = <p>Legend node</p>
+
+  afterEach(() => {
+    vi.mocked(MapLibreMap).mockReset()
+  })
+
+  function silenceConsoleError() {
+    return vi.spyOn(console, 'error').mockImplementation(() => {})
+  }
+
+  it('shows the message and no legend when construction throws', () => {
+    const consoleError = silenceConsoleError()
+    makeMapConstructionThrow(vi.mocked(MapLibreMap), 'Failed to initialize WebGL')
+
+    render(<TakeoffsMap takeoffs={LOCATED} countryId={160} legend={legend} />)
+
+    expect(screen.getByText(MESSAGE)).toBeTruthy()
+    expect(screen.queryByText('Legend node')).toBeNull()
+    expect(consoleError).toHaveBeenCalledWith('[TakeoffsMap]', expect.any(Error))
+    consoleError.mockRestore()
+  })
+
+  it('shows the legend and no message when construction succeeds', () => {
+    makeMapConstructionSucceed(vi.mocked(MapLibreMap))
+
+    render(<TakeoffsMap takeoffs={LOCATED} countryId={160} legend={legend} />)
+
+    expect(screen.getByText('Legend node')).toBeTruthy()
+    expect(screen.queryByText(MESSAGE)).toBeNull()
+  })
+
+  it.each([
+    ['the default', undefined, 'h-[70vh] w-full'],
+    ['a passed className', 'h-64 w-full', 'h-64 w-full'],
+  ])('keeps the map size classes on the placeholder: %s', (_label, className, expected) => {
+    const consoleError = silenceConsoleError()
+    makeMapConstructionThrow(vi.mocked(MapLibreMap), 'Failed to initialize WebGL')
+
+    render(<TakeoffsMap takeoffs={LOCATED} countryId={160} className={className} />)
+
+    const placeholder = screen.getByText(MESSAGE)
+    expect(placeholder.className).toContain(expected)
+    expect(placeholder.parentElement?.className).toContain('border-frame')
+    consoleError.mockRestore()
+  })
+
+  it.each([
+    ['no takeoffs', []],
+    ['only the 0,0 placeholder location', [{ takeoffId: 1, name: 'Nowhere', lat: 0, lon: 0, wind: 0 }]],
+  ])('shows the no-location message, no legend and no map for %s', (_label, takeoffs) => {
+    render(<TakeoffsMap takeoffs={takeoffs} countryId={160} legend={legend} />)
+
+    expect(screen.getByText('No takeoffs with a recorded location')).toBeTruthy()
+    expect(screen.queryByText('Legend node')).toBeNull()
+    expect(vi.mocked(MapLibreMap)).not.toHaveBeenCalled()
   })
 })
