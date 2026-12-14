@@ -6,6 +6,7 @@ import { startPilotVerificationAction } from './actions'
 import { ConfirmPilotVerificationForm } from './confirm-pilot-verification-form'
 import type { PilotVerification as OwnPilotVerification } from '@/lib/profiles/get-own-pilot-verification'
 import type { StartPilotVerificationState } from './start-pilot-verification-state'
+import { GENERIC_ACTION_ERROR_MESSAGE } from '@/lib/server-actions/catch-action-rejection'
 
 // #208: startPilotVerificationAction has no cancellation mechanism (it's a plain server action
 // call, not backed by an AbortController-aware fetch), so there's no way to actually give up on a
@@ -317,7 +318,7 @@ function StartVerificationTrigger({
         return
       }
       onPhaseChange('idle')
-      onMessageChange({ kind: 'error', text: 'Something went wrong. Try again.', survivesLandingOnPending: false })
+      onMessageChange({ kind: 'error', text: GENERIC_ACTION_ERROR_MESSAGE, survivesLandingOnPending: false })
       onSettled()
     } finally {
       clearTimeout(timeoutId)

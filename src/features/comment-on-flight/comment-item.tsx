@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react'
 import { Trash2 } from 'lucide-react'
 import type { Comment } from '@/lib/comments/types'
+import { catchActionRejection } from '@/lib/server-actions/catch-action-rejection'
 import { deleteCommentAction } from './actions'
 
 type CommentItemProps = { comment: Comment; isOwnComment: boolean; tripId: number }
@@ -19,7 +20,7 @@ export function CommentItem({ comment, isOwnComment, tripId }: CommentItemProps)
   function handleDelete() {
     setError(null)
     startTransition(async () => {
-      const result = await deleteCommentAction(tripId, comment.id)
+      const result = await catchActionRejection(deleteCommentAction(tripId, comment.id))
       if (result.status === 'error') setError(result.message)
     })
   }

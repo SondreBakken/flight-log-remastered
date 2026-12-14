@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { FollowButton } from './index'
 import { getWatermark, recordSeen } from '@/lib/watermark-store/storage'
 import { getSeenTripIds, recordSeenTripIds } from '@/lib/seen-trip-store/storage'
+import { renderInErrorBoundary } from '@/lib/testing/error-boundary'
 
 const mockFollowPilotAction = vi.fn()
 const mockUnfollowPilotAction = vi.fn()
@@ -158,5 +159,35 @@ describe('FollowButton, signed in', () => {
     await screen.findByText('Following')
     expect(getWatermark(PILOT_ID)).toBe('20260101000000')
     expect(getSeenTripIds(PILOT_ID)).toEqual(new Set([1]))
+  })
+
+  describe('when the action call rejects', () => {
+    it('shows the inline error, keeps "Follow" and re-enables the button on a rejected follow', async () => {
+      mockFollowPilotAction.mockRejectedValue(new TypeError('Failed to fetch'))
+
+      renderInErrorBoundary(<FollowButton isFollowed={false} isSignedIn pilotId={PILOT_ID} variant="prominent" />)
+      fireEvent.click(screen.getByRole('button'))
+
+      await screen.findByText(/something went wrong/i)
+      const button = screen.getByRole<HTMLButtonElement>('button')
+      expect(button.textContent).toBe('Follow')
+      await waitFor(() => expect(button.disabled).toBe(false))
+      expect(screen.queryByText('boundary')).toBeNull()
+    })
+
+    it('keeps "Following" and the stored watermark and seen trips on a rejected unfollow', async () => {
+      recordSeen(PILOT_ID, '20260101000000')
+      recordSeenTripIds(PILOT_ID, { fetchedTripIds: new Set([1, 2]), renderedTripIds: new Set([1, 2]) })
+      mockUnfollowPilotAction.mockRejectedValue(new TypeError('Failed to fetch'))
+
+      renderInErrorBoundary(<FollowButton isFollowed isSignedIn pilotId={PILOT_ID} variant="prominent" />)
+      fireEvent.click(screen.getByRole('button'))
+
+      await screen.findByText(/something went wrong/i)
+      expect(screen.getByRole('button').textContent).toBe('Following')
+      expect(screen.queryByText('boundary')).toBeNull()
+      expect(getWatermark(PILOT_ID)).toBe('20260101000000')
+      expect(getSeenTripIds(PILOT_ID)).toEqual(new Set([1, 2]))
+    })
   })
 })

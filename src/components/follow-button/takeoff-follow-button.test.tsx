@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { TakeoffFollowButton } from './takeoff-follow-button'
 import { getWatermark, recordSeen } from '@/lib/watermark-store/storage'
 import { getSeenTripIds, recordSeenTripIds } from '@/lib/seen-trip-store/storage'
+import { renderInErrorBoundary } from '@/lib/testing/error-boundary'
 
 const mockFollowTakeoffAction = vi.fn()
 const mockUnfollowTakeoffAction = vi.fn()
@@ -111,6 +112,8 @@ describe('TakeoffFollowButton variant and onChange', () => {
     await screen.findByText('Following')
     expect(onChange).toHaveBeenLastCalledWith(true)
 
+    // The new label can render before the transition ends, while the button is still disabled and ignores clicks.
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button').disabled).toBe(false))
     fireEvent.click(screen.getByRole('button'))
     await screen.findByText('Follow')
     expect(onChange).toHaveBeenLastCalledWith(false)
@@ -126,5 +129,43 @@ describe('TakeoffFollowButton variant and onChange', () => {
 
     await screen.findByText('nope')
     expect(onChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('TakeoffFollowButton, when the action call rejects', () => {
+  it.each([
+    { name: 'follow', isFollowed: false, label: 'Follow', mock: mockFollowTakeoffAction },
+    { name: 'unfollow', isFollowed: true, label: 'Following', mock: mockUnfollowTakeoffAction },
+  ])('shows the inline error and keeps "$label" on a rejected $name', async ({ isFollowed, label, mock }) => {
+    mock.mockRejectedValue(new TypeError('Failed to fetch'))
+    const onChange = vi.fn()
+
+    renderInErrorBoundary(<TakeoffFollowButton {...TAKEOFF} isFollowed={isFollowed} isSignedIn onChange={onChange} />)
+    fireEvent.click(screen.getByRole('button'))
+
+    await screen.findByText(/something went wrong/i)
+    const button = screen.getByRole<HTMLButtonElement>('button')
+    expect(button.textContent).toBe(label)
+    await waitFor(() => expect(button.disabled).toBe(false))
+    expect(onChange).not.toHaveBeenCalled()
+    expect(screen.queryByText('boundary')).toBeNull()
+  })
+
+  it('catches only the action call: an onChange that throws after a successful follow reaches the boundary', async () => {
+    mockFollowTakeoffAction.mockResolvedValue({ status: 'success' })
+    const onChange = vi.fn(() => {
+      throw new Error('parent blew up')
+    })
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    try {
+      renderInErrorBoundary(<TakeoffFollowButton {...TAKEOFF} isFollowed={false} isSignedIn onChange={onChange} />)
+      fireEvent.click(screen.getByRole('button'))
+
+      await screen.findByText('boundary')
+      expect(screen.queryByText(/something went wrong/i)).toBeNull()
+    } finally {
+      consoleError.mockRestore()
+    }
   })
 })

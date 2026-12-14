@@ -7,6 +7,7 @@ import { clearWatermark } from '@/lib/watermark-store/storage'
 import { clearSeenTripIds } from '@/lib/seen-trip-store/storage'
 import { FOLLOW_BUTTON_SIZE_CLASSES, getFollowButtonPresentation, type FollowButtonVariant } from './presentation'
 import { followPilotAction, unfollowPilotAction } from './actions'
+import { catchActionRejection } from '@/lib/server-actions/catch-action-rejection'
 import type { PilotId } from '@/lib/flightlog/types'
 
 type FollowButtonProps = {
@@ -46,7 +47,7 @@ export function FollowButton({ pilotId, variant, isFollowed, isSignedIn }: Follo
     const nextFollowed = !followed
 
     startTransition(async () => {
-      const result = nextFollowed ? await followPilotAction(pilotId) : await unfollowPilotAction(pilotId)
+      const result = await catchActionRejection(nextFollowed ? followPilotAction(pilotId) : unfollowPilotAction(pilotId))
       if (result.status === 'error') {
         setError(result.message)
         return

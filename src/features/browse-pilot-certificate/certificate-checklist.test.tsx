@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { EvaluatedRequirement } from '@/lib/certificates/types'
 import { CertificateChecklist } from './certificate-checklist'
+import { renderInErrorBoundary } from '@/lib/testing/error-boundary'
 
 const mockToggleAction = vi.fn()
 vi.mock('./actions', () => ({ toggleCertificateChecklistItemAction: (...args: unknown[]) => mockToggleAction(...args) }))
@@ -93,5 +94,19 @@ describe('CertificateChecklist', () => {
 
     await screen.findByText('Something went wrong updating your checklist. Try again.')
     expect(screen.getByRole<HTMLInputElement>('checkbox', { name: /completed the sikkerhetskurs/i }).checked).toBe(false)
+  })
+
+  it.each([false, true])('reverts the checkbox and shows an inline error when the toggle call rejects (initially checked: %s)', async (initiallyChecked) => {
+    mockToggleAction.mockRejectedValue(new TypeError('Failed to fetch'))
+    const items = ITEMS.map((item) => (item.kind === 'manual' ? { ...item, checked: initiallyChecked } : item))
+
+    renderInErrorBoundary(<CertificateChecklist isOwner items={items} level="PP4" />)
+    fireEvent.click(screen.getByRole('checkbox', { name: /completed the sikkerhetskurs/i }))
+
+    await screen.findByText(/something went wrong/i)
+    const checkbox = screen.getByRole<HTMLInputElement>('checkbox', { name: /completed the sikkerhetskurs/i })
+    expect(checkbox.checked).toBe(initiallyChecked)
+    await waitFor(() => expect(checkbox.disabled).toBe(false))
+    expect(screen.queryByText('boundary')).toBeNull()
   })
 })
