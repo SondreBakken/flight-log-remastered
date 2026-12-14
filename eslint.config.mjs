@@ -8,8 +8,12 @@ const eslintConfig = defineConfig([
   {
     // Every outbound request to flightlog.org must go through gatedFetch (see
     // src/lib/flightlog/outbound-gate.ts) so it's bounded by the request gate — a bare
-    // fetch() here would bypass concurrency, spacing, and the timeout entirely.
-    files: ["src/lib/flightlog/http.ts"],
+    // fetch() anywhere in src/lib/flightlog would bypass concurrency, spacing, and the
+    // timeout entirely. Scoped to the whole directory so moving request code between files
+    // cannot switch the guard off; outbound-gate.ts is the one exemption, as it holds the
+    // gate's own fetch.
+    files: ["src/lib/flightlog/**/*.ts"],
+    ignores: ["src/lib/flightlog/outbound-gate.ts"],
     rules: {
       "no-restricted-globals": [
         "error",
