@@ -162,8 +162,8 @@ console.log('map -> chart hover ok:', mapHoverOk)
 // --- direction 2: hovering the CHART marks the SAME point on the map ---
 // The "expected seconds" come from the SVG's own static aria-valuemax (a scale property
 // independent of any hover/nearest-point search), mapped through the chart's own padded
-// x-to-seconds mapping at the hovered x. The chart indicator's and the map marker's own reported elapsed seconds are then checked against
-// both that value and each other.
+// x-to-seconds mapping at the hovered x. The chart indicator's and the map marker's own reported
+// elapsed seconds are then checked against both that value and each other.
 
 await page.mouse.move(50, 50)
 await page.waitForTimeout(200)

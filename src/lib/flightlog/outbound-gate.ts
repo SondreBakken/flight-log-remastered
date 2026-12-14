@@ -57,7 +57,7 @@ export const REQUEST_GATE_TIMEOUT_MS = 8_000
 // One shared gate for every raw fetch() to flightlog.org — both the session mint and the
 // data request in http-core.ts are wrapped through this single instance. A bare fetch() in
 // any other .ts file under src/lib/flightlog fails lint (no-restricted-globals in
-// eslint.config.mjs), so none can bypass it.
+// eslint.config.mjs).
 export const flightlogRequestGate: RequestGate = createRequestGate({
   limit: REQUEST_GATE_LIMIT,
   minSpacingMs: REQUEST_GATE_MIN_SPACING_MS,

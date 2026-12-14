@@ -15,6 +15,11 @@ export type FollowedTakeoffs = {
   markFollowed: (takeoffId: number, followed: boolean) => void
 }
 
+function setFollowed(followedTakeoffIds: Set<number>, takeoffId: number, followed: boolean) {
+  if (followed) followedTakeoffIds.add(takeoffId)
+  else followedTakeoffIds.delete(takeoffId)
+}
+
 // One request per mount, for every row. Takeoff ids are numbered per country, so only the
 // entries for this countryId go into the set.
 export function useFollowedTakeoffs(countryId: number): FollowedTakeoffs {
@@ -38,10 +43,7 @@ export function useFollowedTakeoffs(countryId: number): FollowedTakeoffs {
         const followedTakeoffIds = new Set(
           result.takeoffs.filter((takeoff) => takeoff.countryId === countryId).map((takeoff) => takeoff.takeoffId),
         )
-        for (const [takeoffId, followed] of marks) {
-          if (followed) followedTakeoffIds.add(takeoffId)
-          else followedTakeoffIds.delete(takeoffId)
-        }
+        for (const [takeoffId, followed] of marks) setFollowed(followedTakeoffIds, takeoffId, followed)
         setState({ kind: 'signed-in', followedTakeoffIds })
       },
       () => {
@@ -62,8 +64,7 @@ export function useFollowedTakeoffs(countryId: number): FollowedTakeoffs {
     setState((current) => {
       if (current.kind !== 'signed-in') return current
       const followedTakeoffIds = new Set(current.followedTakeoffIds)
-      if (followed) followedTakeoffIds.add(takeoffId)
-      else followedTakeoffIds.delete(takeoffId)
+      setFollowed(followedTakeoffIds, takeoffId, followed)
       return { kind: 'signed-in', followedTakeoffIds }
     })
   }, [])

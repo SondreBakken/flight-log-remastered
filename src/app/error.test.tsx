@@ -45,7 +45,8 @@ describe('ErrorPage', () => {
   it.each(['production', 'development'])('shows the error code for a digest when NODE_ENV is %s', (mode) => {
     vi.stubEnv('NODE_ENV', mode)
     renderPage(errorWithDigest('boom', '1562932340'))
-    screen.getByText('Error code: 1562932340')
+    const previousText = mode === 'development' ? 'boom' : VISITOR_TEXT
+    expect(screen.getByText('Error code: 1562932340').previousElementSibling?.textContent).toBe(previousText)
   })
 
   it.each([undefined, ''])('shows no error code for digest %j', (digest) => {

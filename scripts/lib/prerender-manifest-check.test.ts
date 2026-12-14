@@ -1,11 +1,14 @@
 // @vitest-environment node
 import { spawnSync } from 'node:child_process'
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   realpathSync,
   renameSync,
   rmSync,
+  statSync,
   unlinkSync,
   utimesSync,
   writeFileSync,
@@ -46,8 +49,10 @@ function writeFileAt(root: string, relativePath: string, content: string): void 
 }
 
 function listPaths(root: string, relativePath: string): string[] {
-  const out = spawnSync('find', [relativePath], { cwd: root, encoding: 'utf8' })
-  return out.stdout.split('\n').filter((line) => line !== '')
+  const path = join(root, relativePath)
+  if (!existsSync(path)) return []
+  if (!statSync(path).isDirectory()) return [relativePath]
+  return [relativePath, ...readdirSync(path, { recursive: true, encoding: 'utf8' }).map((entry) => join(relativePath, entry))]
 }
 
 function stampTree(root: string, relativePath: string, seconds: number): void {
