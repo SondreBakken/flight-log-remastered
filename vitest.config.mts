@@ -1,5 +1,6 @@
 import { defaultExclude, defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
+import { AGENT_STATE_DIRS } from './agent-state-dirs.mjs'
 
 export default defineConfig({
   plugins: [react()],
@@ -7,13 +8,9 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./vitest.setup.ts'],
-    // Vitest's own defaults (node_modules, .git) don't cover .claude/worktrees/**, where a
-    // leftover review worktree carries a full duplicate copy of this repo's test files (not
-    // just its node_modules, which the default already excludes) — a stale worktree left by
-    // any session would otherwise get picked up by a plain `pnpm test` and fail on drift that
-    // has nothing to do with the working tree. Extends defaultExclude rather than replacing it
-    // so a future Vitest bump's own default additions aren't silently dropped here.
-    exclude: [...defaultExclude, '**/.claude/**'],
+    // Extends defaultExclude rather than replacing it so a future Vitest bump's own default
+    // additions aren't silently dropped here.
+    exclude: [...defaultExclude, ...AGENT_STATE_DIRS.map((dir) => `**/${dir}/**`)],
     // Without this, a mock's call history survives into the next test. page.test.tsx once
     // had four `not.toHaveBeenCalled()` assertions that only passed because they ran
     // before any test called the mock with a valid case — inserting a valid-case test

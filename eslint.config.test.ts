@@ -1,5 +1,8 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { ESLint } from 'eslint'
 
 const eslint = new ESLint()
@@ -28,5 +31,34 @@ describe('no-restricted-globals fetch ban', () => {
     'src/features/browse-flight-feed/fetch-pilot-feed.ts',
   ])('allows a bare fetch in %s', async (filePath) => {
     expect(await lintBareFetch(filePath)).toEqual([])
+  })
+})
+
+describe('ignore list of agent-state directories', () => {
+  const tempRoots: string[] = []
+  afterEach(() => {
+    for (const root of tempRoots.splice(0)) rmSync(root, { recursive: true, force: true })
+  })
+
+  it.each([
+    '.claude/worktrees/w/src/a.ts',
+    '.software-factory/hunt/bug-hunt/worktree/src/a.ts',
+    '.autopilot/w/src/a.tsx',
+  ])('ignores %s', async (filePath) => {
+    expect(await eslint.isPathIgnored(filePath)).toBe(true)
+  })
+
+  it('does not ignore the checkout own source', async () => {
+    expect(await eslint.isPathIgnored('src/app/page.tsx')).toBe(false)
+  })
+
+  it('keeps its own files when the checkout itself sits under an agent-state directory', async () => {
+    const tempRoot = realpathSync(mkdtempSync(join(tmpdir(), 'eslint-ignore-')))
+    tempRoots.push(tempRoot)
+    const cwd = join(tempRoot, '.software-factory/hunt/bug-hunt/worktree')
+    mkdirSync(cwd, { recursive: true })
+    const nested = new ESLint({ cwd, overrideConfigFile: join(__dirname, 'eslint.config.mjs') })
+    expect(await nested.isPathIgnored(join(cwd, 'src/kept.ts'))).toBe(false)
+    expect(await nested.isPathIgnored(join(cwd, '.software-factory/hunt/bug-hunt/worktree/src/a.ts'))).toBe(true)
   })
 })

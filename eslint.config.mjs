@@ -1,6 +1,7 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
+import { AGENT_STATE_DIRS } from "./agent-state-dirs.mjs";
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -31,11 +32,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // Not an eslint-config-next default: a leftover review worktree under .claude/worktrees/**
-    // carries a full duplicate copy of this repo, node_modules included — a plain `pnpm run
-    // lint` would otherwise walk it and report failures that have nothing to do with the
-    // working tree.
-    ".claude/**",
+    // Not eslint-config-next defaults. Root-anchored: a checkout that sits under one of these
+    // directories must still lint its own files.
+    ...AGENT_STATE_DIRS.map((dir) => `${dir}/**`),
   ]),
 ]);
 
