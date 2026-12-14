@@ -1,3 +1,4 @@
+import { Activity } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import type { MapMouseEvent } from 'maplibre-gl'
@@ -280,5 +281,61 @@ describe('TakeoffsMap', () => {
     expect(screen.getByText('No takeoffs with a recorded location')).toBeTruthy()
     expect(screen.queryByText('Legend node')).toBeNull()
     expect(vi.mocked(MapLibreMap)).not.toHaveBeenCalled()
+  })
+
+  describe('when the data is refreshed', () => {
+    function constructedMaps() {
+      return vi.mocked(MapLibreMap).mock.instances as unknown as Array<{ remove: ReturnType<typeof vi.fn> }>
+    }
+
+    it('keeps the map when a new array holds equal content for the same country', () => {
+      makeMapConstructionSucceed()
+      const { rerender } = render(<TakeoffsMap takeoffs={LOCATED} countryId={160} />)
+
+      rerender(<TakeoffsMap takeoffs={LOCATED.map((entry) => ({ ...entry }))} countryId={160} />)
+
+      expect(vi.mocked(MapLibreMap)).toHaveBeenCalledTimes(1)
+      expect(constructedMaps()[0]!.remove).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['a changed wind', [{ ...LOCATED[0]!, wind: 1 }], 160],
+      ['a changed countryId with equal takeoffs', LOCATED.map((entry) => ({ ...entry })), 203],
+    ])('rebuilds the map for %s', (_label, takeoffs, countryId) => {
+      makeMapConstructionSucceed()
+      const { rerender } = render(<TakeoffsMap takeoffs={LOCATED} countryId={160} />)
+
+      rerender(<TakeoffsMap takeoffs={takeoffs} countryId={countryId} />)
+
+      expect(vi.mocked(MapLibreMap)).toHaveBeenCalledTimes(2)
+      expect(constructedMaps()[0]!.remove).toHaveBeenCalledTimes(1)
+    })
+
+    it('removes the map once on unmount after an equal-content rerender', () => {
+      makeMapConstructionSucceed()
+      const { rerender, unmount } = render(<TakeoffsMap takeoffs={LOCATED} countryId={160} />)
+      rerender(<TakeoffsMap takeoffs={LOCATED.map((entry) => ({ ...entry }))} countryId={160} />)
+
+      unmount()
+
+      expect(constructedMaps()[0]!.remove).toHaveBeenCalledTimes(1)
+    })
+
+    it('removes the map when hidden in an Activity and builds a second one when shown again', () => {
+      makeMapConstructionSucceed()
+      const inActivity = (mode: 'visible' | 'hidden', takeoffs: typeof LOCATED) => (
+        <Activity mode={mode}>
+          <TakeoffsMap takeoffs={takeoffs} countryId={160} />
+        </Activity>
+      )
+      const { rerender } = render(inActivity('visible', LOCATED))
+      rerender(inActivity('visible', LOCATED.map((entry) => ({ ...entry }))))
+
+      rerender(inActivity('hidden', LOCATED.map((entry) => ({ ...entry }))))
+      expect(constructedMaps()[0]!.remove).toHaveBeenCalledTimes(1)
+
+      rerender(inActivity('visible', LOCATED.map((entry) => ({ ...entry }))))
+      expect(vi.mocked(MapLibreMap)).toHaveBeenCalledTimes(2)
+    })
   })
 })

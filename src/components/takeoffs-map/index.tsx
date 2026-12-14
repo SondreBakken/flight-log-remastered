@@ -15,6 +15,7 @@ import {
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { MapFrame } from '@/components/map-frame'
 import { MapPlaceholder, MapUnavailable } from '@/components/map-placeholder'
+import { useContentStable } from '@/lib/maplibre/use-content-stable'
 import { useCreateMap } from '@/lib/maplibre/use-create-map'
 import { osmRasterStyle } from '@/lib/maplibre/osm-raster-style'
 import { isMapDebugEnabled } from '@/lib/maplibre/map-debug'
@@ -287,7 +288,8 @@ function mapSizeClasses(className: string | undefined): string {
 export function TakeoffsMap({ takeoffs, countryId, className, legend }: TakeoffsMapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
-  const mapData = useMemo(() => buildTakeoffsMapData(takeoffs), [takeoffs])
+  const stableTakeoffs = useContentStable(takeoffs)
+  const mapData = useMemo(() => buildTakeoffsMapData(stableTakeoffs), [stableTakeoffs])
   const sizeClasses = mapSizeClasses(className)
   const { createMap, isMapUnavailable } = useCreateMap('TakeoffsMap')
 
