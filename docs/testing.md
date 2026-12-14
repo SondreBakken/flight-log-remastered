@@ -132,6 +132,8 @@ pointing at the same database as the running app, so run it with:
 pnpm exec tsx --env-file=.env.local scripts/verify-feed.mts
 ```
 
+`verify-takeoffs.mts` and `verify-sites-map.mts` never sign in, so the takeoff list's request to `/api/follows/takeoffs` is answered 401 by design. Both scripts tolerate exactly that: a response with status 401 for the pathname `/api/follows/takeoffs` on the origin of the URL the script was given, and (in `verify-sites-map.mts`, the only one that listens to the console) Chromium's console error for that request. Any other 4xx/5xx response or console error still fails, including a 500 for the same path. The 401 is tolerated, never required. The rule lives in `scripts/lib/signed-out-follows.ts`.
+
 `verify-takeoffs.mts`, `verify-sites-map.mts` and
 `verify-flown-sites.mts` must run against `pnpm run build && pnpm run start`, never `pnpm dev`.
 Dev can still serve the page, just differently: it would re-run `getTakeoffs`/`getRegions` against

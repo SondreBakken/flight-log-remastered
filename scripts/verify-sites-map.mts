@@ -10,6 +10,7 @@ import {
 import { RAY_MIN_ZOOM } from '../src/components/takeoffs-map/build-takeoffs-geojson'
 import { TAKEOFF_ROW_COUNT_EXPECTATIONS } from './lib/curated-country-expectations'
 import { formatRange, inRange } from './lib/range'
+import { isSignedOutFollowsConsoleError, isSignedOutFollowsResponse } from './lib/signed-out-follows'
 import { createReporter } from './lib/verify-report'
 import { probeHandleWithoutParam, waitForCondition, waitForMapSettled } from './lib/verify-settle'
 
@@ -33,6 +34,7 @@ import { probeHandleWithoutParam, waitForCondition, waitForMapSettled } from './
 // query param, not the NODE_ENV gate track-map.tsx uses: `next start` always runs in
 // production, unconditionally, which is exactly the mode this route has to be tested under.
 const url = process.argv[2] ?? 'http://localhost:3000/countries/160/takeoffs?__verifyMap'
+const appOrigin = new URL(url).origin
 
 // This page's data comes from a REAL BUILD's LIVE fetch of flightlog.org (same as
 // check-takeoffs-prerender.mts and verify-takeoffs.mts), not from fixtures/takeoffs-160.html
@@ -83,11 +85,11 @@ const pageErrors: string[] = []
 // channel is invisible to this script even though the app code already logs to it.
 const consoleErrors: string[] = []
 page.on('response', (r) => {
-  if (r.status() >= 400) badResponses.push(`${r.status()} ${r.url()}`)
+  if (r.status() >= 400 && !isSignedOutFollowsResponse({ status: r.status(), url: r.url() }, appOrigin)) badResponses.push(`${r.status()} ${r.url()}`)
 })
 page.on('pageerror', (e) => pageErrors.push(e.message))
 page.on('console', (m) => {
-  if (m.type() === 'error') consoleErrors.push(m.text())
+  if (m.type() === 'error' && !isSignedOutFollowsConsoleError({ text: m.text(), locationUrl: m.location().url }, appOrigin)) consoleErrors.push(m.text())
 })
 
 // #47 review gap: only the `?__verifyMap` URL above was ever exercised end-to-end, so nothing

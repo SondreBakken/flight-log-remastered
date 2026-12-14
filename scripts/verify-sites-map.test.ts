@@ -8,7 +8,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // predicate, hydrates the page when it is false, asks once more and throws if it is still false.
 
 type HydrationState = 'hydrates' | 'never-hydrates' | 'fetch-fails'
-type Scenario = { negative: HydrationState; main: HydrationState }
+type PageEvent =
+  | { kind: 'response'; status: number; url: string }
+  | { kind: 'console'; type: string; text: string; locationUrl: string }
+type Scenario = { negative: HydrationState; main: HydrationState; events?: PageEvent[] }
 type PageName = 'negative' | 'main'
 
 const COUNT_REASON = 'fetched "N takeoffs" count'
@@ -28,6 +31,16 @@ vi.mock('playwright', () => {
     let name: PageName = 'negative'
     let hydrated = false
     let url = ''
+    const handlers: Record<string, ((arg: unknown) => void)[]> = {}
+    const emit = (event: PageEvent) => {
+      if (event.kind === 'response') {
+        const response = { status: () => event.status, url: () => event.url }
+        handlers.response?.forEach((handler) => handler(response))
+      } else {
+        const message = { type: () => event.type, text: () => event.text, location: () => ({ url: event.locationUrl }) }
+        handlers.console?.forEach((handler) => handler(message))
+      }
+    }
     const calls = () => stand.calls[name]!
     const hydrate = () => {
       const state = stand.scenario[name]
@@ -36,7 +49,7 @@ vi.mock('playwright', () => {
       document.body.insertAdjacentHTML('beforeend', state === 'hydrates' ? '<p>5 takeoffs</p>' : `<p>${FETCH_ERROR_TEXT}</p>`)
     }
     return {
-      on: () => undefined,
+      on: (event: string, handler: (arg: unknown) => void) => void (handlers[event] ??= []).push(handler),
       close: async () => undefined,
       goto: async (target: string) => {
         url = target
@@ -45,6 +58,7 @@ vi.mock('playwright', () => {
         hydrated = false
         delete window_.__takeoffsMap
         document.body.innerHTML = '<h1>Norway takeoffs</h1><button>List</button><button>Map</button><p>Loading takeoffs…</p>'
+        if (name === 'main') stand.scenario.events?.forEach(emit)
       },
       getByRole: () => ({
         waitFor: async () => {
@@ -98,7 +112,15 @@ async function runScript(scenario: Scenario) {
   }
 }
 
+const APP_URL = 'http://localhost:3000'
+const TEXT_401 = 'Failed to load resource: the server responded with a status of 401 (Unauthorized)'
+const TEXT_500 = 'Failed to load resource: the server responded with a status of 500 (Internal Server Error)'
+const expectedResponse = (origin = APP_URL): PageEvent => ({ kind: 'response', status: 401, url: `${origin}/api/follows/takeoffs` })
+const expectedConsole = (origin = APP_URL): PageEvent => ({ kind: 'console', type: 'error', text: TEXT_401, locationUrl: `${origin}/api/follows/takeoffs` })
+
 const failLines = () => logLines.filter((line) => line.startsWith('FAIL - '))
+const responseLine = () => logLines.find((line) => line.includes('no unexpected 4xx/5xx responses'))!
+const consoleLine = () => logLines.find((line) => line.includes('no console errors'))!
 const mapSettlesLines = () => logLines.filter((line) => line.includes('the map settles'))
 
 beforeEach(() => {
@@ -159,5 +181,79 @@ describe.each(['never-hydrates', 'fetch-fails'] as const)('verify-sites-map.mts 
     expect(probeFails[0]).toContain(COUNT_REASON)
     expect(stand.calls.negative).toEqual({ clicks: 0, selectorWaits: [], functionWaits: 1 })
     expect(mapSettlesLines()).toEqual([expect.stringMatching(/^ok - the map settles/)])
+  })
+})
+
+describe('verify-sites-map.mts and the signed-out follows request', () => {
+  it('accepts the expected 401 and its console error, once per navigation, as many times as they come', async () => {
+    const pair = [expectedResponse(), expectedConsole()]
+    await runScript({ negative: 'hydrates', main: 'hydrates', events: [...pair, ...pair] })
+
+    expect(responseLine()).toBe('ok - no unexpected 4xx/5xx responses (saw: none)')
+    expect(consoleLine()).toBe("ok - no console errors, including MapLibre's own 'error' events (saw: none)")
+    expect(failLines()).toEqual([expect.stringContaining('window.__takeoffsMapData is present after settling')])
+  })
+
+  it('does not require the 401 to appear', async () => {
+    await runScript({ negative: 'hydrates', main: 'hydrates' })
+
+    expect(responseLine()).toBe('ok - no unexpected 4xx/5xx responses (saw: none)')
+    expect(consoleLine()).toContain('(saw: none)')
+    expect(consoleLine()).toMatch(/^ok - /)
+  })
+
+  it('still fails a 401 for another path, naming only that response and its console error', async () => {
+    const other = `${APP_URL}/api/account/pilot-id`
+    await runScript({
+      negative: 'hydrates',
+      main: 'hydrates',
+      events: [expectedResponse(), expectedConsole(), { kind: 'response', status: 401, url: other }, { kind: 'console', type: 'error', text: TEXT_401, locationUrl: other }],
+    })
+
+    expect(responseLine()).toBe(`FAIL - no unexpected 4xx/5xx responses (saw: 401 ${other})`)
+    expect(consoleLine()).toContain(`(saw: ${TEXT_401})`)
+    expect(consoleLine()).toMatch(/^FAIL - /)
+  })
+
+  it('still fails a 500 for the follows path, naming only that response and its console error', async () => {
+    await runScript({
+      negative: 'hydrates',
+      main: 'hydrates',
+      events: [
+        expectedResponse(),
+        expectedConsole(),
+        { kind: 'response', status: 500, url: `${APP_URL}/api/follows/takeoffs` },
+        { kind: 'console', type: 'error', text: TEXT_500, locationUrl: `${APP_URL}/api/follows/takeoffs` },
+      ],
+    })
+
+    expect(responseLine()).toBe(`FAIL - no unexpected 4xx/5xx responses (saw: 500 ${APP_URL}/api/follows/takeoffs)`)
+    expect(consoleLine()).toContain(`(saw: ${TEXT_500})`)
+    expect(consoleLine()).toMatch(/^FAIL - /)
+  })
+
+  it('still fails an app console.error that copies the 401 text without the request location', async () => {
+    await runScript({
+      negative: 'hydrates',
+      main: 'hydrates',
+      events: [expectedResponse(), expectedConsole(), { kind: 'console', type: 'error', text: TEXT_401, locationUrl: '' }],
+    })
+
+    expect(responseLine()).toBe('ok - no unexpected 4xx/5xx responses (saw: none)')
+    expect(consoleLine()).toMatch(/^FAIL - /)
+    expect(consoleLine().split(TEXT_401)).toHaveLength(2)
+  })
+
+  it('accepts the origin of the given url, not a fixed one', async () => {
+    const given = 'http://localhost:4136'
+    process.argv = ['node', 'script', `${given}/countries/160/takeoffs?__verifyMap`]
+    await runScript({
+      negative: 'hydrates',
+      main: 'hydrates',
+      events: [expectedResponse(given), expectedConsole(given), expectedResponse(APP_URL)],
+    })
+
+    expect(responseLine()).toBe(`FAIL - no unexpected 4xx/5xx responses (saw: 401 ${APP_URL}/api/follows/takeoffs)`)
+    expect(consoleLine()).toMatch(/^ok - /)
   })
 })
