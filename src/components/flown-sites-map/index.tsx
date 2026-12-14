@@ -6,6 +6,7 @@ import { LngLatBounds, MapLibreMap, NavigationControl, Popup, type MapGeoJSONFea
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { MapFrame } from '@/components/map-frame'
 import { MapUnavailable } from '@/components/map-placeholder'
+import { useContentStable } from '@/lib/maplibre/use-content-stable'
 import { useCreateMap } from '@/lib/maplibre/use-create-map'
 import { osmRasterStyle } from '@/lib/maplibre/osm-raster-style'
 import { isMapDebugEnabled } from '@/lib/maplibre/map-debug'
@@ -103,7 +104,8 @@ function wireHoverCursor(map: MapLibreMap): void {
 export function FlownSitesMap({ sites, className }: FlownSitesMapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
-  const geojson = useMemo(() => buildFlownSitesGeoJSON(sites), [sites])
+  const stableSites = useContentStable(sites)
+  const geojson = useMemo(() => buildFlownSitesGeoJSON(stableSites), [stableSites])
   const { createMap, isMapUnavailable } = useCreateMap('FlownSitesMap')
   const sizeClasses = className ?? DEFAULT_SIZE_CLASSES
 

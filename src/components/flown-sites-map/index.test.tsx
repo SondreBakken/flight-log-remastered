@@ -1,7 +1,8 @@
+import { Activity } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MapLibreMap } from 'maplibre-gl'
-import { makeMapConstructionThrow } from '@/lib/testing/map-construction'
+import { makeMapConstructionSucceed, makeMapConstructionThrow } from '@/lib/testing/map-construction'
 import { FlownSitesMap } from './index'
 import type { FlownSiteMarker } from './build-flown-sites-geojson'
 
@@ -93,5 +94,80 @@ describe('FlownSitesMap when the map cannot be constructed', () => {
     )
 
     expect(vi.mocked(MapLibreMap)).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('FlownSitesMap when the data is refreshed', () => {
+  function constructedMaps() {
+    return vi.mocked(MapLibreMap).mock.instances as unknown as Array<{ remove: ReturnType<typeof vi.fn> }>
+  }
+
+  function constructorBounds(call: number) {
+    const options = vi.mocked(MapLibreMap).mock.calls[call]![0]
+    return options.bounds as { contains: (lngLat: [number, number]) => boolean }
+  }
+
+  it('keeps the map when a new array holds equal content', () => {
+    makeMapConstructionSucceed()
+    const { rerender } = render(<FlownSitesMap sites={[BISMO]} />)
+
+    rerender(<FlownSitesMap sites={[{ ...BISMO }]} />)
+
+    expect(vi.mocked(MapLibreMap)).toHaveBeenCalledTimes(1)
+    expect(constructedMaps()[0]!.remove).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a changed flightCount', [{ ...BISMO, flightCount: 4 }], [8.5, 61.6]],
+    ['a changed lat', [{ ...BISMO, lat: 62.5 }], [8.5, 62.5]],
+    ['an added site', [BISMO, { ...BISMO, takeoffId: 16, lat: 63.5, lon: 9.5 }], [9.5, 63.5]],
+  ])('rebuilds and refits the map for %s', (_label, changed, expectedInBounds) => {
+    makeMapConstructionSucceed()
+    const { rerender } = render(<FlownSitesMap sites={[BISMO]} />)
+
+    rerender(<FlownSitesMap sites={changed} />)
+
+    expect(vi.mocked(MapLibreMap)).toHaveBeenCalledTimes(2)
+    expect(constructedMaps()[0]!.remove).toHaveBeenCalledTimes(1)
+    expect(constructorBounds(1).contains(expectedInBounds as [number, number])).toBe(true)
+  })
+
+  it('removes the map once on unmount after an equal-content rerender', () => {
+    makeMapConstructionSucceed()
+    const { rerender, unmount } = render(<FlownSitesMap sites={[BISMO]} />)
+    rerender(<FlownSitesMap sites={[{ ...BISMO }]} />)
+
+    unmount()
+
+    expect(constructedMaps()[0]!.remove).toHaveBeenCalledTimes(1)
+  })
+
+  it('removes the map when hidden in an Activity and builds a second one when shown again', () => {
+    makeMapConstructionSucceed()
+    const sites = [BISMO]
+    const { rerender } = render(
+      <Activity mode="visible">
+        <FlownSitesMap sites={sites} />
+      </Activity>,
+    )
+    rerender(
+      <Activity mode="visible">
+        <FlownSitesMap sites={[{ ...BISMO }]} />
+      </Activity>,
+    )
+
+    rerender(
+      <Activity mode="hidden">
+        <FlownSitesMap sites={[{ ...BISMO }]} />
+      </Activity>,
+    )
+    expect(constructedMaps()[0]!.remove).toHaveBeenCalledTimes(1)
+
+    rerender(
+      <Activity mode="visible">
+        <FlownSitesMap sites={[{ ...BISMO }]} />
+      </Activity>,
+    )
+    expect(vi.mocked(MapLibreMap)).toHaveBeenCalledTimes(2)
   })
 })
