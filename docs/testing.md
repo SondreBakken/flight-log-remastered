@@ -151,7 +151,7 @@ anyway, by preference rather than necessity: dev is not forbidden, just the leas
 reproduce a bundler-specific failure, which is the whole reason these two scripts exist (see the
 maplibre-gl v6/Turbopack note below).
 
-The negative probe (the page opened without `?__verifyMap`, which must leave the handle undefined) is shared by `verify-sites-map.mts`, `verify-track-gradient.mts` and `verify-flown-sites.mts` as `probeHandleWithoutParam` in `scripts/lib/verify-settle.ts`. It fails as its own `never-rendered` outcome when the caller's render signal never appears (a map canvas for sites-map and gradient, the section text for flown-sites), which each script reports as a FAIL. `scripts/verify-negative-probe.test.ts` covers it with a stand-in browser in `pnpm test`.
+The negative probe (the page opened without `?__verifyMap`, which must leave the handle undefined) is shared by `verify-sites-map.mts`, `verify-track-gradient.mts` and `verify-flown-sites.mts` as `probeHandleWithoutParam` in `scripts/lib/verify-settle.ts`. It fails as its own `never-rendered` outcome when the caller's render signal never appears (a map canvas for sites-map and gradient, the section text for flown-sites), which each script reports as a FAIL. `scripts/verify-negative-probe.test.ts` covers it with a stand-in browser in `pnpm test`. `verify-sites-map.mts` waits for the fetched `N takeoffs` count before each Map click (a click before hydration is lost, not replayed) and reports a count that never appears by name; `scripts/verify-sites-map.test.ts` covers it the same way.
 
 `verify-scoring.mts` (#15, extended by #58, #78, #83) shares `verify-track-hover.mts`'s
 `?__verifyMap` gate to check the scoring overlay against six real flights, each exercising a

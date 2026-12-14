@@ -37,7 +37,7 @@ function trackBadResponses(page: Page): string[] {
 // navigation error) it resolved immediately and vacuously, reporting settled where nothing had
 // actually loaded.
 //
-// Unlike verify-sites-map.mts's unconditional report(settled, ...), this boolean is only
+// Unlike verify-sites-map.mts, which reports the settle on every clean load, this boolean is only
 // reported on the callers' failure paths (loadSceneWithColdServerRetry's error-boundary/retry/
 // bad-response branches), never on a clean first load: an unconditional settle line here would
 // change the warm-path report output every scene emits, and its absence already unambiguously

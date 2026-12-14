@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // a stand-in browser, so a probe that passes on a page that never rendered fails in `pnpm test`
 // and not only in a live run. Unless a scenario sets sectionText, the stand-in main page (the
 // ?__verifyMap one) rejects its settle waits, so every script ends right after the probe: the
-// sites-map exit code is therefore not proven here (see the reproduction in the plan for #35).
+// sites-map exit code is therefore not proven here (scripts/verify-sites-map.test.ts runs it end to
+// end). The negative page's waitForFunction resolves, so sites-map's wait for the fetched count passes.
 // With sectionText set, getByText waits settle only for a pattern that matches that text, which is
 // how the flown-sites one-site runs prove both of its settle waits accept the singular summary.
 
@@ -47,7 +48,7 @@ vi.mock('playwright', () => {
       }),
       getByText: (pattern: RegExp) => ({ first: () => ({ waitFor: () => textWaitRejects(pattern) }) }),
       waitForSelector: settleWaitRejects,
-      waitForFunction: () => Promise.reject(new Error('stand-in timeout')),
+      waitForFunction: () => rejectIf(!isNegative),
       waitForTimeout: async (ms: number) => {
         if (isNegative && ms === 1000 && stand.scenario!.handleSetDuringTail) {
           ;(window as unknown as Record<string, unknown>)[stand.currentHandle] = {}
@@ -132,7 +133,9 @@ describe('verify-sites-map.mts negative probe', () => {
   it.each(NEVER_RENDERED)('fails by name when %s', async (_name, scenario) => {
     await runScript('verify-sites-map.mts', '__takeoffsMap', scenario)
 
-    expect(logLines.filter((line) => line.startsWith('FAIL - ') && line.includes(NEVER_RENDERED_CANVAS))).toHaveLength(1)
+    const probeFails = logLines.filter((line) => line.startsWith('FAIL - ') && line.includes(NEVER_RENDERED_CANVAS))
+    expect(probeFails).toHaveLength(1)
+    expect(probeFails[0]).not.toContain('fetched "N takeoffs" count')
     expect(logLines.filter((line) => line.includes('window.__takeoffsMap stays undefined'))).toEqual([])
   })
 })

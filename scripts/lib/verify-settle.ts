@@ -11,7 +11,8 @@ import type { Page } from 'playwright'
 // copy-pasted, with drift risk, across the scripts. verify-shot.mts has a structurally
 // identical wait but is not one of them: it settles on TWO sources (flight-track and osm)
 // conjoined, which waitForMapSettled's single-sourceId signature does not cover — it, along with
-// verify-takeoffs.mts and verify-feed.mts, instead uses waitForCondition below, which hides
+// verify-takeoffs.mts and verify-feed.mts, instead uses waitForCondition below (as does
+// verify-sites-map.mts, besides waitForMapSettled), which hides
 // Playwright's waitForFunction(fn, arg, options) three-arg contract behind a single
 // argument-free predicate, so its call sites can't drop the arg position and silently inherit
 // the page's default 30s timeout. Two of verify-takeoffs.mts's waits need a real arg rather than
