@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { ReactNode } from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import TakeoffDirectory, { resolveUserLocation } from './index'
 import { MAX_RENDERED_RESULTS, type RegionOption } from './select-visible-takeoffs'
@@ -14,19 +15,22 @@ vi.mock('@/components/follow-button/actions', () => ({
 }))
 
 // The real TakeoffsMap constructs an actual maplibre-gl MapLibreMap against a canvas — jsdom
-// has no WebGL context, the same reason track-map.tsx has no unit test of its own (see
-// scripts/verify-*.mts instead). Stubbed here so this suite can assert the SWITCH into map
-// view and what it's handed, without needing a real GL context; the map's own rendering is
-// covered by scripts/verify-sites-map.mts against a live browser instead. TakeoffsMapLegend
-// passes through the real implementation — it's a plain component with no GL dependency, and
-// this directory now composes it directly alongside TakeoffsMap (see index.tsx's own comment
-// on why that composition, not a mode flag inside TakeoffsMap, is what renders the legend).
+// has no WebGL context. Stubbed here so this suite can assert the SWITCH into map view and
+// what it's handed, without needing a real GL context; the map's own rendering is covered by
+// scripts/verify-sites-map.mts against a live browser, and its construction failure by
+// takeoffs-map/index.test.tsx. TakeoffsMapLegend passes through the real implementation — it's
+// a plain component with no GL dependency — and the stub renders the `legend` prop this
+// directory hands the map (see index.tsx's own comment on why that prop, not a mode flag
+// inside TakeoffsMap, carries the legend).
 vi.mock('@/components/takeoffs-map', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/components/takeoffs-map')>()
   return {
     ...actual,
-    TakeoffsMap: ({ takeoffs }: { takeoffs: TakeoffDirectoryEntry[] }) => (
-      <div data-testid="stub-takeoffs-map">{takeoffs.length} sites on the map</div>
+    TakeoffsMap: ({ takeoffs, legend }: { takeoffs: TakeoffDirectoryEntry[]; legend?: ReactNode }) => (
+      <div data-testid="stub-takeoffs-map">
+        {takeoffs.length} sites on the map
+        {legend}
+      </div>
     ),
   }
 })
@@ -707,6 +711,17 @@ describe('TakeoffDirectory — #10 map view toggle', () => {
 
     await screen.findByText('Alpha')
     expect(screen.queryByTestId('stub-takeoffs-map')).toBeNull()
+  })
+
+  it('hands the map its legend, so the plotted count shows with the map', async () => {
+    stubFetch([makeRow(1, 'Alpha', 1), makeRow(2, 'Beta', 1)])
+
+    render(<TakeoffDirectory countryId={160} countryName="Norway" regions={REGIONS} />)
+    await screen.findByText('Alpha')
+    fireEvent.click(screen.getByRole('button', { name: 'Map' }))
+
+    const map = await screen.findByTestId('stub-takeoffs-map')
+    expect(within(map).getByText(/2 takeoffs plotted/)).toBeTruthy()
   })
 
   it('shows loading/error states in the map view too, rather than mounting the map on incomplete data', async () => {
