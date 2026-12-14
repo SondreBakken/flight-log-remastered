@@ -16,4 +16,12 @@ describe('EmptyState', () => {
 
     expect(container.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
   })
+
+  it('lets the paragraph shrink and break inside a long unbroken word at every viewport width', () => {
+    const { container } = render(<EmptyState>{'x'.repeat(100)}</EmptyState>)
+
+    const classes = [...(container.querySelector('p')?.classList ?? [])]
+    expect(classes).toContain('min-w-0')
+    expect(classes).toContain('wrap-anywhere')
+  })
 })
