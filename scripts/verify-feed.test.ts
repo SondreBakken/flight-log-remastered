@@ -138,7 +138,7 @@ describe('areRowsNewestFirst', () => {
     expect(areRowsNewestFirst([])).toBe(false)
   })
 
-  it('is false for a single row whose date text is unparseable', () => {
-    expect(areRowsNewestFirst([row({ date: 'yesterday' })])).toBe(false)
+  it.each(['yesterday', 'Foo 2026'])('is false for a single row whose date text %j is unparseable', (date) => {
+    expect(areRowsNewestFirst([row({ date })])).toBe(false)
   })
 })
