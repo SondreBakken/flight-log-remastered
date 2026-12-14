@@ -157,7 +157,7 @@ describe.each(['never-hydrates', 'fetch-fails'] as const)('verify-sites-map.mts 
     const probeFails = failLines().filter((line) => line.includes(NEVER_RENDERED_CANVAS))
     expect(probeFails).toHaveLength(1)
     expect(probeFails[0]).toContain(COUNT_REASON)
-    expect(stand.calls.negative!.clicks).toBe(0)
+    expect(stand.calls.negative).toEqual({ clicks: 0, selectorWaits: [], functionWaits: 1 })
     expect(mapSettlesLines()).toEqual([expect.stringMatching(/^ok - the map settles/)])
   })
 })
