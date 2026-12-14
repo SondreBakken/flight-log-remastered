@@ -47,6 +47,7 @@ classDiagram
 - Pilot verification: issuing needs a linked pilot id (P0001, src/lib/profiles/issue-pilot-verification.ts:34).
 - Pilot verification: a code is not re-issued within 60 seconds (RL001, src/lib/db/domain-functions.test.ts:77); the start action also maps this (src/features/account/actions.ts:82).
 - Pilot verification: the code is a 6-digit CSPRNG value generated server-side and stored only as a hash (src/lib/profiles/generate-otp-code.ts:21, src/lib/profiles/issue-pilot-verification.ts:27); a fresh code resets failed attempts (src/lib/db/domain-functions.test.ts:71).
+- Pilot verification: issuing share-locks the profile row, so a concurrent relink waits and its trigger drops the new verification (src/lib/profiles/issue-pilot-verification.test.ts:62).
 - Pilot verification: no email is sent when the pilot id bound to the code differs from the one the email was looked up for (src/features/account/actions.ts:83).
 - Pilot verification: after 5 failed attempts confirmation is refused even for the correct code (AL001, src/lib/db/domain-functions.test.ts:120).
 - Pilot verification: wrong, expired and missing codes are one outcome (src/lib/profiles/confirm-pilot-verification.ts:21); a blank code is refused before any lookup (src/features/account/actions.ts:106).
@@ -58,6 +59,6 @@ classDiagram
 | Element | Path |
 |---|---|
 | Profile | src/lib/db/domain-schema.ts, src/lib/profiles/get-profile.ts, src/lib/profiles/update-display-name.ts, src/lib/profiles/update-flightlog-pilot-id.ts, src/lib/profiles/update-certificate-level.ts, src/lib/profiles/get-certificate-progress-by-pilot-id.ts |
-| PilotVerification | src/lib/db/domain-schema.ts:76, src/lib/profiles/get-own-pilot-verification.ts, src/lib/profiles/issue-pilot-verification.ts, src/lib/profiles/confirm-pilot-verification.ts, src/features/account/actions.ts, drizzle/0002_domain_functions.sql |
+| PilotVerification | src/lib/db/domain-schema.ts:76, src/lib/profiles/get-own-pilot-verification.ts, src/lib/profiles/issue-pilot-verification.ts, src/lib/profiles/confirm-pilot-verification.ts, src/features/account/actions.ts, drizzle/0002_domain_functions.sql, drizzle/0005_lock_profile_on_issue.sql |
 | VerificationIssuance | src/lib/db/domain-schema.ts |
 | OtpCode | src/lib/profiles/generate-otp-code.ts |
