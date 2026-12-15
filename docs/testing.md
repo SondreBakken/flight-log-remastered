@@ -16,7 +16,7 @@ pnpm run check:takeoffs-prerender         # takeoffs API route is prerendered at
 pnpm run check:clubs-prerender            # clubs page is prerendered for the curated set at build time; needs a fresh `pnpm run build`
 pnpm run check:barogram                   # barogram downsampling and scaling math
 pnpm run check:track-gradient             # altitude colour ramp and gradient-stop distance math
-pnpm run check:track-hover                # map/chart hover identity (shared index, not seconds)
+pnpm run check:track-hover                # map/chart hover identity (shared index) + expected chart-hover seconds
 pnpm run check:scoring                    # scoring-overlay geometries against saved KML fixtures; SKIPs (exit 0) if fixtures/ is absent
 pnpm run check:follow-button              # follow button presentation (label, aria-pressed, classes) and sign-in-prompt sizing
 pnpm run check:feed                       # recent-flights feed: merge/sort/slice, year derivation, concurrency cap
@@ -42,9 +42,10 @@ stub that rejects every query, so failure-path tests do not boot a second PGlite
 exceptions**: `check:takeoffs-prerender` and `check:clubs-prerender` both read
 `.next/prerender-manifest.json` and need a local `pnpm run build` to exist and be currently up to
 date with the working tree first (each compares mtimes and FAILs, rather than silently skipping or
-passing, if the build is missing or stale — see `scripts/lib/prerender-manifest-check.ts`, shared by
-both). Run `pnpm run build` before `pnpm run check` if you've touched anything under `src/` since
-your last build.
+passing, if the build is missing or stale, or if one of the watched source roots is missing — see
+`scripts/lib/prerender-manifest-check.ts`, shared by both). Run `pnpm run build` before
+`pnpm run check` if you've edited, deleted or moved anything under `src/` or `scripts/`, or touched
+`next.config.ts`, `tsconfig.json`, `package.json` or `pnpm-lock.yaml`, since your last build.
 
 ## Frozen pins vs. live pins
 
@@ -124,12 +125,25 @@ user and a single-use magic-link token straight into the app's Postgres (`DATABA
 opens Better Auth's own `/api/auth/magic-link/verify` URL in the page, which sets the real session
 cookie. No email is sent. The script then writes/clears that user's rows in the same database's
 `follows` table between scenarios. See the module doc comment at the top of
-`scripts/verify-feed.mts` for the full mechanism. It needs `DATABASE_URL` in its own Node process,
+`scripts/verify-feed.mts` for the full mechanism. It checks row navigation by clicking the Track
+cell of a tracked row and waiting for a `/flights/<id>` URL, and reads the rows through
+`scripts/lib/feed-rows.ts`, which `scripts/verify-feed.test.ts` runs against the real
+`FeedEntryRow`. Its three page waits are the predicates in `scripts/lib/feed-settle.ts`. They look
+inside `main` only, because the app streams the feed and React first writes it into a hidden
+container outside `main`; `scripts/verify-feed.test.ts` renders the app's components into both
+places and runs each predicate from its own source, as Playwright does.
+`scripts/verify-feed-run.test.ts` runs the whole script against a stand-in browser and database.
+Scenario 4 names 4xx/5xx responses and network failures, except its own stubbed 502 for pilot
+555555. It does not name an aborted request (`net::ERR_ABORTED`, which includes the feed's own
+client timeout), so 0 rows with an `ok` failed-requests line can still mean flightlog.org did not
+answer in time. `verify-feed.mts` needs `DATABASE_URL` in its own Node process,
 pointing at the same database as the running app, so run it with:
 
 ```bash
 pnpm exec tsx --env-file=.env.local scripts/verify-feed.mts
 ```
+
+`verify-takeoffs.mts` and `verify-sites-map.mts` never sign in, so the takeoff list's request to `/api/follows/takeoffs` is answered 401 by design. Both scripts tolerate exactly that: a response with status 401 for the pathname `/api/follows/takeoffs` on the origin of the URL the script was given, and (in `verify-sites-map.mts`, the only one that listens to the console) Chromium's console error for that request. Any other 4xx/5xx response or console error still fails, including a 500 for the same path. The 401 is tolerated, never required. The rule lives in `scripts/lib/signed-out-follows.ts`.
 
 `verify-takeoffs.mts`, `verify-sites-map.mts` and
 `verify-flown-sites.mts` must run against `pnpm run build && pnpm run start`, never `pnpm dev`.
@@ -149,6 +163,10 @@ test (see `src/lib/maplibre/map-debug.ts`). Run them against `pnpm run build && 
 anyway, by preference rather than necessity: dev is not forbidden, just the least likely place to
 reproduce a bundler-specific failure, which is the whole reason these two scripts exist (see the
 maplibre-gl v6/Turbopack note below).
+
+The negative probe (the page opened without `?__verifyMap`, which must leave the handle undefined) is shared by `verify-sites-map.mts`, `verify-track-gradient.mts` and `verify-flown-sites.mts` as `probeHandleWithoutParam` in `scripts/lib/verify-settle.ts`. It fails as its own `never-rendered` outcome when the caller's render signal never appears (a map canvas for sites-map and gradient, the section text for flown-sites), which each script reports as a FAIL. `scripts/verify-negative-probe.test.ts` covers it with a stand-in browser in `pnpm test`. `verify-sites-map.mts` waits for the fetched `N takeoffs` count before each Map click (a click before hydration is lost, not replayed) and reports a count that never appears by name; `scripts/verify-sites-map.test.ts` covers it the same way.
+
+The map settle wait (`waitForMapSettled` in `scripts/lib/verify-settle.ts`) treats a missing handle, a map without a style and a source that is not added yet as not ready, and asks `isSourceLoaded` only once the source exists: the app adds the source after exposing the handle, and asking earlier makes MapLibre log an error that `verify-flown-sites.mts` and `verify-sites-map.mts` count as a failure. `scripts/lib/verify-settle.test.ts` runs the condition from its own source, as Playwright does, for each of those states.
 
 `verify-scoring.mts` (#15, extended by #58, #78, #83) shares `verify-track-hover.mts`'s
 `?__verifyMap` gate to check the scoring overlay against six real flights, each exercising a
@@ -319,6 +337,7 @@ curl -s -b /tmp/fl.txt -A "$UA" "https://flightlog.org/fl.html?rqtid=10&country_
 curl -s -b /tmp/fl.txt -A "$UA" "https://flightlog.org/fl.html?rqtid=8" -o fixtures/takeoff-schema.html
 curl -s -b /tmp/fl.txt -A "$UA" "https://flightlog.org/fl.html?l=1&a=22&country_id=160&start_id=179" -o fixtures/a22-179-detail.html
 curl -s -b /tmp/fl.txt -A "$UA" "https://flightlog.org/fl.html?l=1&a=22&country_id=160&start_id=119" -o fixtures/a22-119-detail.html
+curl -s -b /tmp/fl.txt -A "$UA" "https://flightlog.org/fl.html?l=1&a=22&country_id=160&start_id=8478" -o fixtures/a22-8478-detail.html
 curl -s -b /tmp/fl.txt -A "$UA" "https://flightlog.org/fl.html?l=1&a=22&country_id=160&start_id=999999999" -o fixtures/a22-nonexistent-detail.html
 curl -s -b /tmp/fl.txt -A "$UA" "https://flightlog.org/fl.html?l=1&a=23&country_id=160&start_id=179" -o fixtures/a23-179-detail.html
 curl -s -b /tmp/fl.txt -A "$UA" "https://flightlog.org/fl.html?l=1&a=42&country_id=160&start_id=179" -o fixtures/a42-179-flights.html

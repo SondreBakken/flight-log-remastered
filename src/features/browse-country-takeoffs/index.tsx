@@ -242,9 +242,10 @@ function ViewToggle({ view, onViewChange }: { view: DirectoryView; onViewChange:
   )
 }
 
-// TakeoffsMap no longer renders its own legend (see that component's own doc comment on why —
-// a mode flag was explicitly rejected) — this directory is the caller that actually wants one,
-// so it composes the two itself. buildTakeoffsMapData runs a second time here (once more inside
+// TakeoffsMap renders no legend of its own (see that component's own doc comment on why — a
+// mode flag was explicitly rejected) — this directory is the caller that actually wants one, so
+// it passes it in as the map's `legend`, which the map shows only alongside a map that is
+// actually displayed. buildTakeoffsMapData runs a second time here (once more inside
 // TakeoffsMap's own useMemo) rather than lifting mapData into a shared prop between the two:
 // it's measured at 1.75ms for the whole Norway dataset (see that function's own doc comment),
 // cheap enough that keeping TakeoffsMap's existing `takeoffs` prop contract simple wins over
@@ -261,13 +262,10 @@ function TakeoffsMapSection({
   if (state.status === 'loading') return <p className="text-sm opacity-70">Loading takeoffs…</p>
   if (state.status === 'error') return <p className="text-sm text-red-600">{state.message}</p>
 
-  // Only alongside the real map, not TakeoffsMap's own "no takeoffs with a recorded location"
-  // placeholder — a legend for a map that isn't there reads as confusing, not helpful.
   const mapData = buildTakeoffsMapData(takeoffs)
   return (
     <div className="flex flex-col gap-2">
-      <TakeoffsMap takeoffs={takeoffs} countryId={countryId} />
-      {mapData.plottedCount > 0 && <TakeoffsMapLegend mapData={mapData} />}
+      <TakeoffsMap takeoffs={takeoffs} countryId={countryId} legend={<TakeoffsMapLegend mapData={mapData} />} />
     </div>
   )
 }

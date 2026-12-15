@@ -1,4 +1,4 @@
-import { chromium } from 'playwright'
+import { chromium, type Page } from 'playwright'
 import {
   SITES_SOURCE_ID,
   CLUSTER_LAYER_ID,
@@ -10,8 +10,9 @@ import {
 import { RAY_MIN_ZOOM } from '../src/components/takeoffs-map/build-takeoffs-geojson'
 import { TAKEOFF_ROW_COUNT_EXPECTATIONS } from './lib/curated-country-expectations'
 import { formatRange, inRange } from './lib/range'
+import { isSignedOutFollowsConsoleError, isSignedOutFollowsResponse } from './lib/signed-out-follows'
 import { createReporter } from './lib/verify-report'
-import { waitForMapSettled } from './lib/verify-settle'
+import { probeHandleWithoutParam, waitForCondition, waitForMapSettled } from './lib/verify-settle'
 
 // #10's end-to-end proof that a green build proves nothing about a map in this repo — that has
 // literally happened here (a clean build once coexisted with a completely blank one, see
@@ -22,19 +23,18 @@ import { waitForMapSettled } from './lib/verify-settle'
 // `pnpm dev` — same reason verify-takeoffs.mts gives: the takeoffs dataset this page fetches
 // only exists as a prerendered artifact after a real build.
 //
-// The "Map" button clicked below already exists in the PRERENDERED HTML — the static shell
-// renders the list view, but the toggle button itself is part of it, not something React adds
-// later. So this click can land before hydration finishes; what actually makes it register is
-// React's event replay catching up to it once hydration completes, not a wait for some
-// "hydrated" state this script never explicitly checks for. The settle condition below (the
-// map instance existing AND its source finished loading) is what actually rules out a false
-// positive off the static shell, not the click itself.
+// The "Map" button clicked below already exists in the PRERENDERED HTML, so it is visible before
+// React listens. A click before hydrateRoot is lost, never replayed. The "N takeoffs" count only
+// renders after a client fetch succeeds, so clickMapOnceCountAppears waits for it before its
+// single click. The settle condition below (the map instance existing AND its source finished
+// loading) is what rules out a false positive off the static shell, not the click itself.
 //
 // `?__verifyMap` opts into takeoffs-map.tsx's window.__takeoffsMap/__takeoffsMapData debug
 // handles — see that file's own doc comment on isMapDebugEnabled for why this is a runtime
 // query param, not the NODE_ENV gate track-map.tsx uses: `next start` always runs in
 // production, unconditionally, which is exactly the mode this route has to be tested under.
 const url = process.argv[2] ?? 'http://localhost:3000/countries/160/takeoffs?__verifyMap'
+const appOrigin = new URL(url).origin
 
 // This page's data comes from a REAL BUILD's LIVE fetch of flightlog.org (same as
 // check-takeoffs-prerender.mts and verify-takeoffs.mts), not from fixtures/takeoffs-160.html
@@ -64,6 +64,17 @@ const EXCLUDED_TAKEOFF_COUNT_RANGE = [1700, 2600] as const
 
 const { report, finish } = createReporter()
 
+// False when the count never appears (the page did not hydrate or its takeoffs request failed):
+// nothing is clicked then. The regex stays inline because only the predicate's source reaches the page.
+async function clickMapOnceCountAppears(page: Page): Promise<boolean> {
+  const countAppeared = await waitForCondition(page, () => /\d+ takeoffs/.test(document.body.textContent ?? ''), 20000)
+  if (!countAppeared) return false
+  const mapButton = page.getByRole('button', { name: 'Map' })
+  await mapButton.waitFor({ state: 'visible', timeout: 20000 })
+  await mapButton.click()
+  return true
+}
+
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
 const badResponses: string[] = []
@@ -74,45 +85,60 @@ const pageErrors: string[] = []
 // channel is invisible to this script even though the app code already logs to it.
 const consoleErrors: string[] = []
 page.on('response', (r) => {
-  if (r.status() >= 400) badResponses.push(`${r.status()} ${r.url()}`)
+  if (r.status() >= 400 && !isSignedOutFollowsResponse({ status: r.status(), url: r.url() }, appOrigin)) badResponses.push(`${r.status()} ${r.url()}`)
 })
 page.on('pageerror', (e) => pageErrors.push(e.message))
 page.on('console', (m) => {
-  if (m.type() === 'error') consoleErrors.push(m.text())
+  if (m.type() === 'error' && !isSignedOutFollowsConsoleError({ text: m.text(), locationUrl: m.location().url }, appOrigin)) consoleErrors.push(m.text())
 })
 
 // #47 review gap: only the `?__verifyMap` URL above was ever exercised end-to-end, so nothing
 // pinned the gate's NEGATIVE direction — that window.__takeoffsMap stays undefined on an
 // ORDINARY navigation, without the param. A call site degraded to `if (true)` (see
 // takeoffs-map.tsx) would have stayed green through this whole script and every other check in
-// the repo, since every one of them sends the param. Runs first, in its own throwaway page, so
+// the repo, since every one of them sends the param. A page that renders no canvas is a FAIL, not
+// a pass: the handle is vacuously undefined there. Runs first, in its own throwaway page, so
 // it cannot leave state the main run below depends on.
 const baseUrl = url.split('?')[0]
 const negativePage = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
 await negativePage.goto(baseUrl, { waitUntil: 'domcontentloaded' })
-const negativeMapButton = negativePage.getByRole('button', { name: 'Map' })
-await negativeMapButton.waitFor({ state: 'visible', timeout: 20000 }).catch(() => {})
-await negativeMapButton.click().catch(() => {})
-await negativePage.waitForSelector('.maplibregl-canvas', { timeout: 20000 }).catch(() => {})
-await negativePage.waitForTimeout(1000)
-const handleExposedWithoutParam = await negativePage.evaluate(() => window.__takeoffsMap !== undefined)
+let negativeCountMissing = false
+const negativeProbe = await probeHandleWithoutParam(negativePage, {
+  handle: '__takeoffsMap',
+  waitForRender: async () => {
+    negativeCountMissing = !(await clickMapOnceCountAppears(negativePage))
+    if (negativeCountMissing) throw new Error('the fetched takeoffs count never appeared')
+    await negativePage.waitForSelector('.maplibregl-canvas', { timeout: 20000 })
+  },
+})
 await negativePage.close()
-report(!handleExposedWithoutParam, 'window.__takeoffsMap stays undefined on an ordinary navigation without ?__verifyMap (the gate\'s negative direction)')
+if (negativeProbe === 'never-rendered') {
+  report(
+    false,
+    `the negative probe's page never rendered a map canvas, within the timeout (cannot prove the gate's negative direction on a page that never rendered)${
+      negativeCountMissing ? ': the fetched "N takeoffs" count never appeared, so Map was not clicked' : ''
+    }`,
+  )
+} else {
+  report(negativeProbe === 'handle-absent', 'window.__takeoffsMap stays undefined on an ordinary navigation without ?__verifyMap (the gate\'s negative direction)')
+}
 
 await page.goto(url, { waitUntil: 'domcontentloaded' })
 
-const mapButton = page.getByRole('button', { name: 'Map' })
-await mapButton.waitFor({ state: 'visible', timeout: 20000 })
-await mapButton.click()
+const mapClicked = await clickMapOnceCountAppears(page)
+report(
+  mapClicked,
+  'the fetched "N takeoffs" count appears within the timeout (without it the page has not hydrated or its takeoffs request failed, and Map is not clicked)',
+)
 
-await page.waitForSelector('.maplibregl-canvas', { timeout: 20000 }).catch(() => {})
+if (mapClicked) await page.waitForSelector('.maplibregl-canvas', { timeout: 20000 }).catch(() => {})
 
 // A DEFINITIVE settle condition: the map instance exists AND its sites source has actually
 // finished loading — not just "the canvas element is in the DOM," which the raster tile layer
 // alone would already satisfy with the GeoJSON source still empty (the exact class of silent
 // failure #10's own issue calls out for maplibre-gl v6/Turbopack).
-const settled = await waitForMapSettled(page, { handle: '__takeoffsMap', sourceId: SITES_SOURCE_ID })
-report(settled, 'the map settles: window.__takeoffsMap exists and its takeoff-sites source finished loading, within the timeout')
+const settled = mapClicked && (await waitForMapSettled(page, { handle: '__takeoffsMap', sourceId: SITES_SOURCE_ID }))
+if (mapClicked) report(settled, 'the map settles: window.__takeoffsMap exists and its takeoff-sites source finished loading, within the timeout')
 
 if (settled) {
   const mapData = await page.evaluate(() => window.__takeoffsMapData ?? null)

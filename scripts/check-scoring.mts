@@ -381,6 +381,7 @@ for (const file of requiredFixtures) {
   const track = parseTrack(kml, tripId)
   for (const kind of LINE_KINDS) {
     const geometry = track.scoring[kind]
+    assert(geometry !== 'unparseable', `${file}: ${kind} is a geometry or null, not 'unparseable'`)
     if (!isGeometry(geometry)) continue
     const resolved = geometry.turnpointIndices.map((index): [number, number] => [
       track.points[index].lon,
@@ -399,6 +400,7 @@ for (const file of requiredFixtures) {
   // which every real triangle placemark simply doesn't have.
   for (const kind of TRIANGLE_KINDS) {
     const geometry = track.scoring[kind]
+    assert(geometry !== 'unparseable', `${file}: ${kind} is a geometry or null, not 'unparseable'`)
     if (!isGeometry(geometry) || geometry.shape !== 'triangle') continue
     const own = ownTriangleCoordinates(kml, kind)
     const resolvedLoop = geometry.loopIndices.map((index): [number, number] => [

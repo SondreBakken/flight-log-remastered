@@ -1,6 +1,7 @@
 import { chromium, type Page } from 'playwright'
 import { TAKEOFF_ROW_COUNT_EXPECTATIONS } from './lib/curated-country-expectations'
 import { formatRange, inRange } from './lib/range'
+import { isSignedOutFollowsResponse } from './lib/signed-out-follows'
 import { createReporter } from './lib/verify-report'
 import { waitForCondition, waitForConditionWithArg } from './lib/verify-settle'
 
@@ -17,6 +18,7 @@ import { waitForCondition, waitForConditionWithArg } from './lib/verify-settle'
 // only exists after a real build — see check-takeoffs-prerender.mts), never against `pnpm dev`,
 // which would re-run `getTakeoffs`/`getRegions` against flightlog.org live.
 const url = process.argv[2] ?? 'http://localhost:3000/countries/160/takeoffs'
+const appOrigin = new URL(url).origin
 
 // This script reads numbers off a REAL BUILD's LIVE fetch of flightlog.org, not off
 // fixtures/takeoffs-160.html directly — see docs/testing.md's "Frozen pins vs. live pins" section
@@ -67,7 +69,7 @@ page.on('request', (r) => {
   if (r.url().includes('/api/countries/') && r.url().includes('/takeoffs')) takeoffRequests.push(r.url())
 })
 page.on('response', (r) => {
-  if (r.status() >= 400) badResponses.push(`${r.status()} ${r.url()}`)
+  if (r.status() >= 400 && !isSignedOutFollowsResponse({ status: r.status(), url: r.url() }, appOrigin)) badResponses.push(`${r.status()} ${r.url()}`)
 })
 const pageErrors: string[] = []
 page.on('pageerror', (e) => pageErrors.push(e.message))

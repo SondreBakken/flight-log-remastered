@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { EditableValueRow } from '@/components/editable-value-row'
+import { catchActionRejection } from '@/lib/server-actions/catch-action-rejection'
 import { saveCertificateLevelAction } from './actions'
 import { CERTIFICATE_LEVELS, type CertificateLevel } from '@/lib/certificates/types'
 
@@ -26,7 +27,7 @@ export function CertificateLevelForm({ currentLevel }: CertificateLevelFormProps
     if (selected === '') return
     const level = selected as CertificateLevel
     startTransition(async () => {
-      const result = await saveCertificateLevelAction(level)
+      const result = await catchActionRejection(saveCertificateLevelAction(level))
       if (result.status === 'success') {
         setStatus({ kind: 'success' })
         setIsEditing(false)

@@ -113,7 +113,7 @@ export function createAltitudeScale(
 // represents. Clamped to the plotted range so a pointer that has strayed past the plot's
 // left/right edge (or the container's own edge) still resolves to the nearest real point
 // on the series instead of extrapolating off it.
-export function xToSecondsFromStart(scale: AltitudeScale, x: number): number {
+export function xToSecondsFromStart(scale: Pick<AltitudeScale, 'bounds' | 'maxSeconds'>, x: number): number {
   const plotWidth = scale.bounds.width - scale.bounds.paddingLeft - scale.bounds.paddingRight
   // maxSeconds is a multiplicand here, never a divisor (plotWidth is the only
   // denominator, and it is a fixed, always-nonzero layout constant), so a zero-duration

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import { catchActionRejection } from '@/lib/server-actions/catch-action-rejection'
 import { toggleCertificateChecklistItemAction } from './actions'
 import type { CertificateLevel, EvaluatedRequirement } from '@/lib/certificates/types'
 
@@ -83,7 +84,7 @@ function ManualItemRow({
     setChecked(next)
     setError(null)
     startTransition(async () => {
-      const result = await toggleCertificateChecklistItemAction(level, item.id, next)
+      const result = await catchActionRejection(toggleCertificateChecklistItemAction(level, item.id, next))
       if (result.status === 'error') {
         setChecked(!next)
         setError(result.message)

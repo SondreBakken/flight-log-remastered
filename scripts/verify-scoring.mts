@@ -2,6 +2,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { chromium, type Page } from 'playwright'
 import { XMLParser } from 'fast-xml-parser'
 import type { GeoJSONSource } from 'maplibre-gl'
+import { ERROR_PAGE_HEADING } from '../src/app/error-heading'
+import { hasErrorPageHeading } from './lib/error-page'
 import { createReporter } from './lib/verify-report'
 import { waitForCondition, waitForMapSettled, waitForPaintIdle } from './lib/verify-settle'
 import { SCORING_LINE_COLOR } from '../src/features/show-flight-track/colors'
@@ -35,7 +37,7 @@ function trackBadResponses(page: Page): string[] {
 // navigation error) it resolved immediately and vacuously, reporting settled where nothing had
 // actually loaded.
 //
-// Unlike verify-sites-map.mts's unconditional report(settled, ...), this boolean is only
+// Unlike verify-sites-map.mts, which reports the settle on every clean load, this boolean is only
 // reported on the callers' failure paths (loadSceneWithColdServerRetry's error-boundary/retry/
 // bad-response branches), never on a clean first load: an unconditional settle line here would
 // change the warm-path report output every scene emits, and its absence already unambiguously
@@ -128,7 +130,7 @@ async function selectOptionByLabelPrefix(page: Page, prefix: string): Promise<vo
 }
 
 function pageHasErrorBoundaryText(page: Page): Promise<boolean> {
-  return page.evaluate(() => document.body.textContent?.includes('Could not load this from flightlog.org') ?? false)
+  return page.locator('html').evaluate(hasErrorPageHeading, ERROR_PAGE_HEADING)
 }
 
 type CanvasColorSample = { distinctColors: number; matchDistance: number }
@@ -203,7 +205,7 @@ async function loadSceneWithColdServerRetry(page: Page, url: string, label: stri
     return { scoringOptions: await readOptions(page), summary: await readSummary(page) }
   }
   if (await pageHasErrorBoundaryText(page)) {
-    report(false, `${label}: app error boundary rendered ("Could not load this from flightlog.org") instead of the scoring overlay`)
+    report(false, `${label}: app error boundary rendered ("${ERROR_PAGE_HEADING}") instead of the scoring overlay`)
     return { scoringOptions: await readOptions(page), summary: await readSummary(page) }
   }
   if (bad.length === 0) {

@@ -5,12 +5,14 @@ import Link from 'next/link'
 import { UserCheck, UserPlus } from 'lucide-react'
 import { FOLLOW_BUTTON_SIZE_CLASSES, getFollowButtonPresentation, type FollowButtonVariant } from './presentation'
 import { followTakeoffAction, unfollowTakeoffAction } from './actions'
+import { useFollowedState } from './use-followed-state'
+import { catchActionRejection } from '@/lib/server-actions/catch-action-rejection'
 import type { TakeoffRef } from '@/lib/flightlog/types'
 
 type TakeoffFollowButtonProps = TakeoffRef & {
-  // The state at first render: resolved server-side on the detail page (see
-  // toTakeoffFollowButtonState), read from the list's shared followed set in the country list.
-  // This component's only own state is the flip after a successful action, seeded from isFollowed.
+  // Resolved server-side on the detail page (see toTakeoffFollowButtonState), read from the
+  // list's shared followed set in the country list. isFollowed is the source of truth;
+  // useFollowedState lays this button's own confirmed toggle over it until the next prop arrives.
   isFollowed: boolean
   isSignedIn: boolean
   variant?: FollowButtonVariant
@@ -29,7 +31,7 @@ export function TakeoffFollowButton({
   variant = 'prominent',
   onChange,
 }: TakeoffFollowButtonProps) {
-  const [followed, setFollowed] = useState(isFollowed)
+  const { followed, confirmToggle } = useFollowedState(isFollowed)
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
 
@@ -50,12 +52,12 @@ export function TakeoffFollowButton({
     const takeoff = { countryId, takeoffId }
 
     startTransition(async () => {
-      const result = nextFollowed ? await followTakeoffAction(takeoff) : await unfollowTakeoffAction(takeoff)
+      const result = await catchActionRejection(nextFollowed ? followTakeoffAction(takeoff) : unfollowTakeoffAction(takeoff))
       if (result.status === 'error') {
         setError(result.message)
         return
       }
-      setFollowed(nextFollowed)
+      confirmToggle(nextFollowed)
       onChange?.(nextFollowed)
     })
   }

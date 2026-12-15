@@ -7,6 +7,11 @@ const mockFollowTakeoff = vi.fn()
 const mockUnfollowTakeoff = vi.fn()
 const mockGetPilotLogbook = vi.fn()
 const mockGetTakeoffDetail = vi.fn()
+const mockRefresh = vi.fn()
+
+vi.mock('next/cache', () => ({
+  refresh: () => mockRefresh(),
+}))
 
 vi.mock('@/lib/flightlog/flights', () => ({
   getPilotLogbook: (...args: unknown[]) => mockGetPilotLogbook(...args),
@@ -44,6 +49,7 @@ import { NAME_LOOKUP_TIMEOUT_MS } from './lookup-follow-name'
 import { followPilotAction, followTakeoffAction, unfollowPilotAction, unfollowTakeoffAction } from './actions'
 
 beforeEach(() => {
+  mockRefresh.mockReset()
   mockGetPilotLogbook.mockResolvedValue({ pilot: { name: 'Ada Pilot' }, flights: [] })
   mockGetTakeoffDetail.mockResolvedValue({ name: 'Hamar' })
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -262,5 +268,42 @@ describe.each([
       status: 'error',
       message: `Something went wrong ${verb} this takeoff. Try again.`,
     })
+  })
+})
+
+describe.each([
+  ['followPilotAction', () => followPilotAction(900024), mockFollowPilot, { kind: 'followed' }],
+  ['unfollowPilotAction', () => unfollowPilotAction(900024), mockUnfollowPilot, { kind: 'unfollowed' }],
+  ['followTakeoffAction', () => followTakeoffAction(TAKEOFF), mockFollowTakeoff, { kind: 'followed' }],
+  ['unfollowTakeoffAction', () => unfollowTakeoffAction(TAKEOFF), mockUnfollowTakeoff, { kind: 'unfollowed' }],
+])('%s refreshes the current page', (_name, call, mockLib, okResult) => {
+  it('calls refresh() once, after the write, on success', async () => {
+    mockGetCurrentUserId.mockResolvedValue('user-abc')
+    mockLib.mockImplementation(async () => {
+      expect(mockRefresh).not.toHaveBeenCalled()
+      return okResult
+    })
+
+    expect(await call()).toEqual({ status: 'success' })
+
+    expect(mockLib).toHaveBeenCalled()
+    expect(mockRefresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('never calls refresh() when signed out', async () => {
+    mockGetCurrentUserId.mockResolvedValue(null)
+
+    expect((await call()).status).toBe('error')
+
+    expect(mockRefresh).not.toHaveBeenCalled()
+  })
+
+  it('never calls refresh() on a db error', async () => {
+    mockGetCurrentUserId.mockResolvedValue('user-abc')
+    mockLib.mockResolvedValue({ kind: 'db-error', message: 'raw db detail' })
+
+    expect((await call()).status).toBe('error')
+
+    expect(mockRefresh).not.toHaveBeenCalled()
   })
 })

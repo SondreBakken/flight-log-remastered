@@ -1,4 +1,5 @@
 import { chromium } from 'playwright'
+import { expectedSecondsAtFraction } from './lib/chart-hover'
 import { waitForMapSettled, waitForPaintIdle, collectPageDiagnostics } from './lib/verify-settle'
 
 // Headless, never the Chrome extension: an unfocused extension window pauses
@@ -23,6 +24,8 @@ const PIXEL_TOLERANCE_PX = 60
 // This tolerance is generous against that decimation gap while staying far tighter than a
 // gross mismatch (e.g. a 20-minute/1200s offset) would need to slip under.
 const SECONDS_TOLERANCE = 180
+// Fraction of the barogram SVG's rendered width the chart hover lands on; the expected seconds are derived from the same fraction.
+const CHART_HOVER_X_FRACTION = 0.5
 
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 const page = await browser.newPage({ viewport: { width: 1400, height: 1200 } })
@@ -157,10 +160,10 @@ console.log('map hover: chart indicator', mapHoverIndicator, '| seconds gap vs m
 console.log('map -> chart hover ok:', mapHoverOk)
 
 // --- direction 2: hovering the CHART marks the SAME point on the map ---
-// The "expected seconds" (half the flight duration) is read from the SVG's own static
-// aria-valuemax, a scale property independent of any hover/nearest-point search. The chart
-// indicator's and the map marker's own reported elapsed seconds are then checked against
-// both that value and each other.
+// The "expected seconds" come from the SVG's own static aria-valuemax (a scale property
+// independent of any hover/nearest-point search), mapped through the chart's own padded
+// x-to-seconds mapping at the hovered x. The chart indicator's and the map marker's own reported
+// elapsed seconds are then checked against both that value and each other.
 
 await page.mouse.move(50, 50)
 await page.waitForTimeout(200)
@@ -190,8 +193,8 @@ if (!chartScale || !Number.isFinite(chartScale.maxSeconds)) {
   process.exit(1)
 }
 
-const chartHoverExpectedSeconds = chartScale.maxSeconds * 0.5
-const chartHoverPixel = { x: chartScale.left + chartScale.width * 0.5, y: chartScale.top + chartScale.height * 0.5 }
+const chartHoverExpectedSeconds = expectedSecondsAtFraction(chartScale.maxSeconds, CHART_HOVER_X_FRACTION)
+const chartHoverPixel = { x: chartScale.left + chartScale.width * CHART_HOVER_X_FRACTION, y: chartScale.top + chartScale.height * 0.5 }
 
 await page.mouse.move(chartHoverPixel.x, chartHoverPixel.y)
 await page.mouse.move(chartHoverPixel.x + 1, chartHoverPixel.y, { steps: 2 })
@@ -214,7 +217,7 @@ const chartHoverOk =
   chartHoverExpectedGap <= SECONDS_TOLERANCE &&
   chartHoverCrossViewGap <= SECONDS_TOLERANCE
 
-console.log('chart hover: expected seconds (50% of duration)', chartHoverExpectedSeconds)
+console.log('chart hover: expected seconds at the hovered x', chartHoverExpectedSeconds)
 console.log('chart hover: indicator', chartHoverIndicator, '| gap vs expected', chartHoverExpectedGap)
 console.log('chart hover: map marker', chartHoverMarker, '| gap vs chart indicator', chartHoverCrossViewGap)
 console.log('chart -> map hover ok:', chartHoverOk)

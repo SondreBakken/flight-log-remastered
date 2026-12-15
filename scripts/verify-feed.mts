@@ -1,6 +1,8 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import pg from 'pg'
 import { chromium, type Page } from 'playwright'
+import { areRowsNewestFirst, everyRowIsUntracked, readRows, type RowInfo } from './lib/feed-rows'
+import { isFeedSettled, isNotFollowingPromptShown, isSignedOutHomeSettled } from './lib/feed-settle'
 import { createReporter } from './lib/verify-report'
 import { waitForCondition } from './lib/verify-settle'
 
@@ -26,7 +28,7 @@ import { waitForCondition } from './lib/verify-settle'
 
 // Real pilot ids from the flightlog.org fixture set (see docs/testing.md): 4549 has flights with
 // at least one GPS track (trip 1001428), 12677 has flights but per the scout pass none
-// with a track — together they exercise both the "has a track" and "no track" link
+// with a track — together they exercise both the "View track" and "none" Track cell
 // states, each proven against ITS OWN single-pilot feed (see scenarios 2 and 3) rather
 // than a combined feed, which would depend on both pilots' recent flights happening to
 // interleave inside the top-30 merge window — a live-data-dependent coincidence, not a
@@ -103,16 +105,6 @@ async function waitForOrReport(page: Page, predicate: () => boolean, label: stri
   return settled
 }
 
-// A DEFINITIVE settle condition: rows rendered, or the feed explicitly reports it has
-// none. Deliberately NOT "loading text is absent" — that is trivially true before
-// hydration even starts (no "loading…" text exists yet either), which is exactly the
-// `[].every(...)`-shaped vacuous-pass bug this script was rejected for elsewhere.
-function isFeedSettled(): boolean {
-  const hasRows = document.querySelectorAll('table tbody tr').length > 0
-  const hasEmptyText = document.body.textContent?.includes('No recent flights from the pilots you follow') ?? false
-  return hasRows || hasEmptyText
-}
-
 // Replaces whatever this test user follows with exactly `pilotIds`, then reloads so the
 // server component (which resolves follows on the request, not client-side) picks up the new
 // state — the same round-trip a real visitor clicking follow/unfollow would cause.
@@ -126,35 +118,32 @@ async function clearFollows(userId: string): Promise<void> {
   await appDb.query('delete from follows where user_id = $1', [userId])
 }
 
-type RowInfo = { date: string; pilot: string; hasTrackLink: boolean; href: string | null }
-
+// readRows runs in the page: passing it to evaluate hands it the root element, and Playwright
+// sends only its source (see scripts/lib/feed-rows.ts).
 async function readFeedRows(page: Page): Promise<RowInfo[]> {
-  return page.evaluate(() => {
-    const bodyRows = [...document.querySelectorAll('table tbody tr')]
-    return bodyRows.map((row) => {
-      const cells = row.querySelectorAll('td')
-      const date = cells[0]?.textContent?.trim() ?? ''
-      const pilot = cells[1]?.textContent?.trim() ?? ''
-      const trackCell = cells[5]
-      const trackLink = trackCell?.querySelector('a')
-      return {
-        date,
-        pilot,
-        hasTrackLink: trackLink !== null,
-        href: trackLink?.getAttribute('href') ?? null,
-      }
-    })
-  })
+  return page.locator('html').evaluate(readRows)
+}
+
+// Navigation is the whole row's onClick (feed-entry-row.tsx), not a link, so it is checked by
+// clicking the Track cell of a tracked row (it holds no nested link that would swallow the
+// click). The flight page's own requests and map errors must not be blamed on the feed, so this
+// runs after the pilot-with-track failure report. The trailing goto puts the page back on the
+// feed, since seedFollowedPilots reloads whatever URL is current.
+async function reportRowClickNavigates(page: Page): Promise<void> {
+  const rows = page.locator('table tbody tr')
+  const trackedRowIndex = (await readFeedRows(page)).findIndex((r) => r.hasTrackLink)
+  await rows.nth(trackedRowIndex).locator('td').nth(5).click()
+  const navigated = await waitForCondition(page, () => /^\/flights\/\d+$/.test(location.pathname), 20000)
+  report(navigated, `pilot-with-track: clicking a tracked row reaches /flights/[tripId] (url: ${page.url()})`)
+  await page.goto(url, { waitUntil: 'domcontentloaded' })
 }
 
 function reportRowInvariants(rows: RowInfo[], scenarioLabel: string): void {
   report(rows.length > 0, `${scenarioLabel}: the feed table renders at least one row`)
 
-  // Vacuously true on an empty feed if written as `rows.every(...)` alone — folding the
-  // rows.length check into the SAME assertion is what stops this from reporting "ok"
-  // against a page that rendered nothing.
-  const datesDescending = rows.length > 0 && rows.every((row, index) => index === 0 || row.date <= rows[index - 1].date)
-  report(datesDescending, `${scenarioLabel}: rows are ordered newest first by date (dates seen: ${rows.map((r) => r.date).join(', ')})`)
+  // areRowsNewestFirst is false on an empty feed, so this cannot report "ok" against a page
+  // that rendered nothing. Dates are display text ("5 Sept 2026"), which it parses before comparing.
+  report(areRowsNewestFirst(rows), `${scenarioLabel}: rows are ordered newest first by date (dates seen: ${rows.map((r) => r.date).join(', ')})`)
 
   const distinctPilotNames = new Set(rows.map((r) => r.pilot))
   report(
@@ -192,8 +181,11 @@ function resetCapture(): void {
   bad = []
 }
 
-function reportNoUnexpectedFailures(scenarioLabel: string): void {
-  report(bad.length === 0, `${scenarioLabel}: no unexpected 4xx/5xx responses or failed requests (saw: ${bad.length ? bad.join('; ') : 'none'})`)
+// stubbedFailure is the one entry a scenario provokes on purpose; any other entry, even for the
+// same URL with another status, is still unexpected.
+function reportNoUnexpectedFailures(scenarioLabel: string, stubbedFailure?: string): void {
+  const unexpected = bad.filter((entry) => entry !== stubbedFailure)
+  report(unexpected.length === 0, `${scenarioLabel}: no unexpected 4xx/5xx responses or failed requests (saw: ${unexpected.length ? unexpected.join('; ') : 'none'})`)
   const pageErrors = logs.filter((l) => l.startsWith('[pageerror]'))
   report(pageErrors.length === 0, `${scenarioLabel}: no uncaught page errors (saw: ${pageErrors.length ? pageErrors.join('; ') : 'none'})`)
 }
@@ -207,11 +199,6 @@ await page.goto(url, { waitUntil: 'domcontentloaded' })
 // reported on its own line; only the two row-link assertions are skipped (no rows to inspect), the heading,
 // prompt and link assertions still run, and none of it fails.
 const SIGNED_OUT_FALLBACK_TEXT = 'Recent flights are unavailable right now.'
-function isSignedOutHomeSettled(): boolean {
-  const hasRows = document.querySelectorAll('table tbody tr').length > 0
-  const hasFallback = document.body.textContent?.includes('Recent flights are unavailable right now.') ?? false
-  return hasRows || hasFallback
-}
 const signedOutSettled = await waitForOrReport(
   page,
   isSignedOutHomeSettled,
@@ -275,7 +262,7 @@ await clearFollows(testUserId)
 await page.goto(url, { waitUntil: 'domcontentloaded' })
 const emptyStateReady = await waitForOrReport(
   page,
-  () => document.body.textContent?.includes('You are not following any pilots yet') ?? false,
+  isNotFollowingPromptShown,
   'empty state: a signed-in user who follows nobody sees the not-following prompt within the timeout',
 )
 if (emptyStateReady) {
@@ -305,11 +292,7 @@ if (trackScenarioReady) {
   const rows = await readFeedRows(page)
   reportRowInvariants(rows, 'pilot-with-track')
   const trackedRows = rows.filter((r) => r.hasTrackLink)
-  report(trackedRows.length > 0, 'pilot-with-track: at least one row shows a GPS track link')
-  report(
-    trackedRows.every((r) => r.href?.startsWith('/flights/') ?? false),
-    `pilot-with-track: EVERY row with a track link points at /flights/[tripId] (hrefs: ${trackedRows.map((r) => r.href).join(', ')})`,
-  )
+  report(trackedRows.length > 0, 'pilot-with-track: at least one row shows "View track" in the Track cell')
   // A second, independent confirmation of sign-in (the cookie check in signInAsTestUser is the
   // first) taken from the SAME reload seedFollowedPilots already did: src/components/site-nav/
   // auth-status.tsx renders the signed-in user's email once its own client picks up the
@@ -319,6 +302,7 @@ if (trackScenarioReady) {
   const navText = await page.evaluate(() => document.body.textContent ?? '')
   report(navText.includes(TEST_USER_EMAIL), 'pilot-with-track: the site nav shows the signed-in test user\'s email')
   reportNoUnexpectedFailures('pilot-with-track')
+  if (trackedRows.length > 0) await reportRowClickNavigates(page)
 }
 
 // --- 3. Following ONLY the pilot with no known GPS track ---
@@ -335,8 +319,8 @@ if (noTrackScenarioReady) {
   const rows = await readFeedRows(page)
   reportRowInvariants(rows, 'pilot-without-track')
   report(
-    rows.length > 0 && rows.every((r) => !r.hasTrackLink),
-    'pilot-without-track: every row shows the "none" placeholder, never a dead/blank track link',
+    everyRowIsUntracked(rows),
+    'pilot-without-track: every row shows the "none" placeholder, never a blank Track cell',
   )
   reportNoUnexpectedFailures('pilot-without-track')
 }
@@ -376,6 +360,7 @@ if (failureScenarioReady) {
     'failure-surfacing: the client-facing message from the route is shown verbatim (proves the route sends a stable string, not upstream-leaking detail, all the way to the DOM)',
   )
 }
+reportNoUnexpectedFailures('failure-surfacing', `502 ${new URL(`/api/pilots/${FAILING_PILOT_ID}/recent-flights`, url)}`)
 await page.unroute(`**/api/pilots/${FAILING_PILOT_ID}/recent-flights`)
 
 // Leaves the test user's row in place (harmless, reused next run) but not garbage follows rows.

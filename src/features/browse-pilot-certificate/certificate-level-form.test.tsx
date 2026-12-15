@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { CertificateLevelForm } from './certificate-level-form'
+import { renderInErrorBoundary } from '@/lib/testing/error-boundary'
 
 const mockSaveCertificateLevelAction = vi.fn()
 vi.mock('./actions', () => ({ saveCertificateLevelAction: (...args: unknown[]) => mockSaveCertificateLevelAction(...args) }))
@@ -96,6 +97,21 @@ describe('CertificateLevelForm, saving', () => {
     await screen.findByText('Something went wrong saving your certificate level. Try again.')
     screen.getByRole('combobox')
     expect(mockRefresh).not.toHaveBeenCalled()
+  })
+
+  it('shows an inline error and keeps the form open with the selection when the save call rejects', async () => {
+    mockSaveCertificateLevelAction.mockRejectedValue(new TypeError('Failed to fetch'))
+    renderInErrorBoundary(<CertificateLevelForm currentLevel="PP2" />)
+    openEditor()
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'PP4' } })
+
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
+
+    await screen.findByText(/something went wrong/i)
+    expect(screen.getByRole<HTMLSelectElement>('combobox').value).toBe('PP4')
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: /^save$/i }).disabled).toBe(false))
+    expect(mockRefresh).not.toHaveBeenCalled()
+    expect(screen.queryByText('boundary')).toBeNull()
   })
 })
 

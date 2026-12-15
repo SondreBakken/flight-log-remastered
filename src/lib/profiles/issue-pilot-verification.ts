@@ -6,7 +6,7 @@ import { postgresErrorCode } from '@/lib/db/postgres-error-code'
 import { generateOtpCode } from './generate-otp-code'
 import { ProfilesQueryError } from './profiles-query-error'
 
-// issue_pilot_verification (drizzle/0002_domain_functions.sql) raises a bare exception (P0001)
+// issue_pilot_verification (drizzle/0005_lock_profile_on_issue.sql) raises a bare exception (P0001)
 // when no pilot id is linked, and RL001 inside the 60-second re-issuance cooldown.
 const NO_LINKED_PILOT_ID = 'P0001'
 const RATE_LIMITED = 'RL001'

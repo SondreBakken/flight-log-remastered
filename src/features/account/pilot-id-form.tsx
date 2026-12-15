@@ -2,7 +2,9 @@
 
 import { useActionState, useState } from 'react'
 import { EditableValueRow } from '@/components/editable-value-row'
+import { catchActionRejection } from '@/lib/server-actions/catch-action-rejection'
 import { saveFlightlogPilotId } from './actions'
+import { submitWithoutReset } from './submit-without-reset'
 import type { PilotIdFormState } from './pilot-id-form-state'
 import type { OwnPilotVerificationState } from './pilot-verification'
 
@@ -41,7 +43,7 @@ export function PilotIdForm({ initialPilotId, pilotIdLoadFailed = false, verific
   // Closes the form and notifies the parent in the submit path, once per save: an error result
   // leaves the form open, and no effect has to react to `state` after the fact.
   async function saveAndClose(previous: PilotIdFormState, formData: FormData) {
-    const next = await saveFlightlogPilotId(previous, formData)
+    const next = await catchActionRejection(saveFlightlogPilotId(previous, formData))
     if (next.status === 'success') {
       setIsEditing(false)
       onSaved?.()
@@ -76,7 +78,7 @@ export function PilotIdForm({ initialPilotId, pilotIdLoadFailed = false, verific
       showForm={showForm}
       value={initialPilotId}
     >
-      <form action={formAction} className="flex flex-col gap-2">
+      <form action={formAction} className="flex flex-col gap-2" onSubmit={submitWithoutReset(formAction)}>
         <label className="flex flex-col gap-1 text-sm" htmlFor="flightlog-pilot-id">
           flightlog.org pilot id
           <input

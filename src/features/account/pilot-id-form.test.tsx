@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { PilotIdForm } from './pilot-id-form'
+import { renderInErrorBoundary } from '@/lib/testing/error-boundary'
 import type { OwnPilotVerificationState } from './pilot-verification'
 
 const mockSaveFlightlogPilotId = vi.fn()
@@ -116,6 +117,46 @@ describe('PilotIdForm text view', () => {
     expect(screen.getByLabelText('flightlog.org pilot id')).toBeTruthy()
     expect(onSaved).not.toHaveBeenCalled()
   })
+})
+
+describe('PilotIdForm failed submits', () => {
+  const INPUT_LABEL = 'flightlog.org pilot id'
+
+  it('shows an inline error and keeps the typed id while the input is focused when the action rejects', async () => {
+    mockSaveFlightlogPilotId.mockRejectedValue(new TypeError('Failed to fetch'))
+    const onSaved = vi.fn()
+    renderInErrorBoundary(<PilotIdForm initialPilotId={LINKED_PILOT_ID} onSaved={onSaved} verification={NONE} />)
+
+    fireEvent.click(screen.getByRole('button', { name: EDIT_PILOT_ID }))
+    const input = screen.getByLabelText(INPUT_LABEL)
+    fireEvent.change(input, { target: { value: '99999' } })
+    expect(document.activeElement).toBe(input)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await screen.findByText('Something went wrong. Try again.')
+    expect(screen.queryByText('boundary')).toBeNull()
+    expect(screen.getByLabelText(INPUT_LABEL)).toHaveProperty('value', '99999')
+    expect(onSaved).not.toHaveBeenCalled()
+  })
+
+  it.each([LINKED_PILOT_ID, null])(
+    'keeps the typed id when the action returns an error, stored id %j, and calls the action once',
+    async (initialPilotId) => {
+      mockSaveFlightlogPilotId.mockResolvedValue({ status: 'error', message: 'Unknown pilot id.' })
+      render(<PilotIdForm initialPilotId={initialPilotId} verification={NONE} />)
+
+      if (initialPilotId != null) fireEvent.click(screen.getByRole('button', { name: EDIT_PILOT_ID }))
+      const input = screen.getByLabelText(INPUT_LABEL)
+      input.focus()
+      fireEvent.change(input, { target: { value: '99999' } })
+      expect(document.activeElement).toBe(input)
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      await screen.findByText('Unknown pilot id.')
+      expect(screen.getByLabelText(INPUT_LABEL)).toHaveProperty('value', '99999')
+      expect(mockSaveFlightlogPilotId).toHaveBeenCalledTimes(1)
+    },
+  )
 })
 
 describe('PilotIdForm focus and note placement', () => {

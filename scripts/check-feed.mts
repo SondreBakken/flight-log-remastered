@@ -948,8 +948,8 @@ await withStubbedFetch(
 // FeedEntryRow (rendered by FeedTable, reached whenever entries is non-empty below) calls
 // useRouter() for row-click navigation (#217), which throws outside a mounted App Router.
 // renderToStaticMarkup has no such router, so every render is wrapped in a stub
-// AppRouterContext.Provider — only `push` is ever called by production code today, the rest are
-// no-ops satisfying AppRouterInstance's required shape.
+// AppRouterContext.Provider — only `push` is ever called by production code today, the rest satisfy
+// AppRouterInstance's required shape (no-op methods, and a fixed `bfcacheId` value).
 // =====================================================================================
 
 const stubRouter: AppRouterInstance = {
@@ -959,6 +959,7 @@ const stubRouter: AppRouterInstance = {
   forward: () => {},
   refresh: () => {},
   prefetch: () => {},
+  bfcacheId: '0',
 }
 
 function renderFeedMarkup(element: ReactElement): string {

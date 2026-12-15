@@ -31,6 +31,17 @@ describe('SearchPilots', () => {
     expect(screen.queryByText(/type at least/i)).toBeNull()
   })
 
+  it('wraps a 100-character query echoed in the no-matches message', () => {
+    const query = 'x'.repeat(100)
+    render(<SearchPilots query={query} minLength={3} results={[]} isSignedIn={false} followedPilotIds={[]} />)
+
+    const message = screen.getByText(/no pilots match/i)
+    expect(message.textContent).toContain(query)
+    const classes = [...message.classList]
+    expect(classes).toContain('min-w-0')
+    expect(classes).toContain('wrap-anywhere')
+  })
+
   it('shows an icon in the no-matches state', () => {
     const { container } = render(<SearchPilots query="zzznomatchxyz123" minLength={3} results={[]} isSignedIn={false} followedPilotIds={[]} />)
 

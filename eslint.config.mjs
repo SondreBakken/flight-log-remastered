@@ -1,6 +1,7 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
+import { AGENT_STATE_DIRS } from "./agent-state-dirs.mjs";
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -8,8 +9,12 @@ const eslintConfig = defineConfig([
   {
     // Every outbound request to flightlog.org must go through gatedFetch (see
     // src/lib/flightlog/outbound-gate.ts) so it's bounded by the request gate — a bare
-    // fetch() here would bypass concurrency, spacing, and the timeout entirely.
-    files: ["src/lib/flightlog/http.ts"],
+    // fetch() anywhere in src/lib/flightlog would bypass concurrency, spacing, and the
+    // timeout entirely. Scoped to the whole directory so moving request code between files
+    // cannot switch the guard off; outbound-gate.ts is the one exemption, as it holds the
+    // gate's own fetch.
+    files: ["src/lib/flightlog/**/*.ts"],
+    ignores: ["src/lib/flightlog/outbound-gate.ts"],
     rules: {
       "no-restricted-globals": [
         "error",
@@ -27,11 +32,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // Not an eslint-config-next default: a leftover review worktree under .claude/worktrees/**
-    // carries a full duplicate copy of this repo, node_modules included — a plain `pnpm run
-    // lint` would otherwise walk it and report failures that have nothing to do with the
-    // working tree.
-    ".claude/**",
+    // Not eslint-config-next defaults. Root-anchored: a checkout that sits under one of these
+    // directories must still lint its own files.
+    ...AGENT_STATE_DIRS.map((dir) => `${dir}/**`),
   ]),
 ]);
 

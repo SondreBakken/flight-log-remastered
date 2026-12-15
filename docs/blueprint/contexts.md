@@ -29,7 +29,7 @@ flowchart LR
 |---|---|
 | Flightlog | src/lib/flightlog |
 | Accounts | src/lib/auth, src/lib/db/auth-schema.ts |
-| Profiles | src/lib/profiles, src/features/account, src/lib/db/domain-schema.ts, drizzle/0002_domain_functions.sql |
+| Profiles | src/lib/profiles, src/features/account, src/lib/db/domain-schema.ts, drizzle/0002_domain_functions.sql, drizzle/0005_lock_profile_on_issue.sql |
 | Certificates | src/lib/certificates |
 | Following | src/lib/follows, src/components/follow-button, src/features/following |
 | Comments | src/lib/comments, src/features/comment-on-flight |

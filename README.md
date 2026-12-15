@@ -87,8 +87,9 @@ string is its own cache key, so caching it would accumulate one entry per substr
 typed and would keep serving stale results for pilots who registered after the entry was cached —
 unlike flights/tracks/countries/clubs, which all key on a closed, enumerable dimension (a pilot id,
 a country id). It also has no minimum-length-driven debounce: `/pilots/search` is a plain GET
-`<form>` read via `searchParams`, so a search only ever fires once, on explicit submit, not per
-keystroke — there is nothing for a debounce to throttle. What *is* enforced is a floor on real
+`<form>` read via `searchParams`, so a search fires on explicit submit, not per
+keystroke — there is nothing for a debounce to throttle (a follow or unfollow on that page re-renders
+it and so repeats the search once). What *is* enforced is a floor on real
 (non-wildcard) query characters before a query ever reaches the network — see
 `src/lib/flightlog/pilot-search.ts`.
 

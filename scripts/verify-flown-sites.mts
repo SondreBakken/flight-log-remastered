@@ -1,7 +1,8 @@
 import { chromium } from 'playwright'
 import { FLOWN_SITES_LAYER_ID, FLOWN_SITES_SOURCE_ID } from '../src/components/flown-sites-map/site-layer-ids'
+import { FLOWN_SITES_SETTLED_TEXT } from './lib/flown-sites-summary'
 import { createReporter } from './lib/verify-report'
-import { collectPageDiagnostics, waitForMapSettled, waitForPaintIdle } from './lib/verify-settle'
+import { collectPageDiagnostics, probeHandleWithoutParam, waitForMapSettled, waitForPaintIdle } from './lib/verify-settle'
 
 // #76's flown-sites map, driven against a REAL browser and pilot 4549's LIVE page (same
 // "a green build proves nothing about a map in this repo" reasoning verify-sites-map.mts's own
@@ -49,27 +50,23 @@ const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 const baseUrl = url.split('?')[0]
 const negativePage = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
 await negativePage.goto(baseUrl, { waitUntil: 'domcontentloaded' })
-// F2: applies the #95 fix from verify-track-gradient.mts's own negative probe verbatim.
-// "the handle stays undefined" is only meaningful if the section had a chance to render first —
-// a .catch(() => {})-swallowed wait followed by asserting the handle is undefined is trivially
-// true on a page that never rendered at all (confirmed against a stub that never resolves the
-// text: the old code still passed). Consumes the wait's own boolean and fails BY NAME when the
-// page never rendered, instead of silently falling through to a vacuous pass.
-const negativeSectionSettled = await negativePage
-  .getByText(/sites mapped|flown sites will appear|could not be loaded/)
-  .first()
-  .waitFor({ timeout: 20000 })
-  .then(() => true)
-  .catch(() => false)
-if (!negativeSectionSettled) {
+// The render signal is the section text, not a canvas: a pilot with zero matched sites renders no
+// map at all.
+const negativeProbe = await probeHandleWithoutParam(negativePage, {
+  handle: '__flownSitesMap',
+  waitForRender: () =>
+    negativePage
+      .getByText(FLOWN_SITES_SETTLED_TEXT)
+      .first()
+      .waitFor({ timeout: 20000 }),
+})
+if (negativeProbe === 'never-rendered') {
   report(
     false,
     "the negative probe's page never rendered the flown-sites section, within the timeout (cannot prove the gate's negative direction on a page that never rendered)",
   )
 } else {
-  await negativePage.waitForTimeout(1000)
-  const handleExposedWithoutParam = await negativePage.evaluate(() => window.__flownSitesMap !== undefined)
-  report(!handleExposedWithoutParam, 'window.__flownSitesMap stays undefined on an ordinary navigation without ?__verifyMap (the gate\'s negative direction)')
+  report(negativeProbe === 'handle-absent', 'window.__flownSitesMap stays undefined on an ordinary navigation without ?__verifyMap (the gate\'s negative direction)')
 }
 await negativePage.close()
 
@@ -81,7 +78,7 @@ await page.goto(url, { waitUntil: 'domcontentloaded' })
 // The section streams in behind its own <Suspense> (page.tsx) — wait for ANY of its three
 // possible states to actually render before asserting on which one showed up.
 const sectionSettled = await page
-  .getByText(/sites mapped|flown sites will appear|could not be loaded/)
+  .getByText(FLOWN_SITES_SETTLED_TEXT)
   .first()
   .waitFor({ timeout: 20000 })
   .then(() => true)
@@ -108,7 +105,7 @@ if (sectionSettled) {
     )
   } else {
     const summaryMatch = bodyText.match(/(\d+) sites? mapped(?:, (\d+) takeoffs? could not be located)?/)
-    report(summaryMatch !== null, `the summary line matches "N site(s) mapped[, M takeoff(s) could not be located]" (body text: ${bodyText.includes('sites mapped') ? 'contains "sites mapped"' : 'MISSING "sites mapped"'})`)
+    report(summaryMatch !== null, `the summary line matches "N site(s) mapped[, M takeoff(s) could not be located]" (${summaryMatch ? `found "${summaryMatch[0]}"` : 'no summary line found'})`)
 
     const matchedCount = summaryMatch ? Number(summaryMatch[1]) : -1
     const unmatchedCount = summaryMatch?.[2] ? Number(summaryMatch[2]) : 0
