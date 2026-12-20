@@ -1,3 +1,4 @@
+import { hasTakeoffFieldsInRange } from '@/lib/flightlog/takeoff-field-ranges'
 import type { Takeoff } from '@/lib/flightlog/types'
 
 // Positional tuple, not a keyed object — measured against this exact payload, the gzip gap
@@ -60,15 +61,9 @@ function isTakeoffRow(value: unknown): value is TakeoffRow {
     typeof takeoffId === 'number' &&
     typeof name === 'string' &&
     typeof lat === 'number' &&
-    lat >= -90 &&
-    lat <= 90 &&
     typeof lon === 'number' &&
-    lon >= -180 &&
-    lon <= 180 &&
     typeof wind === 'number' &&
-    Number.isInteger(wind) &&
-    wind >= 0 &&
-    wind <= 255 &&
+    hasTakeoffFieldsInRange({ lat, lon, wind }) &&
     typeof countryId === 'number' &&
     typeof regionId === 'number' &&
     typeof subregionId === 'number' &&

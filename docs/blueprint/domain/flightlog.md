@@ -133,7 +133,7 @@ classDiagram
 | TrackStats | src/lib/flightlog/types.ts |
 | ScoringGeometry | src/lib/flightlog/types.ts, src/lib/flightlog/parse-track.ts:286 |
 | TrackIndexEntry | src/lib/flightlog/types.ts, src/app/api/pilots/[userId]/recent-flights/contract.ts |
-| Takeoff | src/lib/flightlog/types.ts (Takeoff, TakeoffDetail), src/lib/flightlog/wind.ts, src/lib/flightlog/has-known-location.ts, src/app/api/countries/[countryId]/takeoffs/contract.ts |
+| Takeoff | src/lib/flightlog/types.ts (Takeoff, TakeoffDetail), src/lib/flightlog/wind.ts, src/lib/flightlog/has-known-location.ts, src/lib/flightlog/takeoff-field-ranges.ts, src/app/api/countries/[countryId]/takeoffs/contract.ts |
 | SiteRecord | src/lib/flightlog/types.ts |
 | Country | src/lib/flightlog/types.ts, src/lib/flightlog/curated-countries.ts |
 | Region | src/lib/flightlog/types.ts |
