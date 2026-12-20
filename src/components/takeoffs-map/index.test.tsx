@@ -135,9 +135,9 @@ describe('TakeoffsMapLegend', () => {
 
 // A fake object shaped like exactly the slice of MapLibreMap wireSitePopups actually calls:
 // `on` to register click handlers (captured here whatever the layer argument is, a string or an
-// array, instead of really firing through MapLibre's own event system) and
-// `queryRenderedFeatures` to stand in for whatever MapLibre would have found under the click.
-// `click()` fires every captured handler, as MapLibre does for each listener whose layer was hit.
+// array, instead of really firing through MapLibre's own event system). Like MapLibre's delegated
+// layer listener, `click()` puts the rendered features under the click on `event.features`
+// (topmost layer first) and fires the captured handlers only when there is at least one.
 function fakeMapWithFeatures(
   featuresByLayer: Record<string, Record<string, unknown>>,
   clickedLngLat = { lng: 10, lat: 60 },
@@ -148,18 +148,17 @@ function fakeMapWithFeatures(
   })
   // Topmost first by render order: some, then all, then none.
   const renderOrder = [UNCLUSTERED_SOME_LAYER_ID, UNCLUSTERED_ALL_LAYER_ID, UNCLUSTERED_NONE_LAYER_ID]
-  const map = {
-    on,
-    queryRenderedFeatures: vi.fn((_point: unknown, options: { layers: string[] }) =>
-      renderOrder
-        .filter((id) => options.layers.includes(id) && id in featuresByLayer)
-        .map((id) => ({ properties: featuresByLayer[id], geometry: { type: 'Point', coordinates: [10, 60] } })),
-    ),
-  } as unknown as MapLibreMap
+  const map = { on } as unknown as MapLibreMap
+  const features = renderOrder
+    .filter((id) => id in featuresByLayer)
+    .map((id) => ({ properties: featuresByLayer[id], geometry: { type: 'Point', coordinates: [10, 60] } }))
   return {
     map,
     on,
-    click: () => handlers.forEach((handler) => handler({ point: { x: 0, y: 0 }, lngLat: clickedLngLat } as unknown as MapMouseEvent)),
+    click: () => {
+      if (features.length === 0) return
+      handlers.forEach((handler) => handler({ point: { x: 0, y: 0 }, lngLat: clickedLngLat, features } as unknown as MapMouseEvent))
+    },
   }
 }
 
