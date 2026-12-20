@@ -19,6 +19,7 @@ import { useContentStable } from '@/lib/maplibre/use-content-stable'
 import { useCreateMap } from '@/lib/maplibre/use-create-map'
 import { osmRasterStyle } from '@/lib/maplibre/osm-raster-style'
 import { isMapDebugEnabled } from '@/lib/maplibre/map-debug'
+import { nearestWorldCopy } from '@/lib/maplibre/nearest-world-copy'
 import {
   buildTakeoffsMapData,
   RAY_MIN_ZOOM,
@@ -236,7 +237,6 @@ export function wireSitePopups(map: MapLibreMap, countryId: number): void {
         console.error('[TakeoffsMap] site feature is missing a valid takeoffId', feature.properties)
         return
       }
-      const coordinates = pointCoordinates(feature)
       const name = String(feature.properties?.name ?? '')
       const windSummary = String(feature.properties?.windSummary ?? '')
       const detailHref = `/countries/${countryId}/takeoffs/${takeoffId}`
@@ -245,7 +245,7 @@ export function wireSitePopups(map: MapLibreMap, countryId: number): void {
       // comparison against the real current URL, so it applies uniformly regardless of caller.
       const isCurrentPage = typeof window !== 'undefined' && window.location.pathname === detailHref
       new Popup()
-        .setLngLat(coordinates)
+        .setLngLat(nearestWorldCopy(pointCoordinates(feature), event.lngLat.lng))
         .setDOMContent(buildSitePopupContent(name, windSummary, isCurrentPage ? null : detailHref))
         .addTo(map)
     })
