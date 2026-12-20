@@ -84,6 +84,10 @@ export type FetchedPilotFeedResult = FetchedPilotFeedSuccess | PilotFeedFailure
 // (blocking finding #1): both branches always resolve to 'new' or 'not-new'.
 export type FlightNewness = 'new' | 'not-new'
 
+// 'unknown' is a takeoff-sourced row: its track state was never looked up, which is not the same
+// as a looked-up 'untracked'.
+export type TrackState = 'tracked' | 'untracked' | 'unknown'
+
 // A followed takeoff as the feed shows it: its (countryId, takeoffId) identity plus the name the
 // "via" marker renders.
 export type NamedTakeoffRef = TakeoffRef & { name: string }
@@ -108,9 +112,9 @@ export type FeedEntry = {
   viaTakeoff?: NamedTakeoffRef
   pilot: Pilot
   flight: Flight
-  hasTrack: boolean
+  track: TrackState
   newness: FlightNewness
-  // The tracked flight's own `ts`, or null when hasTrack is false. Carried on the entry (not
+  // The tracked flight's own `ts`, or null when track is not 'tracked'. Carried on the entry (not
   // just folded into `newness`) so a caller can find the newest ts among the entries actually
   // SHOWN, per pilot, after the merge — see shownTrackedTsByPilot, which is what
   // use-flight-feed.ts advances each pilot's stored watermark to.
@@ -231,7 +235,7 @@ function toFeedEntries(result: PilotFeedSuccess): FeedEntry[] {
     return {
       pilot: result.pilot,
       flight,
-      hasTrack: trackedAt !== null,
+      track: trackedAt !== null ? 'tracked' : 'untracked',
       newness:
         trackedAt !== null
           ? classifyTrackedNewness(trackedAt, result.watermarkAtLoad)
@@ -268,7 +272,7 @@ function toSiteFeedEntries(result: TakeoffFeedSuccess): FeedEntry[] {
           openDistanceKm: null,
           note: flight.note,
         },
-        hasTrack: false,
+        track: 'unknown',
         newness: 'not-new',
         trackedAt: null,
       },

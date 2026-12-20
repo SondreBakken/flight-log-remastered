@@ -254,7 +254,7 @@ describe('useFlightFeedResults — watermark wiring (issue #5)', () => {
       )
       await waitFor(() => expect(latest?.isLoading).toBe(false))
 
-      expect(latest?.entries[0]?.hasTrack).toBe(false) // sanity: this load genuinely has no resolved track for it
+      expect(latest?.entries[0]?.track).toBe('untracked') // sanity: this load genuinely has no resolved track for it
       expect(latest?.entries[0]?.newness).toBe('not-new')
     },
   )

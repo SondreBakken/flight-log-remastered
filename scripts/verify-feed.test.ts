@@ -36,7 +36,7 @@ const baseEntry: FeedEntry = {
     openDistanceKm: null,
     note: null,
   },
-  hasTrack: true,
+  track: 'tracked',
   newness: 'not-new',
   trackedAt: '20260501000000',
 }
@@ -78,7 +78,7 @@ describe('readRows', () => {
 
   it('reads an untracked FeedEntryRow as no track, labelled "none"', () => {
     const untracked = entryOn('2026-05-01', {
-      hasTrack: false,
+      track: 'untracked',
       pilot: { ...baseEntry.pilot, userId: PILOT_WITHOUT_TRACK },
     })
     const [result] = readRows(renderRows([untracked]))
@@ -103,7 +103,7 @@ describe('readRows', () => {
   })
 
   it('is self-contained: its serialized source gives the same rows when rebuilt without module scope', () => {
-    const container = renderRows([entryOn('2026-05-01', { newness: 'new' }), entryOn('2026-04-28', { hasTrack: false })])
+    const container = renderRows([entryOn('2026-05-01', { newness: 'new' }), entryOn('2026-04-28', { track: 'untracked' })])
     const rebuilt = new Function(`return (${readRows.toString()})`)() as typeof readRows
     expect(rebuilt(container)).toEqual(readRows(container))
   })

@@ -34,7 +34,7 @@ const ENTRY: FeedEntry = {
     openDistanceKm: null,
     note: null,
   },
-  hasTrack: true,
+  track: 'tracked',
   newness: 'not-new',
   trackedAt: '20260501000000',
 }
@@ -106,7 +106,7 @@ describe('FeedView followed takeoffs (#246)', () => {
       ...ENTRY,
       pilot: { ...ENTRY.pilot, userId: 900002 },
       flight: { ...ENTRY.flight, tripId: 9000002, userId: 900002 },
-      hasTrack: false,
+      track: 'unknown',
       newness: 'not-new',
       trackedAt: null,
       viaTakeoff: { countryId: 160, takeoffId: 133, name: 'Voss' },
