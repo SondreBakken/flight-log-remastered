@@ -55,3 +55,17 @@ describe('countryNameFor', () => {
     expect(countryNameFor(countries, 999)).toBe('Country 999')
   })
 })
+
+describe('getCountries upstream failure', () => {
+  it('rethrows the failure to the caller (name and message survive the cache boundary) and caches the failure only for seconds, so it is neither kept for days nor baked into a prerender', async () => {
+    const upstreamError = new Error('flightlog.org timed out')
+    mockedFetch.mockReset()
+    mockedFetch.mockRejectedValue(upstreamError)
+    mockedCacheLife.mockClear()
+
+    await expect(getCountries()).rejects.toThrow('flightlog.org timed out')
+
+    expect(mockedCacheLife).toHaveBeenCalledWith('seconds')
+    expect(mockedCacheLife).not.toHaveBeenCalledWith('days')
+  })
+})

@@ -37,6 +37,10 @@ describe('getCountryCounts', () => {
     mockedFetch.mockResolvedValue('<html>unreadable</html>')
     mockedParse.mockReturnValue({ pilots: new Map([[160, 1]]), clubs: new Map() })
 
+    vi.mocked(cacheLife).mockClear()
+
     await expect(getCountryCounts()).rejects.toThrow(/no club counts/)
+    expect(vi.mocked(cacheLife)).toHaveBeenCalledWith('seconds')
+    expect(vi.mocked(cacheLife)).not.toHaveBeenCalledWith('days')
   })
 })

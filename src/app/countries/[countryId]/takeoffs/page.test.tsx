@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { Suspense } from 'react'
 
 // The real fetchers import 'server-only', which throws on plain import outside a
 // react-server bundling context — mocking the whole module (hoisted above these imports by
@@ -12,11 +13,22 @@ vi.mock('@/lib/flightlog/regions', () => ({ getRegions: vi.fn() }))
 
 import { getCountries } from '@/lib/flightlog/countries'
 import { getRegions } from '@/lib/flightlog/regions'
+import { RequestGateTimeoutError } from '@/lib/concurrency/request-gate'
 import TakeoffDirectory from '@/features/browse-country-takeoffs'
-import TakeoffsPage, { generateMetadata } from './page'
+import TakeoffsPage, { TakeoffsDirectoryLoader, generateMetadata } from './page'
 
 const mockedGetCountries = vi.mocked(getCountries)
 const mockedGetRegions = vi.mocked(getRegions)
+
+describe('TakeoffsPage deferral boundary', () => {
+  it('wraps the directory loader in a Suspense boundary so a build-time upstream failure defers only that part', async () => {
+    const element = await TakeoffsPage({ params: Promise.resolve({ countryId: '160' }) })
+
+    expect(element.type).toBe(Suspense)
+    expect(element.props.children.type).toBe(TakeoffsDirectoryLoader)
+    expect(element.props.children.props).toEqual({ countryId: 160 })
+  })
+})
 
 describe('TakeoffsPage route guard', () => {
   it.each(['0', '-5', 'abc', '', '999'])(
@@ -55,7 +67,7 @@ describe('TakeoffsPage route guard', () => {
       { regionId: 61, name: 'Møre og Romsdal', countryId: 160 },
     ])
 
-    const element = await TakeoffsPage({ params: Promise.resolve({ countryId: '160' }) })
+    const element = await TakeoffsDirectoryLoader({ countryId: 160 })
 
     expect(mockedGetRegions).toHaveBeenCalledWith(160)
     expect(element.type).toBe(TakeoffDirectory)
@@ -71,7 +83,7 @@ describe('TakeoffsPage route guard', () => {
     mockedGetCountries.mockResolvedValue([{ countryId: 203, name: 'Sweden' }])
     mockedGetRegions.mockResolvedValue([])
 
-    const element = await TakeoffsPage({ params: Promise.resolve({ countryId: '160' }) })
+    const element = await TakeoffsDirectoryLoader({ countryId: 160 })
 
     expect(element.props.countryName).toBe('Country 160')
   })
@@ -92,6 +104,12 @@ describe('generateMetadata', () => {
 
   it('falls back to `Country <id>` when the curated country is absent from the list', async () => {
     mockedGetCountries.mockResolvedValue([{ countryId: 203, name: 'Sweden' }])
+
+    expect(await metadataFor('160')).toEqual({ title: 'Takeoffs in Country 160' })
+  })
+
+  it('falls back to `Country <id>` instead of throwing when getCountries rejects', async () => {
+    mockedGetCountries.mockRejectedValue(new RequestGateTimeoutError(8000))
 
     expect(await metadataFor('160')).toEqual({ title: 'Takeoffs in Country 160' })
   })

@@ -2,10 +2,9 @@ import { parseCanonicalCountryId } from './country-id'
 
 // The only flightlog.org countries this app has measured and chosen to prerender a
 // takeoffs dataset for (see #38's decision comment on the issue, and the takeoffs API
-// route's own doc comment for the mechanism this backs). `countries.ts` already documents
-// that a flightlog.org outage during build fails the deploy rather than one page —
-// enumerating all ~240 countries here would multiply that cost by 240, for payloads nobody
-// has measured. Adding a country is a one-line change to this array, once its payload has
+// route's own doc comment for the mechanism this backs). Every curated country adds build-time
+// flightlog.org fetches — enumerating all ~240 countries here would multiply that cost by 240,
+// for payloads nobody has measured. Adding a country is a one-line change to this array, once its payload has
 // actually been sized, not a new mechanism.
 //
 // This file is CURATION only: which ids the app itself prerenders and serves
@@ -32,8 +31,8 @@ export function parseCuratedCountryId(raw: string): number | null {
 }
 
 // The countries this app has measured and chosen to prerender a CLUB LIST for (#40) — same
-// build-time-outage-risk reasoning as CURATED_TAKEOFF_COUNTRY_IDS above (a flightlog.org
-// outage during build fails the deploy rather than one page), kept as its own array rather
+// build-time fetch-cost reasoning as CURATED_TAKEOFF_COUNTRY_IDS above (each curated country
+// adds build-time flightlog.org requests), kept as its own array rather
 // than reusing CURATED_TAKEOFF_COUNTRY_IDS because the two curations answer different
 // questions (has this country's TAKEOFF payload been measured and fixture-pinned, vs. has its
 // CLUB payload) that happen to coincide today only because both were measured in the same

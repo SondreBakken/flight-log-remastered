@@ -31,8 +31,8 @@ export type ClubWithRoster = {
 //
 // Deliberately NOT cached at build time (see curated-countries.ts and the issue this backs):
 // per-club member counts drift far faster than the country-level club COUNT does, there is no
-// curated per-club id list, and prerendering one would multiply the "flightlog.org outage
-// fails the deploy" risk per club rather than per country. `'use cache'` here still gets this
+// curated per-club id list, and prerendering one would multiply the build-time
+// flightlog.org fetches per club rather than per country. `'use cache'` here still gets this
 // per-REQUEST caching (see cacheLife), just never at build time — nothing calls this from
 // generateStaticParams.
 export async function getClub(countryId: number, clubId: number): Promise<ClubWithRoster | null> {

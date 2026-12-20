@@ -21,10 +21,12 @@ export async function generateStaticParams(): Promise<{ countryId: string }[]> {
 }
 
 // Same id parse and getCountries call as Clubs (shared 'use cache' entry). An id missing from the
-// list is not a 404 here either, so it takes the page's own `Country <id>` fallback name.
+// list is not a 404 here either, so it takes the page's own `Country <id>` fallback name, and so
+// does a failed fetch. A build-time failure defers this metadata to request time like the page
+// body; the fallback keeps a request-time upstream failure from erroring the metadata.
 export async function generateMetadata({ params }: { params: CountryParams }): Promise<Metadata> {
   const id = await parseCountryParams(params)
-  return { title: countryNameFor(await getCountries(), id) }
+  return { title: countryNameFor(await getCountries().catch(() => []), id) }
 }
 
 // Shared by generateMetadata and Clubs so the title and the 404 can never parse the id differently.

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
 import TakeoffDirectory from '@/features/browse-country-takeoffs'
 import { CURATED_TAKEOFF_COUNTRY_IDS, parseCuratedCountryId } from '@/lib/flightlog/curated-countries'
@@ -15,10 +16,12 @@ export async function generateStaticParams(): Promise<{ countryId: string }[]> {
   return CURATED_TAKEOFF_COUNTRY_IDS.map((countryId) => ({ countryId: String(countryId) }))
 }
 
-// Same parse and getCountries call as TakeoffsPage (shared 'use cache' entry).
+// Same parse and getCountries call as TakeoffsDirectoryLoader (shared 'use cache' entry). A failed
+// fetch takes the `Country <id>` fallback name, which keeps a request-time upstream failure from
+// erroring the metadata (a build-time failure defers it to request time like the page body).
 export async function generateMetadata({ params }: { params: TakeoffsParams }): Promise<Metadata> {
   const id = await parseTakeoffsParams(params)
-  return { title: `Takeoffs in ${countryNameFor(await getCountries(), id)}` }
+  return { title: `Takeoffs in ${countryNameFor(await getCountries().catch(() => []), id)}` }
 }
 
 // Shared by generateMetadata and TakeoffsPage so the title and the 404 can never parse the id differently.
@@ -47,22 +50,45 @@ async function parseTakeoffsParams(params: TakeoffsParams): Promise<number> {
 // to win on. getRegions already had the `use cache`/cacheTag machinery from #8; this is
 // its first caller, not a new mechanism.
 //
-// No `searchParams` read here, and deliberately no `<Suspense>` boundary either: #12's
-// `?wind=` used to be parsed server-side, seeded into TakeoffDirectory as an initial value —
-// but that pulled searchParams (and therefore Cache Components' Suspense-boundary requirement)
-// around the ENTIRE client directory, turning what should have been one <select>'s default
-// into a per-request hole covering the whole page (measured: 8470 characters of postponed
-// shell, against 0 for this page with the dependency removed). TakeoffDirectory already
-// fetches its own takeoff data client-side, so the filtered list was never actually part of
-// the static shell either way; it now reads `?wind=` itself, client-side, on first render (see
-// its own readWindFilterFromUrl), which costs nothing here and keeps this whole page a plain,
-// build-time-prerenderable static route for the curated set above.
+// No `searchParams` read here: #12's `?wind=` used to be parsed server-side, seeded into
+// TakeoffDirectory as an initial value — but that pulled searchParams (and therefore Cache
+// Components' Suspense-boundary requirement) around the ENTIRE client directory, turning what
+// should have been one <select>'s default into a per-request hole covering the whole page
+// (measured: 8470 characters of postponed shell, against 0 for this page with the dependency
+// removed). TakeoffDirectory already fetches its own takeoff data client-side, so the filtered
+// list was never actually part of the static shell either way; it now reads `?wind=` itself,
+// client-side, on first render (see its own readWindFilterFromUrl).
+//
+// The Suspense boundary below exists for a different reason: when the build-time flightlog.org
+// fetch fails (getCountries/getRegions then cache the failure for seconds only, see
+// settleForCache), only this boundary becomes a request-time hole. With the fetch resolving, the page is still a plain,
+// build-time-prerenderable static route for the curated set above. The id parse and its
+// notFound() stay outside the boundary so an uncurated id still answers 404.
 export default async function TakeoffsPage({ params }: { params: TakeoffsParams }) {
   const id = await parseTakeoffsParams(params)
 
-  const [countries, regions] = await Promise.all([getCountries(), getRegions(id)])
-  const countryName = countryNameFor(countries, id)
+  return (
+    <Suspense fallback={<TakeoffsSkeleton />}>
+      <TakeoffsDirectoryLoader countryId={id} />
+    </Suspense>
+  )
+}
+
+// Exported so the fetch can be exercised directly in page.test.tsx.
+export async function TakeoffsDirectoryLoader({ countryId }: { countryId: number }) {
+  const [countries, regions] = await Promise.all([getCountries(), getRegions(countryId)])
+  const countryName = countryNameFor(countries, countryId)
   const regionOptions = regions.map((region) => ({ regionId: region.regionId, name: region.name }))
 
-  return <TakeoffDirectory countryId={id} countryName={countryName} regions={regionOptions} />
+  return <TakeoffDirectory countryId={countryId} countryName={countryName} regions={regionOptions} />
+}
+
+function TakeoffsSkeleton() {
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="h-8 w-56 animate-pulse rounded bg-black/10 dark:bg-white/10" />
+      <div className="h-4 w-40 animate-pulse rounded bg-black/10 dark:bg-white/10" />
+      <div className="h-48 animate-pulse rounded bg-black/5 dark:bg-white/5" />
+    </div>
+  )
 }

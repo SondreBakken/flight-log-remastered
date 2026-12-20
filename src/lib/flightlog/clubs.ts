@@ -1,5 +1,6 @@
 import 'server-only'
-import { cacheLife, cacheTag } from 'next/cache'
+import { cacheTag } from 'next/cache'
+import { settleForCache, unwrapOutcome } from './cached-outcome'
 import { fetchFlightlogText, FLIGHTLOG_ORIGIN } from './http'
 import { ENGLISH } from './config'
 import { parseClubs } from './parse-clubs'
@@ -13,13 +14,18 @@ const CLUBS_IN_COUNTRY = 25
 const COUNTRY_INDEX_PAGE = 3
 
 export async function getClubs(countryId: number): Promise<Club[]> {
+  return unwrapOutcome(await getClubsOutcome(countryId))
+}
+
+async function getClubsOutcome(countryId: number) {
   'use cache'
-  cacheLife('days')
   cacheTag(`country-${countryId}`)
 
-  const html = await fetchFlightlogText(
-    `/fl.html?l=${ENGLISH}&a=${CLUBS_IN_COUNTRY}&country_id=${countryId}`,
-    { referer: `${FLIGHTLOG_ORIGIN}/fl.html?l=${ENGLISH}&a=${COUNTRY_INDEX_PAGE}` },
-  )
-  return parseClubs(html, countryId)
+  return settleForCache(async () => {
+    const html = await fetchFlightlogText(
+      `/fl.html?l=${ENGLISH}&a=${CLUBS_IN_COUNTRY}&country_id=${countryId}`,
+      { referer: `${FLIGHTLOG_ORIGIN}/fl.html?l=${ENGLISH}&a=${COUNTRY_INDEX_PAGE}` },
+    )
+    return parseClubs(html, countryId)
+  })
 }

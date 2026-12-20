@@ -25,6 +25,7 @@ vi.mock('@/lib/flightlog/curated-countries', () => ({
 
 import { getClubs } from '@/lib/flightlog/clubs'
 import { getCountries } from '@/lib/flightlog/countries'
+import { RequestGateTimeoutError } from '@/lib/concurrency/request-gate'
 import { CURATED_CLUB_COUNTRY_IDS } from '@/lib/flightlog/curated-countries'
 import { Clubs, generateMetadata, generateStaticParams } from './page'
 
@@ -105,6 +106,12 @@ describe('generateMetadata', () => {
     mockedGetCountries.mockResolvedValue(COUNTRIES)
 
     expect(await metadataFor('999')).toEqual({ title: 'Country 999' })
+  })
+
+  it('falls back to `Country <id>` instead of throwing when getCountries rejects', async () => {
+    mockedGetCountries.mockRejectedValue(new RequestGateTimeoutError(8000))
+
+    expect(await metadataFor('160')).toEqual({ title: 'Country 160' })
   })
 
   it.each(['160.0', '0xA0', '0', 'abc'])('renders notFound for the malformed id %j without fetching', async (countryId) => {
