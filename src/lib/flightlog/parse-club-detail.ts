@@ -108,7 +108,7 @@ function readMultilineText(cell: Nodes, { dropLinkText = false }: { dropLinkText
 }
 
 function findAnchor(cell: Nodes): Nodes {
-  return cell.find('a').not(HONEYPOT_SELECTOR).first()
+  return cell.find('a').first()
 }
 
 // Throws for markup this parser cannot recognise at all (missing info table, or missing one
@@ -123,6 +123,9 @@ export function parseClubDetail(html: string, clubId: number): ClubDetail | null
   if (html.trim() === '') return null
 
   const $ = cheerio.load(html)
+  // Trap nodes can sit anywhere (see honeypot.ts), so drop them before any read: text cells,
+  // the breadcrumb and the self-link identity check below then never see one.
+  $(HONEYPOT_SELECTOR).remove()
   const infoTable = $(INFO_TABLE_SELECTOR).first()
   if (infoTable.length === 0) {
     throw new Error(`Club detail markup not recognised for club ${clubId}: no info table found`)
