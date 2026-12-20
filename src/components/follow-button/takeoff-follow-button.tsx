@@ -5,14 +5,14 @@ import Link from 'next/link'
 import { UserCheck, UserPlus } from 'lucide-react'
 import { FOLLOW_BUTTON_SIZE_CLASSES, getFollowButtonPresentation, type FollowButtonVariant } from './presentation'
 import { followTakeoffAction, unfollowTakeoffAction } from './actions'
-import { useFollowedState } from './use-followed-state'
+import { useTakeoffFollowedState } from './takeoff-followed-state'
 import { catchActionRejection } from '@/lib/server-actions/catch-action-rejection'
 import type { TakeoffRef } from '@/lib/flightlog/types'
 
 type TakeoffFollowButtonProps = TakeoffRef & {
   // Resolved server-side on the detail page (see toTakeoffFollowButtonState), read from the
   // list's shared followed set in the country list. isFollowed is the source of truth;
-  // useFollowedState lays this button's own confirmed toggle over it until the next prop arrives.
+  // useTakeoffFollowedState lays the newest confirmed toggle for this takeoff over it until the next prop arrives.
   isFollowed: boolean
   isSignedIn: boolean
   variant?: FollowButtonVariant
@@ -31,7 +31,7 @@ export function TakeoffFollowButton({
   variant = 'prominent',
   onChange,
 }: TakeoffFollowButtonProps) {
-  const { followed, confirmToggle } = useFollowedState(isFollowed)
+  const { followed, confirmToggle } = useTakeoffFollowedState({ countryId, takeoffId }, isFollowed)
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
 
