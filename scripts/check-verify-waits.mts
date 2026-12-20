@@ -37,7 +37,7 @@ function walkFiles(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
     const full = join(dir, entry)
     if (statSync(full).isDirectory()) walkFiles(full, out)
-    else if (/\.(mts|ts)$/.test(entry)) out.push(full)
+    else if (/\.(mts|ts|tsx)$/.test(entry)) out.push(full)
   }
   return out
 }
