@@ -20,6 +20,8 @@ export function osmRasterStyle(): MapStyle {
         type: 'raster',
         tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
         tileSize: 256,
+        // tile.openstreetmap.org serves z0 to z19; MapLibre's default of 22 requests z20+ tiles that fail.
+        maxzoom: 19,
         attribution: OSM_ATTRIBUTION,
       },
     },
