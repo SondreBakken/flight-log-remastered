@@ -37,6 +37,12 @@ beforeEach(() => {
 })
 
 describe('CommentRow', () => {
+  it('keeps line breaks in a multi-line comment body', () => {
+    const row = remountRow({ ...BASE_COMMENT, body: 'line one\nline two' })
+
+    expect(row.querySelector('p')?.className).toContain('whitespace-pre-line')
+  })
+
   it('renders the commenter name, trip id, and comment body', () => {
     remountRow(BASE_COMMENT)
 

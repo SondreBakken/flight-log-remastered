@@ -19,6 +19,12 @@ const comment: Comment = {
 }
 
 describe('CommentItem', () => {
+  it('keeps line breaks in a multi-line comment body', () => {
+    render(<CommentItem comment={{ ...comment, body: 'line one\nline two' }} isOwnComment={false} tripId={1} />)
+
+    expect(screen.getByText('line one line two').className).toContain('whitespace-pre-line')
+  })
+
   it('renders the comment author\'s display name', () => {
     render(<CommentItem comment={comment} isOwnComment={false} tripId={1} />)
 
