@@ -46,7 +46,8 @@ date with the working tree first (each compares mtimes and FAILs, rather than si
 passing, if the build is missing or stale, or if one of the watched source roots is missing — see
 `scripts/lib/prerender-manifest-check.ts`, shared by both). Run `pnpm run build` before
 `pnpm run check` if you've edited, deleted or moved anything under `src/` or `scripts/`, or touched
-`next.config.ts`, `tsconfig.json`, `package.json` or `pnpm-lock.yaml`, since your last build.
+`next.config.ts`, `tsconfig.json`, `package.json`, `pnpm-lock.yaml` or `postcss.config.mjs` (the
+`SOURCE_ROOTS` list), since your last build.
 
 ## Frozen pins vs. live pins
 

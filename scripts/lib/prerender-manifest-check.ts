@@ -65,9 +65,11 @@ export function createChecker(checkName: string) {
 // `src/` or any of the explicit config files already here, and the same "costs an unneeded
 // rebuild, not a false ok" tradeoff applies to it as to everything else in this list.
 //
+// `postcss.config.mjs` is a build input too: it compiles the Tailwind CSS the prerendered pages link.
+//
 // The list is fixed on purpose: a root removed deliberately keeps failing `findMissingSourceRoots`
 // until it is dropped here.
-const SOURCE_ROOTS = ['src', 'scripts', 'next.config.ts', 'tsconfig.json', 'package.json', 'pnpm-lock.yaml']
+export const SOURCE_ROOTS = ['src', 'scripts', 'next.config.ts', 'tsconfig.json', 'package.json', 'pnpm-lock.yaml', 'postcss.config.mjs']
 
 function findMissingSourceRoots(): string[] {
   return SOURCE_ROOTS.filter((root) => !existsSync(root))
@@ -118,7 +120,7 @@ export function requireFreshPrerenderManifest(fail: (message: string) => never):
   const sourceMtimeMs = newestSourceMtimeMs()
   if (sourceMtimeMs > manifestMtimeMs) {
     fail(
-      `source under src/ or scripts/ (or next.config.ts/tsconfig.json/package.json/pnpm-lock.yaml) was modified after ` +
+      `source under ${SOURCE_ROOTS.join(', ')} was modified after ` +
         `${PRERENDER_MANIFEST_PATH} was written (an edit, or a file or directory added, deleted, moved or renamed) — ` +
         'the build on disk predates the working tree and proves nothing about it. Run `pnpm run build` again, ' +
         'then re-run this check.',

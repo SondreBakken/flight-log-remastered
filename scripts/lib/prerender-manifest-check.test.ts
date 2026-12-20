@@ -16,14 +16,13 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { requireFreshPrerenderManifest } from './prerender-manifest-check'
+import { SOURCE_ROOTS, requireFreshPrerenderManifest } from './prerender-manifest-check'
 
 const REPO = join(__dirname, '..', '..')
 const ORIGINAL_CWD = process.cwd()
 const SOURCE_SECONDS = 1000
 const MANIFEST_SECONDS = 2000
 const NEWER_THAN_MANIFEST_SECONDS = 3000
-const SOURCE_ROOTS = ['src', 'scripts', 'next.config.ts', 'tsconfig.json', 'package.json', 'pnpm-lock.yaml']
 const COUNTRY_PAGE = 'src/app/countries/[countryId]/page.tsx'
 const tempRoots: string[] = []
 
@@ -78,6 +77,7 @@ function makeFullFixture(): string {
     'tsconfig.json': '{}',
     'package.json': '{}',
     'pnpm-lock.yaml': '{}',
+    'postcss.config.mjs': 'x',
   })
   process.chdir(root)
   return root
@@ -116,10 +116,18 @@ describe('requireFreshPrerenderManifest', () => {
   it.each([
     ['a nested file', COUNTRY_PAGE],
     ['package.json', 'package.json'],
+    ['postcss.config.mjs', 'postcss.config.mjs'],
   ])('fails when %s is edited after the build', (_label, path) => {
     const root = makeFullFixture()
     utimesSync(join(root, path), NEWER_THAN_MANIFEST_SECONDS, NEWER_THAN_MANIFEST_SECONDS)
     expectStale()
+    expect(() => requireFreshPrerenderManifest(failByThrowing)).toThrow('postcss.config.mjs')
+  })
+
+  it('watches every root-level Next/PostCSS/Tailwind config file in the repo', () => {
+    const configFiles = readdirSync(REPO).filter((name) => /^(next|postcss|tailwind)\.config\.[cm]?[jt]s$/.test(name))
+    expect(configFiles.length).toBeGreaterThan(0)
+    for (const file of configFiles) expect(SOURCE_ROOTS).toContain(file)
   })
 
   it('passes on an unchanged tree even with a newer repo root and test output', () => {
