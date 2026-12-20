@@ -1,24 +1,29 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { renderToString } from 'react-dom/server'
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import type { PilotId } from '@/lib/flightlog/types'
 import { PilotVerification, type OwnPilotVerificationState } from './pilot-verification'
 
 const mockStartPilotVerificationAction = vi.fn()
+const mockConfirmPilotVerificationAction = vi.fn()
+const PILOT_ID = 12677 as PilotId
 
 vi.mock('./actions', () => ({
   startPilotVerificationAction: (...args: unknown[]) => mockStartPilotVerificationAction(...args),
   // confirmPilotVerificationAction is imported transitively via ConfirmPilotVerificationForm,
   // rendered only in the 'pending' branch below — stubbed here so that render doesn't need a real
   // useActionState-bound action.
-  confirmPilotVerificationAction: vi.fn(),
+  confirmPilotVerificationAction: (...args: unknown[]) => mockConfirmPilotVerificationAction(...args),
 }))
 
 beforeEach(() => {
   mockStartPilotVerificationAction.mockReset()
+  mockConfirmPilotVerificationAction.mockReset()
 })
 
 describe('PilotVerification, error', () => {
   it('shows a distinct failure notice, not a blank or "none" render, when status is error', () => {
-    render(<PilotVerification onStatusChanged={vi.fn()} status={{ kind: 'error' }} />)
+    render(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={{ kind: 'error' }} />)
     expect(screen.getByText(/Couldn't load your pilot id verification status/)).toBeTruthy()
     expect(screen.queryByRole('button')).toBeNull()
   })
@@ -26,7 +31,7 @@ describe('PilotVerification, error', () => {
 
 describe('PilotVerification, none', () => {
   it('renders a "Verify your pilot id" trigger with no warning', () => {
-    render(<PilotVerification onStatusChanged={vi.fn()} status={{ kind: 'none' }} />)
+    render(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={{ kind: 'none' }} />)
     expect(screen.getByRole('button', { name: 'Verify your pilot id' })).toBeTruthy()
   })
 
@@ -34,7 +39,7 @@ describe('PilotVerification, none', () => {
     const onStatusChanged = vi.fn()
     mockStartPilotVerificationAction.mockResolvedValue({ status: 'success' })
 
-    render(<PilotVerification onStatusChanged={onStatusChanged} status={{ kind: 'none' }} />)
+    render(<PilotVerification onStatusChanged={onStatusChanged} pilotId={PILOT_ID} status={{ kind: 'none' }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Verify your pilot id' }))
 
     await vi.waitFor(() => expect(onStatusChanged).toHaveBeenCalledTimes(1))
@@ -45,7 +50,7 @@ describe('PilotVerification, none', () => {
     let resolveAction!: (result: { status: 'success' }) => void
     mockStartPilotVerificationAction.mockReturnValue(new Promise((resolve) => (resolveAction = resolve)))
 
-    render(<PilotVerification onStatusChanged={vi.fn()} status={{ kind: 'none' }} />)
+    render(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={{ kind: 'none' }} />)
     fireEvent.click(screen.getByRole('button'))
 
     expect(screen.getByRole('button')).toHaveProperty('disabled', true)
@@ -66,7 +71,7 @@ describe('PilotVerification, none', () => {
   it('keeps the button disabled after the request settles, only re-enabling once a new status object lands', async () => {
     mockStartPilotVerificationAction.mockResolvedValue({ status: 'success' })
 
-    const { rerender } = render(<PilotVerification onStatusChanged={vi.fn()} status={{ kind: 'none' }} />)
+    const { rerender } = render(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={{ kind: 'none' }} />)
     fireEvent.click(screen.getByRole('button'))
 
     await vi.waitFor(() => expect(mockStartPilotVerificationAction).toHaveBeenCalledTimes(1))
@@ -75,7 +80,7 @@ describe('PilotVerification, none', () => {
     // Still the same 'none' status object shape, but a genuinely new object — simulating the
     // parent's refetch landing (the hook always calls setState with a fresh literal, see its own
     // doc comment) rather than a stale re-render with the same reference.
-    rerender(<PilotVerification onStatusChanged={vi.fn()} status={{ kind: 'none' }} />)
+    rerender(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={{ kind: 'none' }} />)
 
     expect(screen.getByRole('button')).toHaveProperty('disabled', false)
   })
@@ -87,7 +92,7 @@ describe('PilotVerification, none', () => {
       message: 'Your verification code was generated, but we could not email it. Try again in a moment.',
     })
 
-    const { rerender } = render(<PilotVerification onStatusChanged={onStatusChanged} status={{ kind: 'none' }} />)
+    const { rerender } = render(<PilotVerification onStatusChanged={onStatusChanged} pilotId={PILOT_ID} status={{ kind: 'none' }} />)
     fireEvent.click(screen.getByRole('button'))
 
     const errorMessage = await screen.findByText(
@@ -105,6 +110,7 @@ describe('PilotVerification, none', () => {
     rerender(
       <PilotVerification
         onStatusChanged={onStatusChanged}
+        pilotId={PILOT_ID}
         status={{ kind: 'pending', otpExpiresAt: new Date('2026-08-13T10:32:00.000Z'), email: 'pilot@example.com' }}
       />,
     )
@@ -126,7 +132,7 @@ describe('PilotVerification, none', () => {
     const onStatusChanged = vi.fn()
     mockStartPilotVerificationAction.mockRejectedValueOnce(new Error('network failure'))
 
-    render(<PilotVerification onStatusChanged={onStatusChanged} status={{ kind: 'none' }} />)
+    render(<PilotVerification onStatusChanged={onStatusChanged} pilotId={PILOT_ID} status={{ kind: 'none' }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Verify your pilot id' }))
 
     await screen.findByText('Something went wrong. Try again.')
@@ -144,7 +150,7 @@ describe('PilotVerification, none', () => {
     const onStatusChanged = vi.fn()
     mockStartPilotVerificationAction.mockRejectedValueOnce(new Error('network failure'))
 
-    const { rerender } = render(<PilotVerification onStatusChanged={onStatusChanged} status={{ kind: 'none' }} />)
+    const { rerender } = render(<PilotVerification onStatusChanged={onStatusChanged} pilotId={PILOT_ID} status={{ kind: 'none' }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Verify your pilot id' }))
 
     await screen.findByText('Something went wrong. Try again.')
@@ -152,6 +158,7 @@ describe('PilotVerification, none', () => {
     rerender(
       <PilotVerification
         onStatusChanged={onStatusChanged}
+        pilotId={PILOT_ID}
         status={{ kind: 'pending', otpExpiresAt: new Date('2026-08-13T10:32:00.000Z'), email: 'pilot@example.com' }}
       />,
     )
@@ -171,12 +178,12 @@ describe('PilotVerification, none', () => {
     const onStatusChanged = vi.fn()
     mockStartPilotVerificationAction.mockRejectedValueOnce(new Error('network failure'))
 
-    const { rerender } = render(<PilotVerification onStatusChanged={onStatusChanged} status={{ kind: 'none' }} />)
+    const { rerender } = render(<PilotVerification onStatusChanged={onStatusChanged} pilotId={PILOT_ID} status={{ kind: 'none' }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Verify your pilot id' }))
 
     await screen.findByText('Something went wrong. Try again.')
 
-    rerender(<PilotVerification onStatusChanged={onStatusChanged} status={{ kind: 'none' }} />)
+    rerender(<PilotVerification onStatusChanged={onStatusChanged} pilotId={PILOT_ID} status={{ kind: 'none' }} />)
 
     expect(screen.getByText('Something went wrong. Try again.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Verify your pilot id' })).toHaveProperty('disabled', false)
@@ -191,12 +198,12 @@ describe('PilotVerification, none', () => {
       message: 'Something went wrong starting verification.',
     })
 
-    const { rerender } = render(<PilotVerification onStatusChanged={vi.fn()} status={{ kind: 'none' }} />)
+    const { rerender } = render(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={{ kind: 'none' }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Verify your pilot id' }))
     await screen.findByText('Something went wrong starting verification.')
 
     // Re-enable the button, simulating the refresh the first attempt triggered having landed.
-    rerender(<PilotVerification onStatusChanged={vi.fn()} status={{ kind: 'none' }} />)
+    rerender(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={{ kind: 'none' }} />)
 
     let resolveSecond!: (result: { status: 'success' }) => void
     mockStartPilotVerificationAction.mockReturnValueOnce(new Promise((resolve) => (resolveSecond = resolve)))
@@ -213,7 +220,7 @@ describe('PilotVerification, none', () => {
       message: 'Verification started. Check the server log for your code.',
     })
 
-    render(<PilotVerification onStatusChanged={vi.fn()} status={{ kind: 'none' }} />)
+    render(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={{ kind: 'none' }} />)
     fireEvent.click(screen.getByRole('button'))
 
     const info = await screen.findByText('Verification started. Check the server log for your code.')
@@ -234,7 +241,7 @@ describe('PilotVerification, none', () => {
       message: 'Verification started. Check the server log for your code.',
     })
 
-    const { rerender } = render(<PilotVerification onStatusChanged={vi.fn()} status={{ kind: 'none' }} />)
+    const { rerender } = render(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={{ kind: 'none' }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Verify your pilot id' }))
 
     await screen.findByText('Verification started. Check the server log for your code.')
@@ -242,6 +249,7 @@ describe('PilotVerification, none', () => {
     rerender(
       <PilotVerification
         onStatusChanged={vi.fn()}
+        pilotId={PILOT_ID}
         status={{ kind: 'pending', otpExpiresAt: new Date('2026-08-13T10:32:00.000Z'), email: 'pilot@example.com' }}
       />,
     )
@@ -250,7 +258,7 @@ describe('PilotVerification, none', () => {
   })
 
   it('shows a leading icon on the verification trigger button', () => {
-    const { container } = render(<PilotVerification onStatusChanged={vi.fn()} status={{ kind: 'none' }} />)
+    const { container } = render(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={{ kind: 'none' }} />)
 
     expect(container.querySelector('svg')).toBeTruthy()
   })
@@ -280,7 +288,7 @@ describe('PilotVerification, start-verification timeout (#208)', () => {
     const onStatusChanged = vi.fn()
     mockStartPilotVerificationAction.mockReturnValue(new Promise(() => {}))
 
-    render(<PilotVerification onStatusChanged={onStatusChanged} status={{ kind: 'none' }} />)
+    render(<PilotVerification onStatusChanged={onStatusChanged} pilotId={PILOT_ID} status={{ kind: 'none' }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Verify your pilot id' }))
     expect(screen.getByRole('button')).toHaveProperty('disabled', true)
 
@@ -316,7 +324,7 @@ describe('PilotVerification, start-verification timeout (#208)', () => {
     let resolveAction!: (result: { status: 'success' }) => void
     mockStartPilotVerificationAction.mockReturnValue(new Promise((resolve) => (resolveAction = resolve)))
 
-    render(<PilotVerification onStatusChanged={vi.fn()} status={{ kind: 'none' }} />)
+    render(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={{ kind: 'none' }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Verify your pilot id' }))
 
     await act(async () => {
@@ -338,7 +346,7 @@ describe('PilotVerification, start-verification timeout (#208)', () => {
   it('clears the timeout on a rejection too, so it never fires afterwards and overwrites the error', async () => {
     mockStartPilotVerificationAction.mockRejectedValueOnce(new Error('network failure'))
 
-    render(<PilotVerification onStatusChanged={vi.fn()} status={{ kind: 'none' }} />)
+    render(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={{ kind: 'none' }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Verify your pilot id' }))
 
     await act(async () => {
@@ -363,7 +371,7 @@ describe('PilotVerification, start-verification timeout (#208)', () => {
     let resolveAction!: (result: { status: 'success' }) => void
     mockStartPilotVerificationAction.mockReturnValue(new Promise((resolve) => (resolveAction = resolve)))
 
-    render(<PilotVerification onStatusChanged={onStatusChanged} status={{ kind: 'none' }} />)
+    render(<PilotVerification onStatusChanged={onStatusChanged} pilotId={PILOT_ID} status={{ kind: 'none' }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Verify your pilot id' }))
 
     await act(async () => {
@@ -395,7 +403,7 @@ describe('PilotVerification, start-verification timeout (#208)', () => {
     let resolveFirst!: (result: { status: 'success' }) => void
     mockStartPilotVerificationAction.mockReturnValueOnce(new Promise((resolve) => (resolveFirst = resolve)))
 
-    render(<PilotVerification onStatusChanged={vi.fn()} status={{ kind: 'none' }} />)
+    render(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={{ kind: 'none' }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Verify your pilot id' }))
 
     await act(async () => {
@@ -429,7 +437,7 @@ describe('PilotVerification, start-verification timeout (#208)', () => {
     let rejectAction!: (error: Error) => void
     mockStartPilotVerificationAction.mockReturnValue(new Promise((_resolve, reject) => (rejectAction = reject)))
 
-    render(<PilotVerification onStatusChanged={onStatusChanged} status={{ kind: 'none' }} />)
+    render(<PilotVerification onStatusChanged={onStatusChanged} pilotId={PILOT_ID} status={{ kind: 'none' }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Verify your pilot id' }))
 
     await act(async () => {
@@ -457,7 +465,7 @@ describe('PilotVerification, start-verification timeout (#208)', () => {
     const onStatusChanged = vi.fn()
     mockStartPilotVerificationAction.mockReturnValue(new Promise(() => {}))
 
-    const { rerender } = render(<PilotVerification onStatusChanged={onStatusChanged} status={{ kind: 'none' }} />)
+    const { rerender } = render(<PilotVerification onStatusChanged={onStatusChanged} pilotId={PILOT_ID} status={{ kind: 'none' }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Verify your pilot id' }))
 
     await act(async () => {
@@ -468,6 +476,7 @@ describe('PilotVerification, start-verification timeout (#208)', () => {
     rerender(
       <PilotVerification
         onStatusChanged={onStatusChanged}
+        pilotId={PILOT_ID}
         status={{ kind: 'pending', otpExpiresAt: new Date('2026-08-13T10:32:00.000Z'), email: 'pilot@example.com' }}
       />,
     )
@@ -486,6 +495,7 @@ describe('PilotVerification, start-verification timeout (#208)', () => {
     const { rerender } = render(
       <PilotVerification
         onStatusChanged={onStatusChanged}
+        pilotId={PILOT_ID}
         status={{ kind: 'pending', otpExpiresAt: new Date('2026-08-13T10:32:00.000Z'), email: 'pilot@example.com' }}
       />,
     )
@@ -500,6 +510,7 @@ describe('PilotVerification, start-verification timeout (#208)', () => {
     rerender(
       <PilotVerification
         onStatusChanged={onStatusChanged}
+        pilotId={PILOT_ID}
         status={{ kind: 'pending', otpExpiresAt: new Date('2026-08-13T11:00:00.000Z'), email: 'pilot@example.com' }}
       />,
     )
@@ -511,13 +522,13 @@ describe('PilotVerification, start-verification timeout (#208)', () => {
 
 describe('PilotVerification, verified', () => {
   it('renders a "Re-verify" trigger with a warning about the temporary reset (#184)', () => {
-    render(<PilotVerification onStatusChanged={vi.fn()} status={{ kind: 'verified' }} />)
+    render(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={{ kind: 'verified' }} />)
     expect(screen.getByRole('button', { name: 'Re-verify' })).toBeTruthy()
     expect(screen.getByText(/temporarily un-verifies your pilot id/)).toBeTruthy()
   })
 
   it('does not render the "verified" warning under the "none" status, pinning the two branches are distinct', () => {
-    render(<PilotVerification onStatusChanged={vi.fn()} status={{ kind: 'none' }} />)
+    render(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={{ kind: 'none' }} />)
     expect(screen.queryByText(/temporarily un-verifies your pilot id/)).toBeNull()
   })
 
@@ -532,12 +543,12 @@ describe('PilotVerification, verified', () => {
       message: 'Something went wrong starting verification.',
     })
 
-    const { rerender } = render(<PilotVerification onStatusChanged={vi.fn()} status={{ kind: 'verified' }} />)
+    const { rerender } = render(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={{ kind: 'verified' }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Re-verify' }))
 
     await screen.findByText('Something went wrong starting verification.')
 
-    rerender(<PilotVerification onStatusChanged={vi.fn()} status={{ kind: 'none' }} />)
+    rerender(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={{ kind: 'none' }} />)
 
     expect(screen.queryByText('Something went wrong starting verification.')).toBeNull()
   })
@@ -549,7 +560,7 @@ describe('PilotVerification, verified', () => {
   it('disables the "Re-verify" trigger while its request is in flight', () => {
     mockStartPilotVerificationAction.mockReturnValue(new Promise(() => {}))
 
-    render(<PilotVerification onStatusChanged={vi.fn()} status={{ kind: 'verified' }} />)
+    render(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={{ kind: 'verified' }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Re-verify' }))
 
     expect(screen.getByRole('button', { name: 'Starting…' })).toHaveProperty('disabled', true)
@@ -565,12 +576,12 @@ describe('PilotVerification, verified', () => {
       message: 'Please wait a bit before requesting another code.',
     })
 
-    const { rerender } = render(<PilotVerification onStatusChanged={vi.fn()} status={{ kind: 'verified' }} />)
+    const { rerender } = render(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={{ kind: 'verified' }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Re-verify' }))
 
     await screen.findByText('Please wait a bit before requesting another code.')
 
-    rerender(<PilotVerification onStatusChanged={vi.fn()} status={{ kind: 'verified' }} />)
+    rerender(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={{ kind: 'verified' }} />)
 
     expect(screen.getByText('Please wait a bit before requesting another code.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Re-verify' })).toHaveProperty('disabled', false)
@@ -584,10 +595,21 @@ describe('PilotVerification, pending', () => {
     email: 'pilot@example.com',
   }
 
+  // Only Date is faked: the tests below use findBy/waitFor, which poll on real timers.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-08-13T10:22:00.000Z'))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('shows the email the code was sent to and renders the confirm-code form, not the start/re-verify trigger', () => {
-    render(<PilotVerification onStatusChanged={vi.fn()} status={pendingStatus} />)
+    render(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={pendingStatus} />)
 
     expect(screen.getByText(/pilot@example.com/)).toBeTruthy()
+    expect(screen.getByText(/It expires at/)).toBeTruthy()
     expect(screen.getByLabelText('Verification code')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Verify your pilot id' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Re-verify' })).toBeNull()
@@ -601,7 +623,7 @@ describe('PilotVerification, pending', () => {
     const onStatusChanged = vi.fn()
     mockStartPilotVerificationAction.mockResolvedValue({ status: 'success' })
 
-    render(<PilotVerification onStatusChanged={onStatusChanged} status={pendingStatus} />)
+    render(<PilotVerification onStatusChanged={onStatusChanged} pilotId={PILOT_ID} status={pendingStatus} />)
     fireEvent.click(screen.getByRole('button', { name: 'Send a new code' }))
 
     await vi.waitFor(() => expect(mockStartPilotVerificationAction).toHaveBeenCalledTimes(1))
@@ -620,12 +642,12 @@ describe('PilotVerification, pending', () => {
   it('keeps the trigger disabled across a "pending" to "none" transition while the original request is still in flight', async () => {
     mockStartPilotVerificationAction.mockReturnValue(new Promise(() => {}))
 
-    const { rerender } = render(<PilotVerification onStatusChanged={vi.fn()} status={pendingStatus} />)
+    const { rerender } = render(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={pendingStatus} />)
     fireEvent.click(screen.getByRole('button', { name: 'Send a new code' }))
 
     expect(screen.getByRole('button', { name: 'Starting…' })).toHaveProperty('disabled', true)
 
-    rerender(<PilotVerification onStatusChanged={vi.fn()} status={{ kind: 'none' }} />)
+    rerender(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={{ kind: 'none' }} />)
 
     // Still the same lifted `phase`, so the remounted instance (rendering the "Verify your pilot
     // id" trigger's position) still shows "Starting…" rather than resetting to an enabled, fresh
@@ -642,7 +664,7 @@ describe('PilotVerification, pending', () => {
     const onStatusChanged = vi.fn()
     mockStartPilotVerificationAction.mockRejectedValueOnce(new Error('network failure'))
 
-    const { rerender } = render(<PilotVerification onStatusChanged={onStatusChanged} status={pendingStatus} />)
+    const { rerender } = render(<PilotVerification onStatusChanged={onStatusChanged} pilotId={PILOT_ID} status={pendingStatus} />)
     fireEvent.click(screen.getByRole('button', { name: 'Send a new code' }))
 
     await screen.findByText('Something went wrong. Try again.')
@@ -650,11 +672,152 @@ describe('PilotVerification, pending', () => {
     rerender(
       <PilotVerification
         onStatusChanged={onStatusChanged}
+        pilotId={PILOT_ID}
         status={{ kind: 'pending', otpExpiresAt: new Date('2026-08-13T11:00:00.000Z'), email: 'pilot@example.com' }}
       />,
     )
 
     expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
     expect(screen.getByRole('button', { name: 'Send a new code' })).toHaveProperty('disabled', false)
+  })
+
+  // #427: the confirm result and the typed code belong to one issued code. A new code (a new
+  // otpExpiresAt) must start the form over; the same code (a rate-limited resend) must not.
+  describe('confirm form across codes (#427)', () => {
+    const CONFIRM_ERRORS = [
+      'Too many incorrect attempts. Start verification again for a fresh code.',
+      'That code is incorrect or has expired. Start verification again for a fresh code.',
+    ]
+
+    async function submitWrongCodeAndRequestNewCode(message: string) {
+      mockConfirmPilotVerificationAction.mockResolvedValue({ status: 'error', message })
+      mockStartPilotVerificationAction.mockResolvedValue({ status: 'success' })
+      const view = render(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={pendingStatus} />)
+
+      fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '000000' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+      await screen.findByText(message)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Send a new code' }))
+      await vi.waitFor(() => expect(mockStartPilotVerificationAction).toHaveBeenCalledTimes(1))
+      await screen.findByText('Send a new code')
+      return view
+    }
+
+    it.each(CONFIRM_ERRORS)('clears the confirm error and the typed code once a new code lands: %s', async (message) => {
+      const { rerender } = await submitWrongCodeAndRequestNewCode(message)
+
+      rerender(
+        <PilotVerification
+          onStatusChanged={vi.fn()}
+          pilotId={PILOT_ID}
+          status={{ kind: 'pending', otpExpiresAt: new Date('2026-08-13T10:45:00.000Z'), email: 'pilot@example.com' }}
+        />,
+      )
+
+      expect(screen.queryByText(message)).toBeNull()
+      expect((screen.getByLabelText('Verification code') as HTMLInputElement).value).toBe('')
+    })
+
+    it('keeps the confirm error and the typed code when the refresh lands the same issued code', async () => {
+      const message = CONFIRM_ERRORS[1]
+      const { rerender } = await submitWrongCodeAndRequestNewCode(message)
+
+      rerender(
+        <PilotVerification
+          onStatusChanged={vi.fn()}
+          pilotId={PILOT_ID}
+          status={{ kind: 'pending', otpExpiresAt: new Date('2026-08-13T10:32:00.000Z'), email: 'pilot@example.com' }}
+        />,
+      )
+
+      expect(screen.getByText(message)).toBeTruthy()
+      expect((screen.getByLabelText('Verification code') as HTMLInputElement).value).toBe('000000')
+    })
+  })
+})
+
+// #431: getOwnPilotVerification returns expired pending rows as pending, so the view compares the
+// expiry to the client clock. Display only: the confirm form and the resend trigger stay in every view.
+describe('PilotVerification, expired code (#431)', () => {
+  const OTP_EXPIRES_AT = new Date('2026-08-13T10:32:00.000Z')
+  const pendingStatus: OwnPilotVerificationState = {
+    kind: 'pending',
+    otpExpiresAt: OTP_EXPIRES_AT,
+    email: 'pilot@example.com',
+  }
+  const EXPIRED_COPY = 'The code sent to pilot@example.com has expired. Send a new code to get a fresh one.'
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  function renderPendingAt(isoNow: string) {
+    vi.setSystemTime(new Date(isoNow))
+    return render(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={pendingStatus} />)
+  }
+
+  it('shows the live copy one millisecond before the expiry', () => {
+    renderPendingAt('2026-08-13T10:31:59.999Z')
+
+    expect(screen.getByText(/It expires at/)).toBeTruthy()
+    expect(screen.queryByText(/has expired/)).toBeNull()
+  })
+
+  it.each(['2026-08-13T10:32:00.000Z', '2026-08-13T11:00:00.000Z'])(
+    'shows the expired copy, with the confirm form and resend trigger still enabled, at %s',
+    (isoNow) => {
+      renderPendingAt(isoNow)
+
+      expect(screen.getByText(EXPIRED_COPY)).toBeTruthy()
+      expect(screen.queryByText(/It expires at/)).toBeNull()
+      expect(screen.getByLabelText('Verification code')).toHaveProperty('disabled', false)
+      expect(screen.getByRole('button', { name: 'Confirm' })).toHaveProperty('disabled', false)
+      expect(screen.getByRole('button', { name: 'Send a new code' })).toHaveProperty('disabled', false)
+    },
+  )
+
+  it('flips to the expired copy when the clock reaches the expiry, without a rerender', () => {
+    renderPendingAt('2026-08-13T10:31:00.000Z')
+    expect(screen.getByText(/It expires at/)).toBeTruthy()
+
+    act(() => {
+      vi.advanceTimersByTime(60_000)
+    })
+
+    expect(screen.getByText(EXPIRED_COPY)).toBeTruthy()
+    expect(screen.queryByText(/It expires at/)).toBeNull()
+  })
+
+  it('still flips once the clock reaches the expiry after the timer fired while the clock read earlier', () => {
+    renderPendingAt('2026-08-13T10:31:00.000Z')
+    vi.setSystemTime(new Date('2026-08-13T10:30:00.000Z'))
+
+    act(() => {
+      vi.advanceTimersByTime(60_000)
+    })
+    expect(screen.getByText(/It expires at/)).toBeTruthy()
+
+    act(() => {
+      vi.advanceTimersByTime(60_000)
+    })
+
+    expect(screen.getByText(EXPIRED_COPY)).toBeTruthy()
+    expect(screen.queryByText(/It expires at/)).toBeNull()
+  })
+
+  // The server render and the hydration pass must agree whatever the clock says, so the server
+  // snapshot is always the live view; the client snapshot takes over after hydration.
+  it('server-renders the live copy even when the client clock is past the expiry', () => {
+    vi.setSystemTime(new Date('2026-08-13T11:00:00.000Z'))
+
+    const html = renderToString(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={pendingStatus} />)
+
+    expect(html).toContain('It expires at')
+    expect(html).not.toContain('has expired')
   })
 })

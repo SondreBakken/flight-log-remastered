@@ -46,7 +46,11 @@ export function SignedInAccountSettings({ ownProfile, ownVerification }: SignedI
         verification={ownVerification}
       />
       {profile?.flightlogPilotId != null && (
-        <PilotVerification onStatusChanged={refreshAccountSettings} status={ownVerification} />
+        <PilotVerification
+          onStatusChanged={refreshAccountSettings}
+          pilotId={profile.flightlogPilotId}
+          status={ownVerification}
+        />
       )}
     </div>
   )

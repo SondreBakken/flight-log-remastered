@@ -30,7 +30,8 @@ const GENERIC_ERROR_MESSAGE = 'Something went wrong confirming your pilot id ver
 // training them to trust a check the server doesn't; (2) it mirrors pilot-id-form-state.ts's own
 // 'invalid-pilot-id' precedent (there, malformed vs well-formed-but-unrecognised; here, wrong vs
 // expired) — collapsed because neither distinction is this app's business to guess at from a
-// plain boolean, and "request a fresh code" is the same remedy either way.
+// plain boolean, and "request a fresh code" is the same remedy either way. The pending view's
+// "has expired" copy reads the client clock for display only and never gates confirm, for reason (1).
 export function confirmPilotVerificationStateFor(result: ConfirmPilotVerificationOutcome): ConfirmPilotVerificationState {
   switch (result.kind) {
     case 'confirmed':
