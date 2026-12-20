@@ -275,7 +275,8 @@ scraped profile pages carry contact details, both the account owner's and other 
 fixtures make `check:parsers` SKIP (exit 0) rather than fail — it never blocks `pnpm run check` in a
 clean checkout, only in a checkout where fixtures were regenerated and then drifted from what the
 parsers expect. Regenerate them locally (12677 is the account owner's own pilot id, with no GPS
-tracks; 4549 is a pilot with GPS tracks; any pilot id works for either):
+tracks; 4549 is a pilot with GPS tracks; both ids are required, since `scripts/check-parsers.mts`
+pins each page's own data: 12677's email, 4549's missing email and its 22/9 flown-sites split):
 
 ```bash
 UA="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
