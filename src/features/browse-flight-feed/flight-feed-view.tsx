@@ -1,9 +1,9 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useMemo, useSyncExternalStore, type ReactElement } from 'react'
+import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactElement } from 'react'
 import { pruneSeenTripIdsToFollowedPilots } from '@/lib/seen-trip-store/storage'
-import { useFlightFeedResults, type FlightFeedResults } from './use-flight-feed'
+import { useFlightFeedResults, type FlightFeedResults, type PilotSeenBaseline, type VisitBaseline } from './use-flight-feed'
 import { DiscoveryLinks } from './components/discovery-links'
 import { FeedEntryRow } from './components/feed-entry-row'
 import { FeedSourceToggle, type FeedSourceMode } from './components/feed-source-toggle'
@@ -100,6 +100,17 @@ export function FlightFeedView({
     pruneSeenTripIdsToFollowedPilots(followedIds)
   }, [followedIds])
 
+  // One seen baseline per page visit: a source toggle remounts the feed below but is not a new
+  // visit. The cleanup runs on unmount and on an <Activity> hide, so the next show (a new visit)
+  // captures from the stores the previous visit advanced.
+  const visitBaseline = useRef(new Map<PilotId, PilotSeenBaseline>())
+  useEffect(
+    () => () => {
+      visitBaseline.current = new Map()
+    },
+    [],
+  )
+
   const savedMode = useShowModeFromUrl()
   // The toggle only exists when there are two kinds to choose between; a saved mode for a kind
   // the viewer no longer follows would otherwise empty the feed with no control to undo it.
@@ -112,7 +123,13 @@ export function FlightFeedView({
         <h1 className="text-2xl font-semibold tracking-tight">Recent flights</h1>
         {canToggle && <FeedSourceToggle mode={mode} onChange={syncShowModeToUrl} />}
       </div>
-      <FeedBody followedPilotIds={followedPilotIds} followedTakeoffs={followedTakeoffs} mode={mode} defaultPilotId={defaultPilotId} />
+      <FeedBody
+        followedPilotIds={followedPilotIds}
+        followedTakeoffs={followedTakeoffs}
+        mode={mode}
+        defaultPilotId={defaultPilotId}
+        visitBaseline={visitBaseline}
+      />
     </section>
   )
 }
@@ -125,11 +142,13 @@ function FeedBody({
   followedTakeoffs,
   mode,
   defaultPilotId,
+  visitBaseline,
 }: {
   followedPilotIds: PilotId[] | null
   followedTakeoffs: TakeoffRef[] | null
   mode: FeedSourceMode
   defaultPilotId: number
+  visitBaseline: VisitBaseline
 }): ReactElement {
   if (followedPilotIds === null || followedTakeoffs === null) return <FollowsUnavailableNotice />
   return (
@@ -137,6 +156,7 @@ function FeedBody({
       followedPilotIds={mode === 'takeoffs' ? [] : followedPilotIds}
       followedTakeoffs={mode === 'pilots' ? [] : followedTakeoffs}
       defaultPilotId={defaultPilotId}
+      visitBaseline={visitBaseline}
     />
   )
 }
@@ -145,10 +165,12 @@ function FollowedSourcesFeed({
   followedPilotIds,
   followedTakeoffs,
   defaultPilotId,
+  visitBaseline,
 }: {
   followedPilotIds: PilotId[]
   followedTakeoffs: TakeoffRef[]
   defaultPilotId: number
+  visitBaseline: VisitBaseline
 }) {
   const { pilotIds, followedCount } = selectFeedPilotIds(new Set(followedPilotIds))
   const { takeoffs, followedCount: followedTakeoffCount } = selectFeedTakeoffs(followedTakeoffs)
@@ -164,7 +186,8 @@ function FollowedSourcesFeed({
 
   // Keying by the id sets themselves gives every genuinely new set of followed pilots and
   // takeoffs a fresh FeedForSources instance (fresh loading state, fresh results), instead of an
-  // effect resetting old state to match the new props — see useFlightFeedResults.
+  // effect resetting old state to match the new props — see useFlightFeedResults. The seen
+  // baseline is the exception: it is visit-scoped and lives in FlightFeedView.
   const key = `${pilotIds.join(',')}|${takeoffs.map((takeoff) => `${takeoff.countryId}/${takeoff.takeoffId}`).join(',')}`
   return (
     <FeedForSources
@@ -173,6 +196,7 @@ function FollowedSourcesFeed({
       followedCount={followedCount}
       takeoffs={takeoffs}
       followedTakeoffCount={followedTakeoffCount}
+      visitBaseline={visitBaseline}
     />
   )
 }
@@ -195,13 +219,15 @@ function FeedForSources({
   followedCount,
   takeoffs,
   followedTakeoffCount,
+  visitBaseline,
 }: {
   pilotIds: number[]
   followedCount: number | null
   takeoffs: TakeoffRef[]
   followedTakeoffCount: number | null
+  visitBaseline: VisitBaseline
 }) {
-  const results = useFlightFeedResults(pilotIds, takeoffs)
+  const results = useFlightFeedResults(pilotIds, takeoffs, visitBaseline)
   return (
     <FeedView
       shownCount={pilotIds.length}

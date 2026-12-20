@@ -1,12 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type RefObject } from 'react'
 import { runWithConcurrencyLimit, type Settled } from '@/lib/concurrency/with-limit'
 import { getWatermark, recordSeen } from '@/lib/watermark-store/storage'
 import { getSeenTripIds, recordSeenTripIds } from '@/lib/seen-trip-store/storage'
 import { fetchPilotFeed } from './fetch-pilot-feed'
 import { fetchTakeoffFeed } from './fetch-takeoff-feed'
-import type { TakeoffRef } from '@/lib/flightlog/types'
+import type { PilotId, TakeoffRef } from '@/lib/flightlog/types'
 import {
   anyPilotHasPriorVisit,
   buildFeedEntries,
@@ -19,6 +19,7 @@ import {
   type FeedEntry,
   type FetchedPilotFeedResult,
   type PilotFeedFailure,
+  type PilotFeedSuccess,
   type PilotFeedResult,
   type TakeoffFeedFailure,
   type TakeoffFeedResult,
@@ -97,6 +98,23 @@ function rememberWhatWasShown(collected: readonly PilotFeedResult[], allShownEnt
   }
 }
 
+// What this pilot's stores held when the visit first loaded them: the baseline every load in
+// the visit classifies against.
+export type PilotSeenBaseline = Pick<PilotFeedSuccess, 'watermarkAtLoad' | 'seenTripIdsAtLoad'>
+
+// Captured once per pilot per page visit and owned by the caller (FlightFeedView), because a
+// source toggle remounts the hook's owner and a fresh capture would read stores the previous
+// load already advanced, marking everything it rendered as seen.
+export type VisitBaseline = RefObject<Map<PilotId, PilotSeenBaseline>>
+
+function capturePilotBaseline(visitBaseline: VisitBaseline, pilotId: PilotId): PilotSeenBaseline {
+  const captured = visitBaseline.current.get(pilotId)
+  if (captured !== undefined) return captured
+  const baseline = { watermarkAtLoad: getWatermark(pilotId), seenTripIdsAtLoad: getSeenTripIds(pilotId) }
+  visitBaseline.current.set(pilotId, baseline)
+  return baseline
+}
+
 export type FlightFeedResults = {
   isLoading: boolean
   entries: FeedEntry[]
@@ -120,7 +138,11 @@ export type FlightFeedResults = {
 // keeps a navigated-away route mounted inside React's <Activity mode="hidden">, which runs the
 // effect cleanup but preserves state. Navigating back re-runs the effect against the previous
 // load's `results` unless the cleanup has restored initial state — see the cleanup below.
-export function useFlightFeedResults(pilotIds: number[], takeoffs: TakeoffRef[]): FlightFeedResults {
+export function useFlightFeedResults(
+  pilotIds: number[],
+  takeoffs: TakeoffRef[],
+  visitBaseline: VisitBaseline,
+): FlightFeedResults {
   const [results, setResults] = useState<PilotFeedResult[]>([])
   const [takeoffResults, setTakeoffResults] = useState<TakeoffFeedResult[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -158,7 +180,7 @@ export function useFlightFeedResults(pilotIds: number[], takeoffs: TakeoffRef[])
         }
         const fetched = settled.result
         const pilotId = fetched.pilotId
-        // Read (getWatermark / getSeenTripIds), not write: the write side — advancing this
+        // Read (capturePilotBaseline reads getWatermark / getSeenTripIds once per visit), not write: the write side — advancing this
         // pilot's stored watermark, and replacing their stored seen-trip set — happens once,
         // below, only after every task has settled AND only for flights that actually end up
         // rendered (see the .finally() block and blocking finding #1: advancing here, per
@@ -166,7 +188,7 @@ export function useFlightFeedResults(pilotIds: number[], takeoffs: TakeoffRef[])
         // forever, with no undo — the same trap applies to the seen-trip store, see #62).
         const result: PilotFeedResult =
           fetched.status === 'success'
-            ? { ...fetched, watermarkAtLoad: getWatermark(pilotId), seenTripIdsAtLoad: getSeenTripIds(pilotId) }
+            ? { ...fetched, ...capturePilotBaseline(visitBaseline, pilotId) }
             : fetched
         collected.push(result)
         setResults((previous) => [...previous, result])

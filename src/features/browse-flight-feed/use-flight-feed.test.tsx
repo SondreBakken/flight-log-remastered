@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Activity } from 'react'
+import { Activity, useRef } from 'react'
 import { render, waitFor } from '@testing-library/react'
 import type { RecentFlightsSuccessBody } from '@/app/api/pilots/[userId]/recent-flights/contract'
 import type { Pilot, TakeoffRef } from '@/lib/flightlog/types'
@@ -83,7 +83,8 @@ function FeedHarness({
   takeoffs?: TakeoffRef[]
   onResults?: (results: FlightFeedResults) => void
 }) {
-  const results = useHook(pilotIds, takeoffs)
+  const visitBaseline = useRef(new Map())
+  const results = useHook(pilotIds, takeoffs, visitBaseline)
   onResults?.(results)
   return null
 }

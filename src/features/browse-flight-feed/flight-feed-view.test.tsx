@@ -1,3 +1,4 @@
+import { Activity } from 'react'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -376,5 +377,81 @@ describe('FlightFeedView when every followed pilot fails to load (#446)', () => 
     screen.getByText('Some followed pilots could not be loaded:')
     screen.getByText('No recent flights from the pilots you follow.')
     expect(screen.queryByText(/first time your followed pilots/)).toBeNull()
+  })
+})
+
+describe('FlightFeedView seen baseline is per page visit (#444)', () => {
+  const RETURNING_PILOT_ID = 900777
+  const RETURNING_FOLLOWS: ViewerFollowState = {
+    status: 'resolved',
+    followedPilotIds: [RETURNING_PILOT_ID],
+    followedTakeoffs: [TAKEOFF],
+  }
+  const NEW_SINCE_LAST_VISIT = '1 new since your last visit'
+  let pilotFetchCount: number
+
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/')
+    window.localStorage.clear()
+    pilotFetchCount = 0
+    recordSeenTripIds(RETURNING_PILOT_ID, { fetchedTripIds: new Set([1]), renderedTripIds: new Set([1]) })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        if (String(input).startsWith('/api/countries/')) {
+          return jsonResponse({ takeoff: { ...TAKEOFF, name: 'Voss, Hanguren' }, flights: [] })
+        }
+        pilotFetchCount += 1
+        return jsonResponse({
+          pilot: { userId: RETURNING_PILOT_ID, name: 'Returning Pilot', country: null, club: null },
+          flights: [
+            { tripId: 2, userId: RETURNING_PILOT_ID, date: FLIGHT_DATE, country: null, takeoff: 'Voss', takeoffRef: null, glider: null, duration: '1:30', flightCount: 1, distanceKm: 20, openDistanceKm: null, note: null },
+          ],
+          trackedTrips: [],
+        })
+      }),
+    )
+  })
+
+  afterEach(() => {
+    clearSeenTripIds(RETURNING_PILOT_ID)
+    vi.unstubAllGlobals()
+  })
+
+  async function waitForSettledFeed(): Promise<void> {
+    await waitFor(() => expect(screen.queryByText(/loading…/)).toBeNull())
+    expect(document.querySelectorAll('tbody tr')).toHaveLength(1)
+  }
+
+  it('keeps marking the flight new across Pilots, Both toggles inside one visit', async () => {
+    render(<FlightFeedView follows={RETURNING_FOLLOWS} defaultPilotId={1} />)
+    await waitForSettledFeed()
+    screen.getByText(NEW_SINCE_LAST_VISIT)
+    expect(screen.getAllByText('New')).toHaveLength(1)
+
+    for (const label of ['Pilots', 'Both']) {
+      fireEvent.click(toggleButton(label))
+      await waitForSettledFeed()
+      screen.getByText(NEW_SINCE_LAST_VISIT)
+      expect(screen.getAllByText('New')).toHaveLength(1)
+    }
+  })
+
+  it('treats an <Activity> re-show as a new visit that reads the stores the previous visit advanced', async () => {
+    const feed = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <FlightFeedView follows={RETURNING_FOLLOWS} defaultPilotId={1} />
+      </Activity>
+    )
+    const { rerender } = render(feed('visible'))
+    await waitForSettledFeed()
+    screen.getByText(NEW_SINCE_LAST_VISIT)
+
+    rerender(feed('hidden'))
+    rerender(feed('visible'))
+
+    await waitFor(() => expect(pilotFetchCount).toBe(2))
+    await waitForSettledFeed()
+    expect(screen.queryByText(NEW_SINCE_LAST_VISIT)).toBeNull()
   })
 })
