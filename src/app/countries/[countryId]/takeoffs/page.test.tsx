@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { Suspense } from 'react'
 
 // The real fetchers import 'server-only', which throws on plain import outside a
 // react-server bundling context — mocking the whole module (hoisted above these imports by
@@ -18,6 +19,16 @@ import TakeoffsPage, { TakeoffsDirectoryLoader, generateMetadata } from './page'
 
 const mockedGetCountries = vi.mocked(getCountries)
 const mockedGetRegions = vi.mocked(getRegions)
+
+describe('TakeoffsPage deferral boundary', () => {
+  it('wraps the directory loader in a Suspense boundary so a build-time upstream failure defers only that part', async () => {
+    const element = await TakeoffsPage({ params: Promise.resolve({ countryId: '160' }) })
+
+    expect(element.type).toBe(Suspense)
+    expect(element.props.children.type).toBe(TakeoffsDirectoryLoader)
+    expect(element.props.children.props).toEqual({ countryId: 160 })
+  })
+})
 
 describe('TakeoffsPage route guard', () => {
   it.each(['0', '-5', 'abc', '', '999'])(
