@@ -101,6 +101,31 @@ describe('FeedView followed takeoffs (#246)', () => {
     screen.getByText(/first time your followed pilots/)
   })
 
+  it('scopes the first-visit caption to followed pilots when takeoff rows share the feed', () => {
+    const takeoffEntry: FeedEntry = {
+      ...ENTRY,
+      pilot: { ...ENTRY.pilot, userId: 900002 },
+      flight: { ...ENTRY.flight, tripId: 9000002, userId: 900002 },
+      hasTrack: false,
+      newness: 'not-new',
+      trackedAt: null,
+      viaTakeoff: { countryId: 160, takeoffId: 133, name: 'Voss' },
+    }
+    render(
+      <FeedView
+        {...FEED_BASE}
+        {...NO_TAKEOFFS}
+        shownTakeoffCount={1}
+        hasSeenBefore={false}
+        entries={[{ ...ENTRY, newness: 'new' }, takeoffEntry]}
+      />,
+    )
+
+    expect(screen.getAllByText('New')).toHaveLength(1)
+    screen.getByText(/first time your followed pilots/)
+    expect(screen.queryByText(/everything\s+below is shown as new/)).toBeNull()
+  })
+
   it.each([
     [1, 0, 'No recent flights from the pilots you follow.'],
     [0, 1, 'No recent flights from the takeoffs you follow.'],
