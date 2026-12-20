@@ -14,10 +14,11 @@ import { CalendarDate } from '@/components/calendar-date'
 import type { Country, PilotId, TakeoffRef } from '@/lib/flightlog/types'
 
 // Server Component, a launcher to followed content rather than a follow manager: no unfollow
-// control here. Each section streams on its own so a slow takeoff or country lookup never holds
-// the pilots back. Names come from the row (stored at follow time); only a row stored without
-// one falls back to a render-time lookup, then to the id, so the list works with flightlog.org
-// slow or down. Activity hints stream per row and render nothing on any failure.
+// control here. Each section streams on its own so a slow takeoff lookup never holds the pilots
+// back. Names come from the row (stored at follow time); only a row stored without one falls
+// back to a render-time lookup, then to the id, so the list works with flightlog.org slow or
+// down. The country label and the activity hints stream per row: the label falls back to
+// "Country <id>", a hint renders nothing on any failure.
 export default async function Following() {
   const userId = await getCurrentUserId()
   if (!userId) return <SignInPrompt />
@@ -44,10 +45,8 @@ async function PilotsSection({ userId }: { userId: string }) {
 }
 
 async function TakeoffsSection({ userId }: { userId: string }) {
-  const [takeoffs, countries] = await Promise.all([
-    loadSectionRows(() => getFollowedTakeoffRows(getDb(), userId)),
-    loadCountriesOrEmpty(),
-  ])
+  const countries = loadCountriesOrEmpty()
+  const takeoffs = await loadSectionRows(() => getFollowedTakeoffRows(getDb(), userId))
   return (
     <Section title="Takeoffs" loadFailed={takeoffs === null} isEmpty={takeoffs?.length === 0} empty={<EmptyTakeoffs />}>
       {takeoffs?.map((takeoff) => (
@@ -97,9 +96,8 @@ function PilotRow({ pilot }: { pilot: FollowedPilot }) {
   )
 }
 
-function TakeoffRow({ takeoff, countries }: { takeoff: FollowedTakeoffRow; countries: Country[] }) {
+function TakeoffRow({ takeoff, countries }: { takeoff: FollowedTakeoffRow; countries: Promise<Country[]> }) {
   const href = `/countries/${takeoff.countryId}/takeoffs/${takeoff.takeoffId}`
-  const countryName = countryNameFor(countries, takeoff.countryId)
   return (
     <li className="flex flex-col gap-0.5 text-sm">
       <Link href={href}>
@@ -108,13 +106,20 @@ function TakeoffRow({ takeoff, countries }: { takeoff: FollowedTakeoffRow; count
             <LookedUpTakeoffName takeoff={takeoff} />
           </Suspense>
         )}{' '}
-        · {countryName}
+        ·{' '}
+        <Suspense fallback={countryNameFor([], takeoff.countryId)}>
+          <CountryName countries={countries} countryId={takeoff.countryId} />
+        </Suspense>
       </Link>
       <Suspense fallback={null}>
         <TakeoffActivityHint takeoff={takeoff} />
       </Suspense>
     </li>
   )
+}
+
+async function CountryName({ countries, countryId }: { countries: Promise<Country[]>; countryId: number }) {
+  return countryNameFor(await countries, countryId)
 }
 
 // Render-time fallback for a row whose stored name is null. Read-only: the row is never written

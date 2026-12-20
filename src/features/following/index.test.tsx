@@ -215,6 +215,17 @@ describe('Following', () => {
     expect(anchorsIn(html)[1]).toEqual({ href: '/countries/160/takeoffs/3', text: 'Hamar · Country 160' })
   })
 
+  it('renders stored takeoff names and links while the country list is pending', async () => {
+    mockGetCountries.mockReturnValue(NEVER)
+    mockGetFollowedTakeoffRows.mockResolvedValue([{ countryId: 160, takeoffId: 3, name: 'Hamar', createdAt: new Date() }])
+
+    const html = await renderPage({ settled: false })
+
+    expect(html).toContain('href="/countries/160/takeoffs/3"')
+    expect(html).toContain('Hamar')
+    expect(anchorsIn(html)[1]).toEqual({ href: '/countries/160/takeoffs/3', text: 'Hamar · Country 160' })
+  })
+
   describe('activity hints', () => {
     beforeEach(() => {
       mockGetFollowedPilots.mockResolvedValue([{ pilotId: 11, name: 'Ada', createdAt: new Date() }])
@@ -271,8 +282,9 @@ describe('Following', () => {
 
       expect(anchorsIn(html)).toEqual([
         { href: '/pilots/11', text: 'Ada' },
-        { href: '/countries/160/takeoffs/3', text: 'Hamar · Norway' },
+        { href: '/countries/160/takeoffs/3', text: 'Hamar · Country 160' },
       ])
+      expect(html).toContain('Norway')
       expect(html).not.toContain('Last flight')
     })
   })
