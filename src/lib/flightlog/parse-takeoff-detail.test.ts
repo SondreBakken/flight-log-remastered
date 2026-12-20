@@ -154,6 +154,6 @@ describe('parseTakeoffDetail', () => {
       "<a href='http://goo.gl/maps/eiVlQ'>",
       "<a href='/resources/ab12' class='hp-nav' rel='nofollow' data-trap='1'>Resources</a><a href='http://goo.gl/maps/eiVlQ'>",
     )
-    expect(parseTakeoffDetail(html, 179).linkUrl).toBe('http://goo.gl/maps/eiVlQ')
+    expect(parseTakeoffDetail(html, 179)?.linkUrl).toBe('http://goo.gl/maps/eiVlQ')
   })
 })

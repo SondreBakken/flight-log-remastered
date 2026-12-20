@@ -138,7 +138,7 @@ describe('parseTakeoffFlights', () => {
         `${trap('?l=1&a=43&country_id=1&club_id=1')}<a href='?l=1&a=43&country_id=112&club_id=343'>`,
       )
 
-    const [flight] = parseTakeoffFlights(html, 179)
+    const [flight] = parseTakeoffFlights(html, 179) ?? []
 
     expect(flight).toMatchObject({
       tripId: 9000006,
