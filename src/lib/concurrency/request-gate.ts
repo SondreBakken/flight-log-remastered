@@ -32,7 +32,9 @@ export type GateClock = {
 }
 
 const systemClock: GateClock = {
-  now: () => Date.now(),
+  // Monotonic: spacing is compared against setTimeout, which runs on monotonic time, so a
+  // wall clock stepping backwards (NTP, VM resume) would stretch the wait by the step.
+  now: () => performance.now(),
   setTimer: (ms, callback) => {
     const handle = setTimeout(callback, ms)
     return () => clearTimeout(handle)
@@ -92,7 +94,10 @@ export function createRequestGate(options: RequestGateOptions): RequestGate {
   function pump(): void {
     while (queue.length > 0 && activeCount < limit) {
       const now = clock.now()
-      const earliestStart = lastStartTime === null ? now : lastStartTime + minSpacingMs
+      // A baseline ahead of `now` means the clock went backwards (an injected clock may not
+      // be monotonic): restart spacing from here instead of waiting out the step.
+      const earliestStart =
+        lastStartTime === null || lastStartTime > now ? now : lastStartTime + minSpacingMs
       if (now < earliestStart) {
         scheduleSpacingWakeup(earliestStart - now)
         return
