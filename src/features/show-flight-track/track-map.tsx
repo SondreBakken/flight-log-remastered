@@ -18,7 +18,7 @@ import { osmRasterStyle } from '@/lib/maplibre/osm-raster-style'
 import { isMapDebugEnabled } from '@/lib/maplibre/map-debug'
 import { altitudeColorRampCss, buildAltitudeGradient, type GradientStop } from './altitude-color'
 import { formatAltitude } from './format-altitude'
-import { SCORING_LINE_COLOR, TRACK_LINE_COLOR } from './colors'
+import { SCORING_LAYER_ID, SCORING_LINE_COLOR, TRACK_LINE_COLOR } from './colors'
 import { scoringLineCoordinates, toLngLat } from './scoring-line'
 import { nearestIndexByLocation } from './track-hover'
 import {
@@ -56,7 +56,6 @@ type TrackLineData = {
 const TRACK_SOURCE_ID = 'flight-track'
 const TRACK_LAYER_ID = 'flight-track-line'
 const SCORING_SOURCE_ID = 'scoring-overlay'
-const SCORING_LAYER_ID = 'scoring-overlay-line'
 const DEFAULT_SIZE_CLASSES = 'h-[70vh] w-full'
 
 // One Feature per line: a plain track or a line-shaped scoring geometry draws as a single

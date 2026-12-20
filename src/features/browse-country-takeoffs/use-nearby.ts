@@ -17,9 +17,9 @@ export type NearbyState = {
   location: GeoPoint | null
   requestNearby: () => void
   // Stops the active watch (if any) and resets to 'idle' — the caller's own uncheck handler
-  // decides when the user opts out. Resetting to 'idle' rather than leaving the last status behind is what lets a later re-check retry
-  // cleanly, including after a 'denied' or 'timeout' rest that requestNearby alone (gated on
-  // 'idle') would otherwise never revisit.
+  // decides when the user opts out. Resetting to 'idle' rather than leaving the last status
+  // behind is what lets a later re-check retry cleanly, including after a 'denied' or 'timeout'
+  // rest that requestNearby alone (gated on 'idle') would otherwise never revisit.
   stopNearby: () => void
 }
 
@@ -80,7 +80,6 @@ export function useNearby(): NearbyState {
         // re-show does not restart it without a user action.
         if (error.code === error.PERMISSION_DENIED) {
           clearActiveWatch(watchIdRef)
-          hasFixRef.current = false
           setStatus('denied')
           setLocation(null)
           return
@@ -114,7 +113,6 @@ export function useNearby(): NearbyState {
 
   const stopNearby = useCallback(() => {
     clearActiveWatch(watchIdRef)
-    hasFixRef.current = false
     setStatus('idle')
     setLocation(null)
   }, [])

@@ -11,7 +11,7 @@ proving it works.
 pnpm dev            # http://localhost:3000
 pnpm build && pnpm start
 pnpm run check                            # every check: below, in one pass
-pnpm run check:verify-waits                # FAILs on any waitForFunction call outside scripts/lib/verify-settle.ts, and on one inside it without a literal timeout in args[2]; scans .mts/.ts/.tsx under scripts/
+pnpm run check:verify-waits               # FAILs on any waitForFunction call outside scripts/lib/verify-settle.ts, and on one inside it without a literal timeout in args[2]; scans .mts/.ts/.tsx under scripts/
 pnpm run check:parsers                    # parsers against saved fixtures; SKIPs (exit 0) if fixtures/ is absent
 pnpm run check:takeoffs-prerender         # takeoffs API route is prerendered at build time; needs a fresh `pnpm run build`
 pnpm run check:clubs-prerender            # clubs page is prerendered for the curated set at build time; needs a fresh `pnpm run build`

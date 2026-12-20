@@ -1,6 +1,6 @@
-import { Activity, createElement, type ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
+import { renderHookInActivity } from './render-hook-in-activity'
 import { useTakeoffs } from './use-takeoffs'
 
 // Stubs global fetch, the same real boundary fetchTakeoffs calls, rather than mocking
@@ -136,18 +136,12 @@ describe('useTakeoffs', () => {
     }
 
     function renderInActivity() {
-      let mode: 'visible' | 'hidden' = 'visible'
-      // ActivityProps requires children in props, which createElement's overloads only accept there.
-      // eslint-disable-next-line react/no-children-prop
-      const wrapper = ({ children }: { children: ReactNode }) => createElement(Activity, { mode, children })
-      const rendered = renderHook(() => useTakeoffs(160), { wrapper })
+      const { setMode, ...rendered } = renderHookInActivity(() => useTakeoffs(160))
       return {
         ...rendered,
         async reveal() {
-          mode = 'hidden'
-          rendered.rerender()
-          mode = 'visible'
-          rendered.rerender()
+          setMode('hidden')
+          setMode('visible')
           await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2))
         },
       }

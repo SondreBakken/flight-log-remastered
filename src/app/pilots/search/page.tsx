@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
 import SearchPilots from '@/features/search-pilots'
-import { isValidSearchQuery, MIN_SIGNIFICANT_QUERY_LENGTH, searchPilots } from '@/lib/flightlog/pilot-search'
+import { isValidSearchQuery, searchPilots } from '@/lib/flightlog/pilot-search'
 import { resolveFollowButtonState } from '@/lib/follows/resolve-viewer-follow-state'
 
 export const metadata: Metadata = { title: 'Find pilots' }
@@ -36,7 +36,6 @@ export async function Search({ searchParams }: { searchParams: SearchPageParams 
     return (
       <SearchPilots
         query={query}
-        minLength={MIN_SIGNIFICANT_QUERY_LENGTH}
         results={null}
         isSignedIn={isSignedIn}
         followedPilotIds={followedPilotIds}
@@ -60,7 +59,6 @@ export async function Search({ searchParams }: { searchParams: SearchPageParams 
   return (
     <SearchPilots
       query={query}
-      minLength={MIN_SIGNIFICANT_QUERY_LENGTH}
       results={outcome.results}
       isSignedIn={isSignedIn}
       followedPilotIds={followedPilotIds}

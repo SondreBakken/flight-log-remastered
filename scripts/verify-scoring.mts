@@ -7,7 +7,7 @@ import { isClosedRingRotationOfOwnCoordinates, isRotationOfOwnCoordinates } from
 import { hasErrorPageHeading } from './lib/error-page'
 import { createReporter } from './lib/verify-report'
 import { waitForCondition, waitForMapSettled, waitForPaintIdle } from './lib/verify-settle'
-import { SCORING_LINE_COLOR } from '../src/features/show-flight-track/colors'
+import { SCORING_LAYER_ID, SCORING_LINE_COLOR } from '../src/features/show-flight-track/colors'
 
 // #15's scoring overlay, checked against a scene per real flight — each one exercising a
 // different absence/degenerate/collision shape — plus one toggle; see docs/testing.md's own
@@ -137,7 +137,6 @@ function pageHasErrorBoundaryText(page: Page): Promise<boolean> {
 type CanvasColorSample = { distinctColors: number; matchCount: number }
 
 const SCORING_COLOR_MATCH_DISTANCE = 40
-const SCORING_LINE_LAYER_ID = 'scoring-overlay-line'
 
 // matchCount is the number of 3 px grid samples within SCORING_COLOR_MATCH_DISTANCE (RGB
 // Euclidean) of colorHex. Only arguments cross into the page function, hence the threshold as one.
@@ -195,7 +194,7 @@ async function setScoringLineVisibility(page: Page, visibility: 'visible' | 'non
       map.setLayoutProperty(layerId, 'visibility', value)
       return true
     },
-    { layerId: SCORING_LINE_LAYER_ID, value: visibility },
+    { layerId: SCORING_LAYER_ID, value: visibility },
   )
   await waitForPaintIdle(page, { handle: '__flightTrackMap', tailMs: 500 })
   return changed
@@ -437,7 +436,7 @@ await runScene({
           `${colourLabel} (near-amber samples: ${shown.matchCount} shown vs ${hidden.matchCount} hidden)`,
         )
       } else {
-        report(false, `${colourLabel}, but ${SCORING_LINE_LAYER_ID} layer absent, so the line cannot be hidden to compare`)
+        report(false, `${colourLabel}, but ${SCORING_LAYER_ID} layer absent, so the line cannot be hidden to compare`)
       }
     } else {
       report(false, 'trip 1001428: .maplibregl-canvas element is present, to know where to sample pixels from')

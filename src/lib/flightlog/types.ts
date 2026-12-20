@@ -12,8 +12,6 @@ export type Pilot = {
 // need it first.
 export type PilotId = Pilot['userId']
 
-// isSafeInteger, not isInteger: values past 2^53 (e.g. from `1e308` or an over-precision
-// literal in stored JSON) still pass isInteger after float coercion but are not real ids.
 export function isValidPilotId(value: unknown): value is PilotId {
   return isPositiveSafeInteger(value)
 }
@@ -27,6 +25,8 @@ export function isValidPilotId(value: unknown): value is PilotId {
 // visible unmatched omission (see browse-flown-sites-map/join-flown-sites.ts), never to drop.
 export type TakeoffRef = { countryId: number; takeoffId: number }
 
+// isSafeInteger, not isInteger: values past 2^53 (e.g. from `1e308` or an over-precision
+// literal in stored JSON) still pass isInteger after float coercion but are not real ids.
 function isPositiveSafeInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
 }
