@@ -166,22 +166,42 @@ describe('buildTakeoffsMapData — wind category classification', () => {
     else expect(Math.sign(deltaLon)).toBe(expected.lon)
   })
 
-  // D2's Mercator mutation (dividing by cos(latitude) changed to multiplying) passes every
-  // sign-only check above unchanged — both operations preserve sign, only magnitude differs.
-  // An exact numeric expectation is what actually distinguishes "divide" from "multiply": at
-  // 60N, cos(60°) = 0.5 exactly, so dividing doubles the raw ray length and multiplying halves
-  // it — a 4x gap between the two readings, not a rounding-sized one.
-  it('scales the east-west ray length by 1/cos(latitude), not cos(latitude) — an exact magnitude, not just a direction', () => {
+  // MapLibre draws Web Mercator: longitude degrees are linear in pixels at every latitude, so
+  // an east ray's longitude delta equals the requested length at any latitude (no division by
+  // cos(latitude)). Comparing 60N with 10N pins that the delta does not depend on latitude.
+  it('keeps the east ray’s longitude delta equal to the requested length at every latitude', () => {
     const rayLengthDegrees = 0.01
-    const data = buildTakeoffsMapData(
-      [makeTakeoff({ takeoffId: 1, name: 'FacesEast', lat: 60, lon: 10, wind: 32 })], // E only
-      rayLengthDegrees,
-    )
+    for (const lat of [60, 10]) {
+      const data = buildTakeoffsMapData(
+        [makeTakeoff({ takeoffId: 1, name: 'FacesEast', lat, lon: 10, wind: 32 })], // E only
+        rayLengthDegrees,
+      )
+      const [lon] = data.rays.features[0]!.geometry.coordinates[1]
+      expect(lon - 10).toBeCloseTo(rayLengthDegrees, 10)
+    }
+  })
 
-    const [lon] = data.rays.features[0]!.geometry.coordinates[1]
-    const deltaLon = lon - 10
+  it('scales the north ray’s latitude delta by cos(latitude), the Mercator stretch at the origin', () => {
+    const rayLengthDegrees = 0.01
+    for (const lat of [60, 10]) {
+      const data = buildTakeoffsMapData(
+        [makeTakeoff({ takeoffId: 1, name: 'FacesNorth', lat, lon: 10, wind: 128 })], // N only
+        rayLengthDegrees,
+      )
+      const [, endLat] = data.rays.features[0]!.geometry.coordinates[1]
+      expect(endLat - lat).toBeCloseTo(rayLengthDegrees * Math.cos((lat * Math.PI) / 180), 10)
+    }
+  })
 
-    expect(deltaLon).toBeCloseTo(rayLengthDegrees / Math.cos((60 * Math.PI) / 180), 10)
+  it.each([128, 64, 32, 16, 8, 4, 2, 1])('draws wind bit %i at the default length as 24 screen pixels', (wind) => {
+    const lat = 60
+    const worldPx = 512 * 2 ** 9
+    const data = buildTakeoffsMapData([makeTakeoff({ takeoffId: 1, name: 'Site', lat, lon: 10, wind })])
+    const [lon, endLat] = data.rays.features[0]!.geometry.coordinates[1]
+    const dxPx = ((lon - 10) * worldPx) / 360
+    const dyPx = ((endLat - lat) * worldPx) / 360 / Math.cos((lat * Math.PI) / 180)
+
+    expect(Math.hypot(dxPx, dyPx)).toBeCloseTo(24, 6)
   })
 })
 
@@ -189,8 +209,7 @@ describe('rayLengthDegreesAtZoom — D4: a screen-constant ray across zoom level
   // MapLibre's Web Mercator projection doubles pixels-per-degree-longitude with every zoom
   // level, independent of latitude — so the DEGREE length that renders at a fixed pixel size
   // must halve at the same rate, the exact inverse of the 64x-over-6-levels growth a fixed
-  // degree length produces (see build-takeoffs-geojson.ts's own doc comment for the measured
-  // 7.3px-to-466px figures this replaces).
+  // degree length produces (see build-takeoffs-geojson.ts's own doc comment).
   it('halves for every zoom level up', () => {
     const z9 = rayLengthDegreesAtZoom(9)
     const z10 = rayLengthDegreesAtZoom(10)
@@ -198,6 +217,10 @@ describe('rayLengthDegreesAtZoom — D4: a screen-constant ray across zoom level
 
     expect(z10).toBeCloseTo(z9 / 2, 10)
     expect(z15).toBeCloseTo(z9 / 64, 10)
+  })
+
+  it.each([9, 15])('renders 24 px on MapLibre’s 512 px world at zoom %i', (zoom) => {
+    expect((rayLengthDegreesAtZoom(zoom) * 512 * 2 ** zoom) / 360).toBeCloseTo(24, 6)
   })
 
   it('is always positive, for any real zoom level', () => {
@@ -219,7 +242,7 @@ describe('rescaleRayLength — recomputing ray endpoints without rebuilding the 
     expect(ray.geometry.coordinates[1]).not.toEqual(data.rays.features[0]!.geometry.coordinates[1])
 
     const [lon] = ray.geometry.coordinates[1]
-    expect(lon - 11).toBeCloseTo(0.05 / Math.cos((61 * Math.PI) / 180), 10)
+    expect(lon - 11).toBeCloseTo(0.05, 10)
   })
 
   it('produces an equivalent result to building at that length directly', () => {

@@ -116,26 +116,27 @@ function toSiteFeature(takeoff: TakeoffMapEntry): TakeoffSiteFeature {
 // becomes visible at is the zoom it should already look right at.
 export const RAY_MIN_ZOOM = 9
 
-const WEB_MERCATOR_TILE_PX = 256
+// MapLibre defines zoom on a 512 px world (512 * 2**zoom px wide), not on the 256 px raster tile
+// size osm-raster-style.ts requests — that value only decides which tiles are fetched.
+const MAPLIBRE_WORLD_PX = 512
 
 // MapLibre's Web Mercator projection maps longitude degrees to screen pixels linearly and
-// independent of latitude — pixelsPerDegreeLongitude = tilePx * 2**zoom / 360 — so a ray built
-// from a FIXED degree length grows by exactly 2x per zoom level: 64x across the 9-to-15 band a
-// ray is actually visible in (7.3px at 9, hidden under the site's own 6px marker; 466px at 15,
-// running off every screen edge and reading as a property boundary instead of a symbol). A
+// independent of latitude — pixelsPerDegreeLongitude = MAPLIBRE_WORLD_PX * 2**zoom / 360 — so a
+// ray built from a FIXED degree length grows by exactly 2x per zoom level: 64x across the 9-to-15
+// band a ray is actually visible in (hidden under the site's own 6px marker at 9, running off
+// every screen edge at 15 and reading as a property boundary instead of a symbol). A
 // symbolic mark should hold a constant screen size instead. RAY_LENGTH_PIXELS is that target;
-// rayLengthDegreesAtZoom converts it to the degree length that renders at exactly that many
-// pixels at a given zoom — index.tsx recomputes ray geometry with it on every zoom change (see
-// rescaleRayLength below), the same way MapLibre's own circle-radius stops already keep the
+// rayLengthDegreesAtZoom converts it to the longitude-degree length L that renders at exactly that
+// many pixels at a given zoom — index.tsx recomputes ray geometry with it on every zoom change
+// (see rescaleRayLength below), the same way MapLibre's own circle-radius stops already keep the
 // site markers a fixed pixel size without this file's help.
 //
-// rayEndpoint's own cos(latitude) term, below, is a separate, orthogonal correction: it keeps
-// a ray isotropic — equal length on every bearing — at a GIVEN zoom and latitude. This constant
-// is what keeps that length constant ACROSS zoom levels; the two compose rather than overlap.
+// rayEndpoint turns L into a latitude delta that is equally long on screen, so the ray has the same
+// pixel length on every bearing; this constant keeps that length constant ACROSS zoom levels.
 const RAY_LENGTH_PIXELS = 24
 
 export function rayLengthDegreesAtZoom(zoom: number): number {
-  const pixelsPerDegreeLongitude = (WEB_MERCATOR_TILE_PX * 2 ** zoom) / 360
+  const pixelsPerDegreeLongitude = (MAPLIBRE_WORLD_PX * 2 ** zoom) / 360
   return RAY_LENGTH_PIXELS / pixelsPerDegreeLongitude
 }
 
@@ -150,17 +151,17 @@ const BEARING_DEGREES: Readonly<Record<CompassOctant, number>> = Object.fromEntr
   OCTANTS_CLOCKWISE.map((octant, clockwiseIndex) => [octant, clockwiseIndex * 45]),
 ) as Record<CompassOctant, number>
 
-// Offsets a ray's endpoint from its site by a fixed small distance in the given compass
-// direction. The longitude term is scaled by cos(latitude) so the ray reads as the same visual
-// length at Norway's latitudes as it would at the equator — plain unscaled degrees would draw a
-// visibly SHORTENED ray east-west this far north (a degree of longitude is worth barely half a
-// degree of latitude's ground distance at 60N), not a stretched one.
+// Offsets a ray's endpoint from its site so it measures rayLengthDegrees longitude-degrees on
+// screen on every bearing. Web Mercator draws longitude linearly (the east-west delta is the length
+// itself) and stretches latitude by 1/cos(latitude) at the ray's origin, so the north-south delta is
+// shrunk by cos(latitude) to cover the same pixels. The scale is read at the origin only; it drifts
+// along a ray by well under a hundredth of a pixel.
 function rayEndpoint(origin: [number, number], octant: CompassOctant, rayLengthDegrees: number): [number, number] {
   const [lon, lat] = origin
   const bearingRadians = (BEARING_DEGREES[octant] * Math.PI) / 180
   const latRadians = (lat * Math.PI) / 180
-  const deltaLat = rayLengthDegrees * Math.cos(bearingRadians)
-  const deltaLon = (rayLengthDegrees * Math.sin(bearingRadians)) / Math.cos(latRadians)
+  const deltaLat = rayLengthDegrees * Math.cos(bearingRadians) * Math.cos(latRadians)
+  const deltaLon = rayLengthDegrees * Math.sin(bearingRadians)
   return [lon + deltaLon, lat + deltaLat]
 }
 
