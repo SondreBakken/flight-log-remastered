@@ -519,7 +519,7 @@ function TakeoffRow({
 // other look like it was never applied at all. See B1 in the branch's own review — that
 // was exactly this bug: selecting a region, then a wind direction, blamed the region alone.
 function buildEmptyStateMessage(query: string, regionFilter: RegionFilter, regionName: string | undefined, windFilter: WindFilter): string {
-  const verb = query !== '' ? `match “${query}”` : 'recorded'
+  const verb = query.trim() !== '' ? `match “${query}”` : 'recorded'
   const regionClause = regionFilter !== 'all' ? ` in ${regionName}` : ''
   const windClause = windFilter !== 'all' ? ` that work in ${windFilter}` : ''
   return `No takeoffs ${verb}${regionClause}${windClause}.`

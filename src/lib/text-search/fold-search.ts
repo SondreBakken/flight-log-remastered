@@ -63,18 +63,19 @@ function collapseRepeatedLetters(value: string): string {
 // leaves whitespace runs untouched too, and 79 real Norway names carry a double space where
 // the same name typed by a pilot would only have one. Without this, a query typed with a
 // single space (what's visibly on screen) cannot be a substring of a folded name that still
-// carries two.
+// carries two. Edge whitespace is trimmed too, so a padded query (a mobile keyboard's
+// trailing space, a paste) still matches.
 function collapseWhitespace(value: string): string {
   return value.replace(/\s+/g, ' ')
 }
 
 export function foldForSearch(value: string): string {
-  return collapseWhitespace(collapseRepeatedLetters(applyCharacterFold(stripCombiningMarks(value.toLowerCase()))))
+  return collapseWhitespace(collapseRepeatedLetters(applyCharacterFold(stripCombiningMarks(value.toLowerCase())))).trim()
 }
 
 // Substring, not prefix — Norwegian site names are frequently compounds (Øksnanuten,
 // Fjærland), and pilots type the second half, per the issue's own note. An empty query folds
-// to the empty string, which `String.prototype.includes` treats as a substring of anything —
+// (or a whitespace-only one) to the empty string, which `String.prototype.includes` treats as a substring of anything —
 // deliberately: no query typed yet means "show everything," not "show nothing."
 export function matchesFoldedQuery(name: string, query: string): boolean {
   return foldForSearch(name).includes(foldForSearch(query))
