@@ -103,3 +103,20 @@ describe('Barogram points that share seconds', () => {
     expect(screen.getByTestId('barogram-hover-indicator').getAttribute('data-index')).toBe('3')
   })
 })
+
+describe('Barogram hovered point dropped by downsampling', () => {
+  it('draws the nearest surviving point in time', () => {
+    const longTrack = Array.from({ length: 2000 }, (_, i) => point(i * 10, 1000 + (i % 7)))
+    const dropped = longTrack.findIndex((_, i) => {
+      const { unmount } = render(<Barogram points={longTrack} hoveredIndex={i} onHoverIndex={NO_HOVER} />)
+      const drawn = screen.getByTestId('barogram-hover-indicator').getAttribute('data-index')
+      unmount()
+      return drawn !== String(i)
+    })
+    expect(dropped).toBeGreaterThan(-1)
+
+    render(<Barogram points={longTrack} hoveredIndex={dropped} onHoverIndex={NO_HOVER} />)
+    const drawnSeconds = Number(screen.getByTestId('barogram-hover-indicator').getAttribute('data-seconds'))
+    expect(Math.abs(drawnSeconds - longTrack[dropped].secondsFromStart)).toBeLessThanOrEqual(100)
+  })
+})
