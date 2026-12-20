@@ -97,8 +97,15 @@ function isFlightlogRoot(location: string): boolean {
   return resolved.origin === new URL(FLIGHTLOG_ORIGIN).origin && resolved.pathname === '/'
 }
 
-async function retryAfterReminting(path: string, referer: string, init?: FlightlogRequestInit): Promise<GatedFetchResult> {
-  currentSession = null
+async function retryAfterReminting(
+  path: string,
+  failedSession: Session,
+  referer: string,
+  init?: FlightlogRequestInit,
+): Promise<GatedFetchResult> {
+  // A concurrent request may already have replaced the session this attempt used; clearing the
+  // cache then would throw away its fresh replacement and force a needless extra mint.
+  if (currentSession === failedSession) currentSession = null
   const retry = await requestOnce(path, await getSession(), referer, init)
   if (isSessionGate(retry)) {
     throw new Error(`flightlog.org refused ${path} — session gate, or the resource does not exist`)
@@ -107,17 +114,18 @@ async function retryAfterReminting(path: string, referer: string, init?: Flightl
 }
 
 // Shared by fetchFlightlogText and postFlightlogText: decide whether the first attempt hit
-// the session gate, re-minting and retrying once if so. Whether re-issuing `init` a second
+// the session gate, retrying once on a fresh session if so. Whether re-issuing `init` a second
 // time is actually safe is a per-caller question — see postFlightlogText's own comment at its
 // call site, since a GET and a POST don't carry the same idempotency guarantee just because
 // they share this plumbing.
 async function resolveGatedResult(
   path: string,
   firstAttempt: GatedFetchResult,
+  failedSession: Session,
   referer: string,
   init?: FlightlogRequestInit,
 ): Promise<GatedFetchResult> {
-  return isSessionGate(firstAttempt) ? await retryAfterReminting(path, referer, init) : firstAttempt
+  return isSessionGate(firstAttempt) ? await retryAfterReminting(path, failedSession, referer, init) : firstAttempt
 }
 
 // fetchFlightlogText's own non-ok handling: every one of its callers (clubs.ts, tracks.ts,
@@ -128,10 +136,11 @@ async function resolveGatedResult(
 async function resolveGatedText(
   path: string,
   firstAttempt: GatedFetchResult,
+  failedSession: Session,
   referer: string,
   init?: FlightlogRequestInit,
 ): Promise<string> {
-  const result = await resolveGatedResult(path, firstAttempt, referer, init)
+  const result = await resolveGatedResult(path, firstAttempt, failedSession, referer, init)
 
   if (!result.ok) {
     throw new Error(`flightlog.org returned ${result.status} for ${path}`)
@@ -143,8 +152,9 @@ export async function fetchFlightlogText(
   path: string,
   { referer = FLIGHTLOG_ORIGIN }: { referer?: string } = {},
 ): Promise<string> {
-  const firstAttempt = await requestOnce(path, await getSession(), referer)
-  return resolveGatedText(path, firstAttempt, referer)
+  const session = await getSession()
+  const firstAttempt = await requestOnce(path, session, referer)
+  return resolveGatedText(path, firstAttempt, session, referer)
 }
 
 // postFlightlogText's one caller (pilot-search.ts) needs more than fetchFlightlogText's
@@ -168,7 +178,8 @@ export async function postFlightlogText(
     body,
   }
 
-  const firstAttempt = await requestOnce(path, await getSession(), referer, init)
+  const session = await getSession()
+  const firstAttempt = await requestOnce(path, session, referer, init)
   // resolveGatedResult re-issues `init` verbatim against a freshly-minted session when the
   // first attempt hits the session gate — the same policy fetchFlightlogText uses, but that
   // policy was reasoned for a GET with no body, safe to repeat by construction. Repeating
@@ -178,7 +189,7 @@ export async function postFlightlogText(
   // anything. That argument is specific to this one target; a future POST added here for an
   // actual write (e.g. a=30's new-flight wizard, a=37 login) must not inherit it — a
   // session-gated write needs its own judgement about whether retrying is safe, not this one.
-  const result = await resolveGatedResult(path, firstAttempt, referer, init)
+  const result = await resolveGatedResult(path, firstAttempt, session, referer, init)
 
   if (result.status === 302) {
     return { kind: 'redirect', location: result.headers.get('location') }
