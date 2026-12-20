@@ -793,6 +793,23 @@ describe('PilotVerification, expired code (#431)', () => {
     expect(screen.queryByText(/It expires at/)).toBeNull()
   })
 
+  it('still flips once the clock reaches the expiry after the timer fired while the clock read earlier', () => {
+    renderPendingAt('2026-08-13T10:31:00.000Z')
+    vi.setSystemTime(new Date('2026-08-13T10:30:00.000Z'))
+
+    act(() => {
+      vi.advanceTimersByTime(60_000)
+    })
+    expect(screen.getByText(/It expires at/)).toBeTruthy()
+
+    act(() => {
+      vi.advanceTimersByTime(60_000)
+    })
+
+    expect(screen.getByText(EXPIRED_COPY)).toBeTruthy()
+    expect(screen.queryByText(/It expires at/)).toBeNull()
+  })
+
   // The server render and the hydration pass must agree whatever the clock says, so the server
   // snapshot is always the live view; the client snapshot takes over after hydration.
   it('server-renders the live copy even when the client clock is past the expiry', () => {

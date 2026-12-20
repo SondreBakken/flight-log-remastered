@@ -71,7 +71,8 @@ export function PilotVerification({ status, pilotId, onStatusChanged }: PilotVer
   // How long a message set here stays visible is decided at the moment it's constructed, via its
   // own `survivesLandingOnPending` field (see TriggerMessage's own doc comment for why) — the
   // clearing rule in the `prevStatus` check below just reads that field, it doesn't infer anything
-  // from `kind`.
+  // from `kind`. The `prevPilotId` compare further below is the other place that clears it: a
+  // relink.
   const [message, setMessage] = useState<TriggerMessage>(null)
 
   // 'requesting': startPilotVerificationAction is actually in flight. 'awaiting-refresh': the
@@ -223,7 +224,16 @@ function useIsCodeExpired(otpExpiresAt: Date | null): boolean {
   const subscribe = useCallback(
     (onChange: () => void) => {
       if (expiresMs == null || Date.now() >= expiresMs) return () => {}
-      const timeoutId = setTimeout(onChange, expiresMs - Date.now())
+      // Re-arms until the clock really reaches the expiry: a timer can fire early against Date (a
+      // clock stepped backwards, a delay past setTimeout's 2^31-1 ms cap), and React does not
+      // re-subscribe after a snapshot that still reads false.
+      let timeoutId: ReturnType<typeof setTimeout>
+      const arm = () => {
+        const remainingMs = expiresMs - Date.now()
+        if (remainingMs <= 0) return onChange()
+        timeoutId = setTimeout(arm, remainingMs)
+      }
+      arm()
       return () => clearTimeout(timeoutId)
     },
     [expiresMs],
