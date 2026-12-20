@@ -87,7 +87,7 @@ function readDescription(cell: Nodes): string | null {
 // already documents for the pilot-logbook scrape), so a missing ref here is a normal null, not
 // a thrown error.
 function readTakeoffRef(rows: Map<string, Nodes>): FlightDetail['takeoffRef'] {
-  const href = rows.get('Takeoff')?.find('a').first().attr('href')
+  const href = rows.get('Takeoff')?.find('a').not(HONEYPOT_SELECTOR).first().attr('href')
   const countryId = readIdFromHref(href, 'country_id')
   const takeoffId = readIdFromHref(href, 'start_id')
   return countryId === null || takeoffId === null ? null : { countryId, takeoffId }

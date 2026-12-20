@@ -235,4 +235,12 @@ describe('parseFlightDetail', () => {
     const detail = parseFlightDetail(html, 1001964)
     expect(detail?.takeoffType).toBeNull()
   })
+
+  it('resolves takeoffRef from the real takeoff anchor, not a honeypot anchor placed before it', () => {
+    const html = POPULATED_HTML.replace(
+      "<a href='https://flightlog.org/fl.html?l=1&a=22&country_id=160&start_id=179'>",
+      "<a href='fl.html?l=1&a=22&country_id=1&start_id=1' class='hp-nav' rel='nofollow' data-trap='1'>Resources</a><a href='https://flightlog.org/fl.html?l=1&a=22&country_id=160&start_id=179'>",
+    )
+    expect(parseFlightDetail(html, 803981)?.takeoffRef).toEqual({ countryId: 160, takeoffId: 179 })
+  })
 })

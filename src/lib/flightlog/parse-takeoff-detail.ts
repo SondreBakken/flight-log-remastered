@@ -1,4 +1,5 @@
 import * as cheerio from 'cheerio'
+import { HONEYPOT_SELECTOR } from './honeypot'
 import type { Nodes } from './parse-flightlog-table'
 import type { SiteRecord, SiteRecordClass, TakeoffDetail } from './types'
 import { readIdFromHref } from './parse-takeoff-flights'
@@ -183,7 +184,7 @@ export function parseTakeoffDetail(html: string, takeoffId: number): TakeoffDeta
     region: readLabelledText(rows, 'region'),
     altitude: readLabelledText(rows, 'Altitude'),
     description: readDescription(descriptionCell),
-    linkUrl: linkCell ? (linkCell.find('a').first().attr('href') ?? null) : null,
+    linkUrl: linkCell ? (linkCell.find('a').not(HONEYPOT_SELECTOR).first().attr('href') ?? null) : null,
     createdAt: readLabelledText(rows, 'created', dateOrNull),
     updatedAt: readLabelledText(rows, 'Updated', dateOrNull),
     siteRecords: readSiteRecords($, siteRecordCell, takeoffId),

@@ -148,4 +148,12 @@ describe('parseTakeoffDetail', () => {
     const html = POPULATED_HTML.replace('PG: <a href=', "XX: <a href=")
     expect(() => parseTakeoffDetail(html, 179)).toThrow(/site record/)
   })
+
+  it('reads linkUrl from the real anchor, not a honeypot anchor placed before it', () => {
+    const html = POPULATED_HTML.replace(
+      "<a href='http://goo.gl/maps/eiVlQ'>",
+      "<a href='/resources/ab12' class='hp-nav' rel='nofollow' data-trap='1'>Resources</a><a href='http://goo.gl/maps/eiVlQ'>",
+    )
+    expect(parseTakeoffDetail(html, 179).linkUrl).toBe('http://goo.gl/maps/eiVlQ')
+  })
 })
