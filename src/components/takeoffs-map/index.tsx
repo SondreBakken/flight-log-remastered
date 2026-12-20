@@ -99,8 +99,8 @@ function siteBounds(features: TakeoffSiteFeature[]): LngLatBounds | null {
   )
 }
 
-function siteFeatureAt(map: MapLibreMap, event: MapMouseEvent, layerId: string): MapGeoJSONFeature | undefined {
-  return map.queryRenderedFeatures(event.point, { layers: [layerId] })[0]
+function siteFeatureAt(map: MapLibreMap, event: MapMouseEvent, layerIds: string[]): MapGeoJSONFeature | undefined {
+  return map.queryRenderedFeatures(event.point, { layers: layerIds })[0]
 }
 
 // queryRenderedFeatures's geometry type is a broad GeoJSON union; every layer this reads from
@@ -207,7 +207,7 @@ function addSitesAndClusters(map: MapLibreMap, data: TakeoffsMapData): void {
 
 function wireClusterExpansion(map: MapLibreMap): void {
   map.on('click', CLUSTER_LAYER_ID, (event) => {
-    const feature = siteFeatureAt(map, event, CLUSTER_LAYER_ID)
+    const feature = siteFeatureAt(map, event, [CLUSTER_LAYER_ID])
     const clusterId = feature?.properties?.cluster_id as number | undefined
     if (clusterId === undefined) return
     const source = map.getSource(SITES_SOURCE_ID) as GeoJSONSource
@@ -225,31 +225,31 @@ function wireClusterExpansion(map: MapLibreMap): void {
 // function at all.
 export function wireSitePopups(map: MapLibreMap, countryId: number): void {
   const siteLayers = [UNCLUSTERED_NONE_LAYER_ID, UNCLUSTERED_ALL_LAYER_ID, UNCLUSTERED_SOME_LAYER_ID]
-  for (const layerId of siteLayers) {
-    map.on('click', layerId, (event) => {
-      const feature = siteFeatureAt(map, event, layerId)
-      if (!feature) return
-      const takeoffId = Number(feature.properties?.takeoffId)
-      // A malformed or missing takeoffId (see #47's own review gap on unguarded numeric
-      // coercion) must never open a popup linking to /takeoffs/NaN — silently skip rather than
-      // render a broken link.
-      if (!Number.isFinite(takeoffId)) {
-        console.error('[TakeoffsMap] site feature is missing a valid takeoffId', feature.properties)
-        return
-      }
-      const name = String(feature.properties?.name ?? '')
-      const windSummary = String(feature.properties?.windSummary ?? '')
-      const detailHref = `/countries/${countryId}/takeoffs/${takeoffId}`
-      // The single-marker map on a takeoff's own detail page would otherwise link right back to
-      // the page the visitor is already reading — not a mode flag on this function, just a
-      // comparison against the real current URL, so it applies uniformly regardless of caller.
-      const isCurrentPage = typeof window !== 'undefined' && window.location.pathname === detailHref
-      new Popup()
-        .setLngLat(nearestWorldCopy(pointCoordinates(feature), event.lngLat.lng))
-        .setDOMContent(buildSitePopupContent(name, windSummary, isCurrentPage ? null : detailHref))
-        .addTo(map)
-    })
-  }
+  // MapLibre fires a layer-scoped listener once per layer hit, so a click on overlapping markers
+  // of two wind categories would open two popups: resolve it once, over all three layers.
+  map.on('click', siteLayers, (event) => {
+    const feature = siteFeatureAt(map, event, siteLayers)
+    if (!feature) return
+    const takeoffId = Number(feature.properties?.takeoffId)
+    // A malformed or missing takeoffId (see #47's own review gap on unguarded numeric
+    // coercion) must never open a popup linking to /takeoffs/NaN — silently skip rather than
+    // render a broken link.
+    if (!Number.isFinite(takeoffId)) {
+      console.error('[TakeoffsMap] site feature is missing a valid takeoffId', feature.properties)
+      return
+    }
+    const name = String(feature.properties?.name ?? '')
+    const windSummary = String(feature.properties?.windSummary ?? '')
+    const detailHref = `/countries/${countryId}/takeoffs/${takeoffId}`
+    // The single-marker map on a takeoff's own detail page would otherwise link right back to
+    // the page the visitor is already reading — not a mode flag on this function, just a
+    // comparison against the real current URL, so it applies uniformly regardless of caller.
+    const isCurrentPage = typeof window !== 'undefined' && window.location.pathname === detailHref
+    new Popup()
+      .setLngLat(nearestWorldCopy(pointCoordinates(feature), event.lngLat.lng))
+      .setDOMContent(buildSitePopupContent(name, windSummary, isCurrentPage ? null : detailHref))
+      .addTo(map)
+  })
 }
 
 function wireHoverCursor(map: MapLibreMap): void {

@@ -5,7 +5,14 @@ import type { MapMouseEvent } from 'maplibre-gl'
 import { MapLibreMap, Popup } from 'maplibre-gl'
 import { constructedMaps, makeMapConstructionSucceed, makeMapConstructionThrow } from '@/lib/testing/map-construction'
 import { buildSitePopupContent, TakeoffsMap, TakeoffsMapLegend, unclusteredCategoryFilter, wireSitePopups } from './index'
-import { RAYS_SOURCE_ID, SITES_SOURCE_ID, UNCLUSTERED_NONE_LAYER_ID, WIND_RAY_LAYER_ID } from './site-layer-ids'
+import {
+  RAYS_SOURCE_ID,
+  SITES_SOURCE_ID,
+  UNCLUSTERED_ALL_LAYER_ID,
+  UNCLUSTERED_NONE_LAYER_ID,
+  UNCLUSTERED_SOME_LAYER_ID,
+  WIND_RAY_LAYER_ID,
+} from './site-layer-ids'
 import { RAY_MIN_ZOOM, type TakeoffsMapData } from './build-takeoffs-geojson'
 
 // The real TakeoffsMap mounts an actual maplibre-gl MapLibreMap against a canvas — jsdom has no
@@ -127,26 +134,40 @@ describe('TakeoffsMapLegend', () => {
 })
 
 // A fake object shaped like exactly the slice of MapLibreMap wireSitePopups actually calls:
-// `on` to register the click handler (captured here instead of really firing through MapLibre's
-// own event system) and `queryRenderedFeatures` to stand in for whatever MapLibre would have
-// found under the click.
+// `on` to register click handlers (captured here whatever the layer argument is, a string or an
+// array, instead of really firing through MapLibre's own event system) and
+// `queryRenderedFeatures` to stand in for whatever MapLibre would have found under the click.
+// `click()` fires every captured handler, as MapLibre does for each listener whose layer was hit.
+function fakeMapWithFeatures(
+  featuresByLayer: Record<string, Record<string, unknown>>,
+  clickedLngLat = { lng: 10, lat: 60 },
+): { map: MapLibreMap; click: () => void; on: Mock } {
+  const handlers: Array<(event: MapMouseEvent) => void> = []
+  const on = vi.fn((event: string, _layers: unknown, handler: (event: MapMouseEvent) => void) => {
+    if (event === 'click') handlers.push(handler)
+  })
+  // Topmost first by render order: some, then all, then none.
+  const renderOrder = [UNCLUSTERED_SOME_LAYER_ID, UNCLUSTERED_ALL_LAYER_ID, UNCLUSTERED_NONE_LAYER_ID]
+  const map = {
+    on,
+    queryRenderedFeatures: vi.fn((_point: unknown, options: { layers: string[] }) =>
+      renderOrder
+        .filter((id) => options.layers.includes(id) && id in featuresByLayer)
+        .map((id) => ({ properties: featuresByLayer[id], geometry: { type: 'Point', coordinates: [10, 60] } })),
+    ),
+  } as unknown as MapLibreMap
+  return {
+    map,
+    on,
+    click: () => handlers.forEach((handler) => handler({ point: { x: 0, y: 0 }, lngLat: clickedLngLat } as unknown as MapMouseEvent)),
+  }
+}
+
 function fakeMapWithFeature(
   properties: Record<string, unknown>,
   clickedLngLat = { lng: 10, lat: 60 },
 ): { map: MapLibreMap; click: () => void } {
-  const handlers = new Map<string, (event: MapMouseEvent) => void>()
-  const map = {
-    on: vi.fn((event: string, layerId: string, handler: (event: MapMouseEvent) => void) => {
-      if (event === 'click') handlers.set(layerId, handler)
-    }),
-    queryRenderedFeatures: vi.fn(() => [
-      { properties, geometry: { type: 'Point', coordinates: [10, 60] } },
-    ]),
-  } as unknown as MapLibreMap
-  return {
-    map,
-    click: () => handlers.get(UNCLUSTERED_NONE_LAYER_ID)?.({ point: { x: 0, y: 0 }, lngLat: clickedLngLat } as unknown as MapMouseEvent),
-  }
+  return fakeMapWithFeatures({ [UNCLUSTERED_NONE_LAYER_ID]: properties }, clickedLngLat)
 }
 
 describe('wireSitePopups', () => {
@@ -234,6 +255,45 @@ describe('wireSitePopups', () => {
     expect(Popup).not.toHaveBeenCalled()
     expect(consoleError).toHaveBeenCalled()
     consoleError.mockRestore()
+  })
+
+  it('opens one popup when site markers of different wind categories overlap', () => {
+    const { map, click } = fakeMapWithFeatures({
+      [UNCLUSTERED_NONE_LAYER_ID]: { takeoffId: 1, name: 'A', windSummary: 'x' },
+      [UNCLUSTERED_ALL_LAYER_ID]: { takeoffId: 2, name: 'B', windSummary: 'y' },
+    })
+
+    wireSitePopups(map, 160)
+    click()
+
+    expect(Popup).toHaveBeenCalledTimes(1)
+    const popupInstance = vi.mocked(Popup).mock.results[0]!.value
+    const domContent = popupInstance.setDOMContent.mock.calls[0][0] as HTMLElement
+    expect(domContent.querySelector('a')?.getAttribute('href')).toBe('/countries/160/takeoffs/2')
+  })
+
+  it('opens one popup when only one of the layers is hit', () => {
+    const { map, click } = fakeMapWithFeatures({
+      [UNCLUSTERED_ALL_LAYER_ID]: { takeoffId: 2, name: 'B', windSummary: 'y' },
+    })
+
+    wireSitePopups(map, 160)
+    click()
+
+    expect(Popup).toHaveBeenCalledTimes(1)
+  })
+
+  it('registers one click handler over all three site layers', () => {
+    const { map, on } = fakeMapWithFeatures({})
+
+    wireSitePopups(map, 160)
+
+    const clickCalls = on.mock.calls.filter(([event]) => event === 'click')
+    expect(clickCalls).toHaveLength(1)
+    expect(clickCalls[0]![1]).toHaveLength(3)
+    expect([...(clickCalls[0]![1] as string[])].sort()).toEqual(
+      [UNCLUSTERED_NONE_LAYER_ID, UNCLUSTERED_ALL_LAYER_ID, UNCLUSTERED_SOME_LAYER_ID].sort(),
+    )
   })
 })
 
