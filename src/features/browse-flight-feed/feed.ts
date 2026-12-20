@@ -247,7 +247,7 @@ function toFeedEntries(result: PilotFeedSuccess): FeedEntry[] {
 
 // A site-sourced row carries only what the takeoff's flight table publishes, so what it cannot
 // know is stated rather than guessed: no pilot country, no per-row flight count or open
-// distance, no track, and never 'new' (newness is a pilot-keyed watermark/seen-trip concept,
+// distance, an unknown track state (never looked up), and never 'new' (newness is a pilot-keyed watermark/seen-trip concept,
 // and the pilot here may not be followed). A row with no date cannot be placed in the sorted
 // feed and is dropped.
 function toSiteFeedEntries(result: TakeoffFeedSuccess): FeedEntry[] {
