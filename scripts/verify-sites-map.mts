@@ -7,7 +7,7 @@ import {
   UNCLUSTERED_SOME_LAYER_ID,
   WIND_RAY_LAYER_ID,
 } from '../src/components/takeoffs-map/site-layer-ids'
-import { RAY_MIN_ZOOM } from '../src/components/takeoffs-map/build-takeoffs-geojson'
+import { RAY_MIN_ZOOM, type TakeoffSiteFeature } from '../src/components/takeoffs-map/build-takeoffs-geojson'
 import { TAKEOFF_ROW_COUNT_EXPECTATIONS } from './lib/curated-country-expectations'
 import { formatRange, inRange } from './lib/range'
 import { isSignedOutFollowsConsoleError, isSignedOutFollowsResponse } from './lib/signed-out-follows'
@@ -63,6 +63,40 @@ const TOTAL_TAKEOFF_COUNT_RANGE = TAKEOFF_ROW_COUNT_EXPECTATIONS.find((e) => e.c
 const EXCLUDED_TAKEOFF_COUNT_RANGE = [1700, 2600] as const
 
 const { report, finish } = createReporter()
+
+type SiteFeature = TakeoffSiteFeature
+
+// Bounds in degrees. A site closer to another than the 50px cluster radius at zoom 9 (at most
+// 0.069 deg lon and 0.036 deg lat) always clusters at zoom 9, so a site with no neighbour within
+// 0.2 x 0.1 deg is certain to render individually there.
+const ISOLATION_LON = 0.2
+const ISOLATION_LAT = 0.1
+// At zoom 12 one pixel spans about 0.0000858 deg lon (360 / (512 * 2^12)) and half that in lat at
+// 60N, so these bounds keep a pair at most about 41px apart, inside the 50px cluster radius.
+const DENSE_PAIR_LON = 0.005
+const DENSE_PAIR_LAT = 0.0025
+
+function isSomeSiteWithNoNeighbour(site: SiteFeature, sites: SiteFeature[]): boolean {
+  const [lon, lat] = site.geometry.coordinates
+  return !sites.some((other) => {
+    if (other === site) return false
+    const [otherLon, otherLat] = other.geometry.coordinates
+    return Math.abs(otherLon - lon) < ISOLATION_LON && Math.abs(otherLat - lat) < ISOLATION_LAT
+  })
+}
+
+function findDensePair(someSites: SiteFeature[]): [SiteFeature, SiteFeature] | null {
+  const byLon = [...someSites].sort((a, b) => a.geometry.coordinates[0] - b.geometry.coordinates[0])
+  for (const [index, site] of byLon.entries()) {
+    const [lon, lat] = site.geometry.coordinates
+    for (const other of byLon.slice(index + 1)) {
+      const [otherLon, otherLat] = other.geometry.coordinates
+      if (otherLon - lon >= DENSE_PAIR_LON) break
+      if (Math.abs(otherLat - lat) < DENSE_PAIR_LAT) return [site, other]
+    }
+  }
+  return null
+}
 
 // False when the count never appears (the page did not hydrate or its takeoffs request failed):
 // nothing is clicked then. The regex stays inline because only the predicate's source reaches the page.
@@ -281,7 +315,10 @@ if (settled) {
     // Zoom in on a real, live "some"-category site (picked from the actual dataset, not a
     // guessed coordinate) — past clusterMaxZoom, so it must render individually, and past
     // RAY_MIN_ZOOM, so its wind ray(s) must render too.
-    const sampleSite = someFeatures[0]!
+    // Isolated, so the filter that hides rays of clustered sites cannot hide this one at zoom 9.
+    const isolatedSite = someFeatures.find((site) => isSomeSiteWithNoNeighbour(site, mapData.sites.features))
+    report(isolatedSite !== undefined, `a "some" site with no other plotted site within ${ISOLATION_LON} deg lon and ${ISOLATION_LAT} deg lat exists to sample rays at RAY_MIN_ZOOM`)
+    const sampleSite = isolatedSite ?? someFeatures[0]! // the FAIL above already names the missing isolated site
     const rayPixelLengthAtMinZoom = await rayPixelLengthAt(RAY_MIN_ZOOM)
     const rayPixelLengthAtZoom15 = await rayPixelLengthAt(15)
 
@@ -309,6 +346,42 @@ if (settled) {
     report(unclusteredAtSite > 0, `zoomed in on a real site, individual site markers now render (got ${unclusteredAtSite})`)
     report(clustersAtSite === 0, `zoomed past clusterMaxZoom, nothing renders on the cluster layer any more (got ${clustersAtSite})`)
     report(raysAtSite > 0, `zoomed past the wind-ray minzoom on a real directional site, at least one ray actually renders (got ${raysAtSite})`)
+
+    // --- #421: at zoom 12 two sites closer than the cluster radius bundle into one circle, and
+    // the rays of bundled sites must not draw beside it. A ray counts as stray when its site is
+    // not one of the sites rendered individually. Rays are only checked inside a 30px inset: a
+    // ray is 24px long, so one whose site sits just outside the viewport would otherwise read as
+    // stray.
+    const densePair = findDensePair(someFeatures)
+    report(densePair !== null, `two "some" sites within ${DENSE_PAIR_LON} deg lon and ${DENSE_PAIR_LAT} deg lat exist to exercise a cluster at zoom 12`)
+    if (densePair) {
+      const [first, second] = densePair
+      const midpoint = [
+        (first.geometry.coordinates[0] + second.geometry.coordinates[0]) / 2,
+        (first.geometry.coordinates[1] + second.geometry.coordinates[1]) / 2,
+      ]
+      await page.evaluate((center) => window.__takeoffsMap!.jumpTo({ center: center as [number, number], zoom: 12 }), midpoint)
+      await waitForCondition(page, () => window.__takeoffsMap!.loaded(), 10000)
+      await page.waitForTimeout(500) // let the ray filter sync after the new tiles load
+      const midZoom = await page.evaluate(
+        ({ clusterLayer, siteLayerIds, rayLayer }) => {
+          const map = window.__takeoffsMap!
+          const siteIds = siteLayerIds.flatMap((layerId) => map.queryRenderedFeatures(undefined, { layers: [layerId] }))
+          return {
+            clusters: map.queryRenderedFeatures(undefined, { layers: [clusterLayer] }).length,
+            renderedSiteIds: siteIds.map((feature) => Number(feature.properties.takeoffId)),
+            rayIds: map
+              .queryRenderedFeatures([[30, 30], [1370, 970]], { layers: [rayLayer] })
+              .map((feature) => Number(feature.properties.takeoffId)),
+          }
+        },
+        { clusterLayer: CLUSTER_LAYER_ID, siteLayerIds: siteLayers, rayLayer: WIND_RAY_LAYER_ID },
+      )
+      report(midZoom.clusters > 0, `the dense pair renders as at least one cluster at zoom 12 (got ${midZoom.clusters}), so the stray-ray check below is not vacuous`)
+      const renderedSiteIds = new Set(midZoom.renderedSiteIds)
+      const strayRaysAtMidZoom = midZoom.rayIds.filter((takeoffId) => !renderedSiteIds.has(takeoffId))
+      report(strayRaysAtMidZoom.length === 0, `no ray renders at zoom 12 for a site hidden inside a cluster (found ${strayRaysAtMidZoom.length}: ${strayRaysAtMidZoom.join(', ') || 'none'})`)
+    }
   }
 }
 
