@@ -28,6 +28,21 @@ describe('docs/testing.md fixture recipe', () => {
   })
 })
 
+describe('docs/testing.md pilot fixtures', () => {
+  it('pins the two pilot ids the guide names', () => {
+    const script = readFileSync(join(__dirname, 'check-parsers.mts'), 'utf8')
+    const doc = readFileSync(join(__dirname, '..', 'docs', 'testing.md'), 'utf8')
+    const section = doc.slice(doc.indexOf('\n## Fixtures'))
+    const intro = section.slice(0, section.indexOf('```bash'))
+
+    expect(script).toContain('flownSites.sites.length === 22')
+    expect(script).toContain('email12677 ===')
+    expect(intro).not.toMatch(/any pilot id/i)
+    expect(intro).toContain('both ids are required')
+    expect(intro).toContain('scripts/check-parsers.mts')
+  })
+})
+
 describe('docs/testing.md check list', () => {
   it('lists every check:* script in package.json', () => {
     const doc = readFileSync(join(__dirname, '..', 'docs', 'testing.md'), 'utf8')
