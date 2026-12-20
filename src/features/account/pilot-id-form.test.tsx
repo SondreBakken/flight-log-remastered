@@ -221,3 +221,36 @@ describe('PilotIdForm focus and note placement', () => {
     expect(note.compareDocumentPosition(saved) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
+
+describe('PilotIdForm refresh race', () => {
+  const PILOT_ID_LABEL = 'flightlog.org pilot id'
+
+  it('shows the saved id before the refresh lands, prefills a reopen with it, and keeps newer text when the refresh arrives', async () => {
+    mockSaveFlightlogPilotId.mockResolvedValue({ status: 'success' })
+    const { rerender } = render(<PilotIdForm initialPilotId={LINKED_PILOT_ID} verification={NONE} />)
+
+    fireEvent.click(screen.getByRole('button', { name: EDIT_PILOT_ID }))
+    fireEvent.change(screen.getByLabelText(PILOT_ID_LABEL), { target: { value: '99999' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('Saved.')
+
+    expect(screen.getByText('99999')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: EDIT_PILOT_ID }))
+    expect(screen.getByLabelText(PILOT_ID_LABEL)).toHaveProperty('value', '99999')
+    fireEvent.change(screen.getByLabelText(PILOT_ID_LABEL), { target: { value: '88888' } })
+
+    rerender(<PilotIdForm initialPilotId={99999} verification={NONE} />)
+
+    expect(screen.getByLabelText(PILOT_ID_LABEL)).toHaveProperty('value', '88888')
+  })
+
+  it('keeps the typed id when the prop changes while the form is open with no prior save', () => {
+    const { rerender } = render(<PilotIdForm initialPilotId={LINKED_PILOT_ID} verification={NONE} />)
+    fireEvent.click(screen.getByRole('button', { name: EDIT_PILOT_ID }))
+    fireEvent.change(screen.getByLabelText(PILOT_ID_LABEL), { target: { value: '88888' } })
+
+    rerender(<PilotIdForm initialPilotId={55555} verification={NONE} />)
+
+    expect(screen.getByLabelText(PILOT_ID_LABEL)).toHaveProperty('value', '88888')
+  })
+})

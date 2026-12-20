@@ -181,3 +181,68 @@ describe('AccountForm focus', () => {
     expect(document.activeElement).toBe(save)
   })
 })
+
+describe('AccountForm refresh race', () => {
+  async function saveSam(rerenderable: ReturnType<typeof render>) {
+    fireEvent.click(screen.getByRole('button', { name: EDIT_NAME }))
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Sam' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('Saved.')
+    return rerenderable
+  }
+
+  it('shows the saved name before the refresh lands, prefills a reopen with it, and keeps newer text when the refresh arrives', async () => {
+    mockSaveDisplayName.mockResolvedValue({ status: 'success' })
+    const view = render(<AccountForm initialDisplayName="Alex" />)
+    await saveSam(view)
+
+    expect(screen.getByText('Sam')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: EDIT_NAME }))
+    expect(screen.getByLabelText('Display name')).toHaveProperty('value', 'Sam')
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Samuel' } })
+
+    view.rerender(<AccountForm initialDisplayName="Sam" />)
+
+    expect(screen.getByLabelText('Display name')).toHaveProperty('value', 'Samuel')
+  })
+
+  it.each(['Samuel', '', 'Sam Jones the Third'])(
+    'keeps the typed %j and its focus when the prop changes while the form is open with no prior save',
+    (typed) => {
+      const { rerender } = render(<AccountForm initialDisplayName="Alex" />)
+      fireEvent.click(screen.getByRole('button', { name: EDIT_NAME }))
+      fireEvent.change(screen.getByLabelText('Display name'), { target: { value: typed } })
+
+      rerender(<AccountForm initialDisplayName="Sam" />)
+
+      const input = screen.getByLabelText('Display name')
+      expect(input).toHaveProperty('value', typed)
+      expect(document.activeElement).toBe(input)
+    },
+  )
+
+  it('shows the next prop once it differs from the one the save was made over', async () => {
+    mockSaveDisplayName.mockResolvedValue({ status: 'success' })
+    const view = render(<AccountForm initialDisplayName="Alex" />)
+    await saveSam(view)
+
+    view.rerender(<AccountForm initialDisplayName="Sam" />)
+    view.rerender(<AccountForm initialDisplayName="Alex" />)
+
+    expect(screen.getByText('Alex')).toBeTruthy()
+    expect(screen.queryByText('Sam')).toBeNull()
+  })
+
+  it('keeps the form open after a blank save, before the refresh lands', async () => {
+    mockSaveDisplayName.mockResolvedValue({ status: 'success' })
+    render(<AccountForm initialDisplayName="Alex" />)
+
+    fireEvent.click(screen.getByRole('button', { name: EDIT_NAME }))
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: '   ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('Saved.')
+
+    expect(screen.queryByRole('button', { name: EDIT_NAME })).toBeNull()
+    expect(screen.getByLabelText('Display name')).toBeTruthy()
+  })
+})

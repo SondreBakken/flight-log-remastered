@@ -6,6 +6,7 @@ import { catchActionRejection } from '@/lib/server-actions/catch-action-rejectio
 import { saveDisplayName } from './actions'
 import { submitWithoutReset } from '@/lib/server-actions/submit-without-reset'
 import type { AccountFormState } from './account-form-state'
+import { useLatestSavedValue } from './use-latest-saved-value'
 
 const initialState: AccountFormState = { status: 'idle' }
 
@@ -24,9 +25,10 @@ type AccountFormProps = {
 export function AccountForm({ initialDisplayName, displayNameLoadFailed = false, onSaved }: AccountFormProps) {
   const [state, formAction, pending] = useActionState(saveAndClose, initialState)
   const [isEditing, setIsEditing] = useState(false)
-  const defaultDisplayName = initialDisplayName ?? ''
+  const { value: displayName, recordSave } = useLatestSavedValue(initialDisplayName)
+  const defaultDisplayName = displayName ?? ''
   // A blank or unloaded name has nothing to show as text, so the form stays open for it.
-  const hasValue = !displayNameLoadFailed && Boolean(initialDisplayName?.trim())
+  const hasValue = !displayNameLoadFailed && Boolean(displayName?.trim())
   const showForm = !hasValue || isEditing
 
   // Closes the form and notifies the parent in the submit path, once per save: an error result
@@ -34,6 +36,7 @@ export function AccountForm({ initialDisplayName, displayNameLoadFailed = false,
   async function saveAndClose(previous: AccountFormState, formData: FormData) {
     const next = await catchActionRejection(saveDisplayName(previous, formData))
     if (next.status === 'success') {
+      recordSave(String(formData.get('displayName')))
       setIsEditing(false)
       onSaved?.()
     }
@@ -57,15 +60,14 @@ export function AccountForm({ initialDisplayName, displayNameLoadFailed = false,
       label="Display name:"
       onEdit={() => setIsEditing(true)}
       showForm={showForm}
-      value={initialDisplayName}
+      value={displayName}
     >
       <form action={formAction} className="flex flex-col gap-2" onSubmit={submitWithoutReset(formAction)}>
         <label className="flex flex-col gap-1 text-sm" htmlFor="display-name">
           Display name
           <input
-            // Uncontrolled, so defaultValue applies only on mount: keying on it remounts the input
-            // when a server re-render hands down a different stored name.
-            key={defaultDisplayName}
+            // No key: EditableValueRow mounts the form once per edit session, and a refresh landing
+            // mid-edit must not reset the typed text.
             className="rounded border border-frame px-3 py-1.5 text-sm disabled:opacity-50"
             defaultValue={defaultDisplayName}
             disabled={displayNameLoadFailed}
