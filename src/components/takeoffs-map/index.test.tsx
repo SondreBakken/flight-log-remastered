@@ -6,6 +6,7 @@ import { MapLibreMap, Popup } from 'maplibre-gl'
 import { constructedMaps, makeMapConstructionSucceed, makeMapConstructionThrow } from '@/lib/testing/map-construction'
 import { buildSitePopupContent, TakeoffsMap, TakeoffsMapLegend, unclusteredCategoryFilter, wireSitePopups } from './index'
 import {
+  CLUSTER_LAYER_ID,
   RAYS_SOURCE_ID,
   SITES_SOURCE_ID,
   UNCLUSTERED_ALL_LAYER_ID,
@@ -432,15 +433,20 @@ type LoadedMap = {
   isSourceLoaded: Mock
   querySourceFeatures: Mock
   handlers: Map<string, Array<(event?: unknown) => void>>
+  canvas: { style: { cursor: string } }
+  fireLayer: (event: string, layerId: string) => void
 }
 
 function fakeLoadedMap(): LoadedMap {
+  const layerHandlers = new Map<string, Array<() => void>>()
   const loaded: LoadedMap = {
     addLayer: vi.fn(),
     setFilter: vi.fn(),
     isSourceLoaded: vi.fn(() => true),
     querySourceFeatures: vi.fn(() => []),
     handlers: new Map(),
+    canvas: { style: { cursor: '' } },
+    fireLayer: (event, layerId) => layerHandlers.get(`${event}:${layerId}`)?.forEach((handler) => handler()),
   }
   vi.mocked(MapLibreMap).mockImplementation(function LoadedMapMock(this: object) {
     Object.assign(this, {
@@ -455,7 +461,13 @@ function fakeLoadedMap(): LoadedMap {
       setFilter: loaded.setFilter,
       isSourceLoaded: loaded.isSourceLoaded,
       querySourceFeatures: loaded.querySourceFeatures,
+      getCanvas: () => loaded.canvas,
       on: vi.fn((event: string, ...rest: unknown[]) => {
+        if (rest.length === 2 && typeof rest[0] === 'string') {
+          const key = `${event}:${rest[0]}`
+          layerHandlers.set(key, [...(layerHandlers.get(key) ?? []), rest[1] as () => void])
+          return
+        }
         if (rest.length !== 1) return
         loaded.handlers.set(event, [...(loaded.handlers.get(event) ?? []), rest[0] as () => void])
       }),
@@ -562,5 +574,60 @@ describe('TakeoffsMap wind rays beside clusters', () => {
 
     expect(rayLayer().minzoom).toBe(RAY_MIN_ZOOM)
     expect(map.setFilter).toHaveBeenCalledWith(WIND_RAY_LAYER_ID, rayFilter([179]))
+  })
+})
+
+describe('TakeoffsMap hover cursor', () => {
+  const TAKEOFFS = [{ takeoffId: 1, name: 'A', lat: 60, lon: 10, wind: 128 }]
+
+  afterEach(() => {
+    vi.mocked(MapLibreMap).mockReset()
+  })
+
+  function mountHover() {
+    const map = fakeLoadedMap()
+    render(<TakeoffsMap takeoffs={TAKEOFFS} countryId={160} />)
+    return map
+  }
+
+  it.each([CLUSTER_LAYER_ID, UNCLUSTERED_NONE_LAYER_ID, UNCLUSTERED_ALL_LAYER_ID, UNCLUSTERED_SOME_LAYER_ID])(
+    'wires %s: pointer on enter, cleared on leave',
+    (layerId) => {
+      const map = mountHover()
+
+      map.fireLayer('mouseenter', layerId)
+      expect(map.canvas.style.cursor).toBe('pointer')
+
+      map.fireLayer('mouseleave', layerId)
+      expect(map.canvas.style.cursor).toBe('')
+    },
+  )
+
+  it.each([
+    ['keeps the pointer when leaving one of two overlapping site markers', UNCLUSTERED_SOME_LAYER_ID, UNCLUSTERED_NONE_LAYER_ID],
+    ['keeps the pointer when leaving a cluster that touches a site marker', CLUSTER_LAYER_ID, UNCLUSTERED_ALL_LAYER_ID],
+  ])('%s', (_name, left, stillHovered) => {
+    const map = mountHover()
+
+    map.fireLayer('mouseenter', left)
+    map.fireLayer('mouseenter', stillHovered)
+    map.fireLayer('mouseleave', left)
+
+    expect(map.canvas.style.cursor).toBe('pointer')
+  })
+
+  it('clears the cursor once no interactive layer is hovered, even after a repeated mouseenter', () => {
+    const map = mountHover()
+
+    map.fireLayer('mouseenter', UNCLUSTERED_SOME_LAYER_ID)
+    map.fireLayer('mouseenter', UNCLUSTERED_NONE_LAYER_ID)
+    map.fireLayer('mouseleave', UNCLUSTERED_SOME_LAYER_ID)
+    map.fireLayer('mouseleave', UNCLUSTERED_NONE_LAYER_ID)
+    expect(map.canvas.style.cursor).toBe('')
+
+    map.fireLayer('mouseenter', CLUSTER_LAYER_ID)
+    map.fireLayer('mouseenter', CLUSTER_LAYER_ID)
+    map.fireLayer('mouseleave', CLUSTER_LAYER_ID)
+    expect(map.canvas.style.cursor).toBe('')
   })
 })

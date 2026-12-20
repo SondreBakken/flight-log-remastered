@@ -260,12 +260,20 @@ function wireHoverCursor(map: MapLibreMap): void {
     UNCLUSTERED_ALL_LAYER_ID,
     UNCLUSTERED_SOME_LAYER_ID,
   ]
+  // The layers share one canvas cursor and MapLibre fires their handlers in registration order,
+  // so a leave on one layer must not clear the cursor while another is still under the pointer.
+  const hoveredLayers = new Set<string>()
+  const syncCursor = () => {
+    map.getCanvas().style.cursor = hoveredLayers.size > 0 ? 'pointer' : ''
+  }
   for (const layerId of interactiveLayers) {
     map.on('mouseenter', layerId, () => {
-      map.getCanvas().style.cursor = 'pointer'
+      hoveredLayers.add(layerId)
+      syncCursor()
     })
     map.on('mouseleave', layerId, () => {
-      map.getCanvas().style.cursor = ''
+      hoveredLayers.delete(layerId)
+      syncCursor()
     })
   }
 }
