@@ -49,6 +49,27 @@ describe('CertificateChecklist', () => {
     screen.getByText('45 / 3 flights')
   })
 
+  it.each([
+    ['floors an hours value just below the threshold instead of showing it as reached', 598 / 60, 10, false, '9.9 / 10.0 hours'],
+    ['floors 2399 minutes against 40 hours to 39.9', 2399 / 60, 40, false, '39.9 / 40.0 hours'],
+    ['shows an hours value exactly at the threshold as reached', 10, 10, true, '10.0 / 10.0 hours'],
+  ])('%s', (_name, current, threshold, satisfied, summary) => {
+    const items: EvaluatedRequirement[] = [
+      { kind: 'experience', id: 'total-hours', label: 'Total flight hours', unit: 'hours', current, threshold, satisfied },
+    ]
+    render(<CertificateChecklist isOwner={false} items={items} level="PP3" />)
+    screen.getByText(summary)
+    expect(screen.queryByText('✓') === null).toBe(!satisfied)
+  })
+
+  it('floors a fractional non-hours value instead of rounding it up', () => {
+    const items: EvaluatedRequirement[] = [
+      { kind: 'experience', id: 'flights-over-1h', label: 'Single flights over 1 hour', unit: 'flights', current: 2.5, threshold: 3, satisfied: false },
+    ]
+    render(<CertificateChecklist isOwner={false} items={items} level="PP4" />)
+    screen.getByText('2 / 3 flights')
+  })
+
   it('shows an experience item\'s caveat as a footnote when it has one', () => {
     render(<CertificateChecklist isOwner={false} items={ITEMS} level="PP4" />)
     screen.getByText('Only counts rows flightlog.org recorded as a single flight.')

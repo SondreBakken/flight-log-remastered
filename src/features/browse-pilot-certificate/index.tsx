@@ -49,6 +49,7 @@ export default function PilotCertificateProgress({ flights, isOwner, level, leve
           <CertificateChecklistCard
             isOwner={isOwner}
             items={evaluateRequirements(upcoming, flights, level, levelSetAt, checklist)}
+            key={upcoming}
             level={upcoming}
           />
         </CertificateLevelGroup>
