@@ -1,4 +1,4 @@
-import { breakdownBySite, flightDistanceKm, flyingDaysByDate, parseDurationMinutes, totalDurationMinutes } from '@/lib/flightlog/flight-aggregates'
+import { flightDistanceKm, flyingDaysByDate, parseDurationMinutes, totalDurationMinutes } from '@/lib/flightlog/flight-aggregates'
 import type { Flight } from '@/lib/flightlog/types'
 
 // flightlog.org has no XC flag and no way to check "multiple lift sources" or "safe out-landing"
@@ -7,7 +7,8 @@ import type { Flight } from '@/lib/flightlog/types'
 export const XC_LIKE_DISTANCE_THRESHOLD_KM = 10
 
 export function distinctSiteCount(flights: Flight[]): number {
-  return breakdownBySite(flights).size
+  // A null takeoff is a link-less cell, not a site: it must not count toward the distinct total.
+  return new Set(flights.flatMap((flight) => (flight.takeoff === null ? [] : [flight.takeoff]))).size
 }
 
 // Restricted to flightCount === 1 rows: an aggregated row's duration is a group total across

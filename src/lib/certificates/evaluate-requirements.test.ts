@@ -29,6 +29,17 @@ describe('evaluateRequirements', () => {
     expect(totalFlights).toMatchObject({ kind: 'experience', current: 60, threshold: 60, satisfied: true })
   })
 
+  it('does not let a null-takeoff row satisfy the PP3 distinct-sites gate', () => {
+    const named = ['Voss', 'Sunnfjord', 'Loen', 'Hornindal'].map((takeoff) => flight({ takeoff }))
+    const evaluated = evaluateRequirements('PP3', [...named, flight({ takeoff: null })], 'PP2', null, {})
+    expect(evaluated.find((r) => r.id === 'distinct-sites')).toMatchObject({
+      kind: 'experience',
+      current: 4,
+      threshold: 5,
+      satisfied: false,
+    })
+  })
+
   it('marks an experience item unsatisfied below the threshold', () => {
     const flights = [flight()]
     const evaluated = evaluateRequirements('PP3', flights, 'PP2', null, {})
