@@ -33,11 +33,12 @@ function formatUtcDate(date: Date, locale: string): string {
 }
 
 function formatPlaceholderDay(year: number, month: number, locale: string, rest: string): string | null {
-  if (month < 1 || month > 12) return null
+  const date = toUtcCalendarDate(year, month, 1)
+  if (!date) return null
   const formatted = new Intl.DateTimeFormat(locale, {
     month: 'short',
     year: 'numeric',
     timeZone: 'UTC',
-  }).format(new Date(Date.UTC(year, month - 1, 1)))
+  }).format(date)
   return `${formatted}${rest}`
 }
