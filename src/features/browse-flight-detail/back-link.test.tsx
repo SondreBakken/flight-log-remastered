@@ -19,32 +19,6 @@ beforeEach(() => {
 })
 
 describe('BackLink', () => {
-  // #234: a hardcoded href="/" sent every visitor to the "Recent flights" feed regardless of
-  // which of the several rows that link here (pilot logbook, takeoff detail, flight feed,
-  // account activity, longest flights) they actually came from. router.back() returns to that
-  // real origin instead.
-  it('goes back in history when there is in-app history to go back to (no Navigation API)', () => {
-    vi.spyOn(window.history, 'length', 'get').mockReturnValue(2)
-    render(<BackLink />)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-
-    expect(mockBack).toHaveBeenCalledTimes(1)
-    expect(mockPush).not.toHaveBeenCalled()
-  })
-
-  // A direct load or bookmark has no in-app history to return to — history.back() would either
-  // do nothing or leave the app entirely, so this falls back to the recent-flights feed instead.
-  it('falls back to "/" when there is no history to go back to', () => {
-    vi.spyOn(window.history, 'length', 'get').mockReturnValue(1)
-    render(<BackLink />)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-
-    expect(mockPush).toHaveBeenCalledWith('/')
-    expect(mockBack).not.toHaveBeenCalled()
-  })
-
   // #441: history.length counts cross-origin entries, so a visitor who arrived from another
   // site has length 2 but nothing in-app to go back to. navigation.canGoBack counts same-origin
   // entries only.
@@ -69,6 +43,32 @@ describe('BackLink', () => {
 
     expect(mockBack).toHaveBeenCalledTimes(1)
     expect(mockPush).not.toHaveBeenCalled()
+  })
+
+  // #234: a hardcoded href="/" sent every visitor to the "Recent flights" feed regardless of
+  // which of the several rows that link here (pilot logbook, takeoff detail, flight feed,
+  // account activity, longest flights) they actually came from. router.back() returns to that
+  // real origin instead.
+  it('goes back in history when there is in-app history to go back to (no Navigation API)', () => {
+    vi.spyOn(window.history, 'length', 'get').mockReturnValue(2)
+    render(<BackLink />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+
+    expect(mockBack).toHaveBeenCalledTimes(1)
+    expect(mockPush).not.toHaveBeenCalled()
+  })
+
+  // A direct load or bookmark has no in-app history to return to — history.back() would either
+  // do nothing or leave the app entirely, so this falls back to the recent-flights feed instead.
+  it('falls back to "/" when there is no history to go back to', () => {
+    vi.spyOn(window.history, 'length', 'get').mockReturnValue(1)
+    render(<BackLink />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+
+    expect(mockPush).toHaveBeenCalledWith('/')
+    expect(mockBack).not.toHaveBeenCalled()
   })
 
   it('shows a leading icon on the back button', () => {
