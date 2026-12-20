@@ -29,6 +29,13 @@ describe('osmRasterStyle', () => {
     expect(source.tileSize).toBe(256)
   })
 
+  it('declares maxzoom 19, the deepest level tile.openstreetmap.org serves, so deeper zooms overzoom instead of 404ing', () => {
+    const style = buildStyle()
+
+    const source = style.sources.osm as { maxzoom: number }
+    expect(source.maxzoom).toBe(19)
+  })
+
   it('carries a real OpenStreetMap attribution, required by their tile usage policy', () => {
     expect(OSM_ATTRIBUTION).toContain('openstreetmap.org')
     expect(OSM_ATTRIBUTION.toLowerCase()).toContain('openstreetmap')
