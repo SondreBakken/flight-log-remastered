@@ -438,6 +438,7 @@ type LoadedMap = {
 }
 
 function fakeLoadedMap(): LoadedMap {
+  const layerHandlers = new Map<string, Array<() => void>>()
   const loaded: LoadedMap = {
     addLayer: vi.fn(),
     setFilter: vi.fn(),
@@ -447,7 +448,6 @@ function fakeLoadedMap(): LoadedMap {
     canvas: { style: { cursor: '' } },
     fireLayer: (event, layerId) => layerHandlers.get(`${event}:${layerId}`)?.forEach((handler) => handler()),
   }
-  const layerHandlers = new Map<string, Array<() => void>>()
   vi.mocked(MapLibreMap).mockImplementation(function LoadedMapMock(this: object) {
     Object.assign(this, {
       isStyleLoaded: vi.fn(() => true),
@@ -589,6 +589,19 @@ describe('TakeoffsMap hover cursor', () => {
     render(<TakeoffsMap takeoffs={TAKEOFFS} countryId={160} />)
     return map
   }
+
+  it.each([CLUSTER_LAYER_ID, UNCLUSTERED_NONE_LAYER_ID, UNCLUSTERED_ALL_LAYER_ID, UNCLUSTERED_SOME_LAYER_ID])(
+    'wires %s: pointer on enter, cleared on leave',
+    (layerId) => {
+      const map = mountHover()
+
+      map.fireLayer('mouseenter', layerId)
+      expect(map.canvas.style.cursor).toBe('pointer')
+
+      map.fireLayer('mouseleave', layerId)
+      expect(map.canvas.style.cursor).toBe('')
+    },
+  )
 
   it.each([
     ['keeps the pointer when leaving one of two overlapping site markers', UNCLUSTERED_SOME_LAYER_ID, UNCLUSTERED_NONE_LAYER_ID],
