@@ -4,11 +4,17 @@
 // real env var. 'server-only' turns that mistake into a build/dev-time error instead.
 import 'server-only'
 
+import { isValidPilotId } from './types'
+
 export { ENGLISH } from './language'
 
 const FALLBACK_PILOT_ID = 12677
 
-export const DEFAULT_PILOT_ID = Number(process.env.FLIGHTLOG_PILOT_ID ?? FALLBACK_PILOT_ID)
+// A blank or malformed value must fall back too, not just an unset one: Number('') is 0 and
+// Number('abc') is NaN. Number(undefined) is NaN, so the unset case needs no separate branch.
+const configuredPilotId = Number(process.env.FLIGHTLOG_PILOT_ID)
+
+export const DEFAULT_PILOT_ID = isValidPilotId(configuredPilotId) ? configuredPilotId : FALLBACK_PILOT_ID
 
 export function flightlogFlightUrl(tripId: number): string {
   return `https://flightlog.org/fl.html?l=1&a=34&trip_id=${tripId}`

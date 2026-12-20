@@ -15,7 +15,7 @@ export type VerificationEmailClient = { send: Resend['emails']['send'] }
 // module without the runtime env present, and a call-time read also lets tests reach it via
 // vi.stubEnv, which a module-load-time const never would.
 function verificationFromAddress(): string {
-  return process.env.FLIGHTLOG_VERIFICATION_FROM_ADDRESS ?? 'Flightlog Social <verify@flightlog.app>'
+  return process.env.FLIGHTLOG_VERIFICATION_FROM_ADDRESS?.trim() || 'Flightlog Social <verify@flightlog.app>'
 }
 
 function isVerificationEmailEnabled(): boolean {

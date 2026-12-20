@@ -59,6 +59,19 @@ describe('sendVerificationEmail', () => {
     )
   })
 
+  it.each(['', '   '])('falls back to the default sender when the env var is blank (%j)', async (blank) => {
+    vi.stubEnv('FLIGHTLOG_VERIFICATION_EMAIL_ENABLED', 'true')
+    vi.stubEnv('FLIGHTLOG_VERIFICATION_FROM_ADDRESS', blank)
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const send = vi.fn().mockResolvedValue({ data: { id: 'email-1' }, error: null })
+
+    await sendVerificationEmail('pilot@example.com', '123456', { send })
+
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({ from: 'Flightlog Social <verify@flightlog.app>' }),
+    )
+  })
+
   it('does not call Resend, and logs the code server-side instead, when the flag is off', async () => {
     vi.stubEnv('FLIGHTLOG_VERIFICATION_EMAIL_ENABLED', '')
     const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {})
