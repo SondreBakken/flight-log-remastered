@@ -443,7 +443,7 @@ describe('TakeoffsMap wind rays beside clusters', () => {
 
   it('skips cluster features and non-finite ids when other sites are unclustered', () => {
     const { map, fire } = mountPair()
-    map.querySourceFeatures.mockReturnValue([clusterFeature, unclusteredPoint(3), { properties: {} }])
+    map.querySourceFeatures.mockReturnValue([{ properties: { ...clusterFeature.properties, takeoffId: 99 } }, unclusteredPoint(3), { properties: {} }])
 
     fire('sourcedata', SITES_EVENT)
 
