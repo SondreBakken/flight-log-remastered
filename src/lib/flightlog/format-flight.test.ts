@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Flight } from './types'
-import { MISSING_VALUE, formatFlightDistance, formatFlightDuration, formatHours, formatTrackDuration } from './format-flight'
+import { MISSING_VALUE, formatFlightDistance, formatDecimalHours, formatFlightDuration, formatHours, formatTrackDuration } from './format-flight'
 
 const baseFlight: Flight = {
   tripId: 1,
@@ -64,6 +64,19 @@ describe('formatHours', () => {
   it('formats zero and whole hours', () => {
     expect(formatHours(0)).toBe('0.0 h')
     expect(formatHours(120)).toBe('2.0 h')
+  })
+})
+
+describe('formatDecimalHours', () => {
+  it.each([
+    [0.85, '0.9'],
+    [1.15, '1.2'],
+    [0, '0.0'],
+    [1, '1.0'],
+    [1.1667, '1.2'],
+    [22.5167, '22.5'],
+  ])('renders %s h as %s with no suffix', (hours, expected) => {
+    expect(formatDecimalHours(hours)).toBe(expected)
   })
 })
 

@@ -8,7 +8,7 @@ import { EmptyState } from '@/components/empty-state'
 import type { ResolvedClubStats } from './resolve-stats-pilots'
 import { sortResolvedStats, type ClubStatsSortKey, type SortDirection } from './sort-resolved-stats'
 import { STACKED_CELL } from '@/features/browse-pilot-logbook/stacked-cell'
-import { MISSING_VALUE } from '@/lib/flightlog/format-flight'
+import { MISSING_VALUE, formatDecimalHours } from '@/lib/flightlog/format-flight'
 import type { PilotId } from '@/lib/flightlog/types'
 
 type StatsLeaderboardProps = {
@@ -131,7 +131,7 @@ function StatsRow({ row, isFollowed, isSignedIn }: { row: ResolvedClubStats; isF
       </td>
       <td className={`py-2 pr-4 text-right tabular-nums ${STACKED_CELL}`} data-label="Flights">{row.flights}</td>
       <td className={`py-2 pr-4 text-right tabular-nums ${STACKED_CELL}`} data-label="Distance (km)">{formatDistanceKm(row.distanceKm)}</td>
-      <td className={`py-2 pr-4 text-right tabular-nums ${STACKED_CELL}`} data-label="Hours">{row.hours.toFixed(1)}</td>
+      <td className={`py-2 pr-4 text-right tabular-nums ${STACKED_CELL}`} data-label="Hours">{formatDecimalHours(row.hours)}</td>
       {isSignedIn && (
         <td className={`py-2 max-sm:empty:hidden! ${STACKED_CELL}`} data-label="Follow">
           {row.userId !== null && <FollowButton isFollowed={isFollowed} isSignedIn pilotId={row.userId} variant="compact" />}

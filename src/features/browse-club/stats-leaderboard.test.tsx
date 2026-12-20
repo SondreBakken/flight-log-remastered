@@ -78,6 +78,18 @@ describe('StatsLeaderboard', () => {
     expect(cells('Long')[2]).toBe('300.0')
   })
 
+  it('rounds a half-tenth of an hour up, not down through binary float truncation', () => {
+    const stats: ResolvedClubStats[] = [
+      { name: 'Half Tenth', flights: 10, distanceKm: 5, hours: 0.85, userId: 1 },
+      { name: 'Another Half', flights: 3, distanceKm: 5, hours: 1.15, userId: 2 },
+    ]
+    render(<StatsLeaderboard stats={stats} isSignedIn={false} followedPilotIds={[]} />)
+
+    const hoursCell = (name: string) => screen.getByText(name).closest('tr')?.querySelectorAll('td')[3].textContent
+    expect(hoursCell('Half Tenth')).toBe('0.9')
+    expect(hoursCell('Another Half')).toBe('1.2')
+  })
+
   it('styles the table with the form layer: rule borders, form-label headers, tabular numeric cells, shared stacked cell', () => {
     const { container } = render(<StatsLeaderboard stats={ROWS} isSignedIn followedPilotIds={[]} />)
 

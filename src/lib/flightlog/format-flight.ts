@@ -31,9 +31,20 @@ export function formatFlightDuration(flight: Flight): string {
 // `(0.85).toFixed(1)` truncates to "0.8" instead of rounding to "0.9". Rounding to an integer
 // (`tenthsOfHour`) first lands on a value `.toFixed(1)` can render correctly, sidestepping the
 // binary-fraction boundary entirely instead of landing on it.
-export function formatHours(minutes: number): string {
+function formatTenthsOfHour(minutes: number): string {
   const tenthsOfHour = Math.round(minutes / 6)
-  return `${(tenthsOfHour / 10).toFixed(1)} h`
+  return (tenthsOfHour / 10).toFixed(1)
+}
+
+export function formatHours(minutes: number): string {
+  return `${formatTenthsOfHour(minutes)} h`
+}
+
+// For a decimal-hours figure (rqtid=1's "Time (hours)"), which is a whole-minute total, so
+// rounding to minutes first recovers the exact minute count. Bare number: the column header
+// carries the unit.
+export function formatDecimalHours(hours: number): string {
+  return formatTenthsOfHour(Math.round(hours * 60))
 }
 
 const TRACK_DURATION = /^(\d+)\s*:\s*(\d{1,2})\s*:\s*(\d{1,2})$/
