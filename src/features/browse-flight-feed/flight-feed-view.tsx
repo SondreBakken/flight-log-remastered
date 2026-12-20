@@ -275,9 +275,11 @@ export function FeedView({
         {summary.join(' · ')}
         {isLoading ? ' · loading…' : ''}
       </p>
-      {/* A takeoff-only follower has no pilot whose "last visit" could be compared against: every
-          row is site-sourced and never 'new', so the caption would only say something false. */}
-      {shownCount > 0 && (
+      {/* No caption without a loaded pilot. A takeoff-only follower has no pilot whose "last visit"
+          could be compared against: every row is site-sourced and never 'new'. When every followed
+          pilot failed, hasSeenBefore is false only because nothing loaded, so "first time" would
+          be false for a returning viewer. */}
+      {shownCount > failedPilots.length && (
         <NewSinceLastVisitNotice isLoading={isLoading} entries={entries} hasSeenBefore={hasSeenBefore} />
       )}
       <FailedPilotsNotice failures={failedPilots} />
