@@ -308,6 +308,33 @@ assertEqual(REQUEST_GATE_TIMEOUT_MS, 8_000, 'REQUEST_GATE_TIMEOUT_MS is pinned t
   )
 }
 
+{
+  // Spacing is measured on a monotonic clock, so a wall-clock step (NTP, manual change, VM
+  // resume) must not change it. A forward step makes a Date.now()-based gate see the
+  // spacing as already elapsed and admit B in the same pump().
+  const WALL_STEP_MS = 3_600_000
+  const TOLERANCE_MS = 5 // same real-timer jitter allowance as the block above
+  const realDateNow = Date.now
+  let startA = 0
+  let startB = 0
+  await flightlogRequestGate.run(async () => {
+    startA = performance.now()
+  })
+  try {
+    Date.now = () => realDateNow() + WALL_STEP_MS
+    await flightlogRequestGate.run(async () => {
+      startB = performance.now()
+    })
+  } finally {
+    Date.now = realDateNow
+  }
+  const gapMs = startB - startA
+  assert(
+    gapMs >= REQUEST_GATE_MIN_SPACING_MS - TOLERANCE_MS,
+    `production gate: a forward wall-clock step does not shorten the ~${REQUEST_GATE_MIN_SPACING_MS}ms spacing (measured ${gapMs.toFixed(1)}ms)`,
+  )
+}
+
 // =====================================================================================
 // Option validation
 // =====================================================================================
@@ -439,6 +466,51 @@ for (const badTimeout of [NaN, 0, -1]) {
 
   tasks.forEach((t, i) => t.resolve(`v${i}`))
   await Promise.all(results)
+}
+
+// A clock that steps backwards must not arm a spacing wakeup longer than minSpacingMs:
+// setTimeout runs on monotonic time, so a wait inflated by the step would stall admission
+// for the size of the step.
+for (const scenario of [
+  { label: 'a 1h backwards step', time: 1_000_000 - 3_600_000 + 100, expectStarted: true },
+  { label: 'a 10ms backwards step', time: 999_990, expectStarted: true },
+  { label: 'no step, 20ms later', time: 1_000_020, expectStarted: false },
+]) {
+  const SPACING = 50
+  const TIMEOUT = 1000
+  let time = 1_000_000
+  const delays: number[] = []
+  const clock: GateClock = {
+    now: () => time,
+    setTimer(ms) {
+      delays.push(ms)
+      return () => {}
+    },
+  }
+  const gate = createRequestGate({ limit: 2, minSpacingMs: SPACING, timeoutMs: TIMEOUT, clock })
+  const taskA = makeControlledTask()
+  const runA = gate.run(taskA.task)
+  await flushMicrotasks()
+  taskA.resolve('a')
+  await runA
+
+  time = scenario.time
+  delays.length = 0
+  const taskB = makeControlledTask()
+  const runB = gate.run(taskB.task)
+  await flushMicrotasks()
+
+  assertEqual(taskB.started(), scenario.expectStarted, `clock step: with ${scenario.label}, the next task ${scenario.expectStarted ? 'starts without any clock advance' : 'is still held by spacing'}`)
+  if (scenario.expectStarted) {
+    assertEqual(
+      delays.every((ms) => ms === TIMEOUT || ms <= SPACING),
+      true,
+      `clock step: with ${scenario.label}, no armed timer exceeds the timeout or minSpacingMs (armed ${inspect(delays)})`,
+    )
+  } else {
+    assertEqual(delays.includes(30), true, `clock step: with ${scenario.label}, normal spacing arms a 30ms wakeup (armed ${inspect(delays)})`)
+  }
+  void runB
 }
 
 {
