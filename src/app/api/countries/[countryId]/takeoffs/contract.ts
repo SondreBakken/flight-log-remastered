@@ -1,4 +1,5 @@
-import { hasTakeoffFieldsInRange } from '@/lib/flightlog/takeoff-field-ranges'
+// Relative, not '@/': scripts/check-takeoffs-prerender.mts loads this module under tsx, which does not resolve the alias.
+import { hasTakeoffFieldsInRange } from '../../../../../lib/flightlog/takeoff-field-ranges'
 import type { Takeoff } from '@/lib/flightlog/types'
 
 // Positional tuple, not a keyed object — measured against this exact payload, the gzip gap
