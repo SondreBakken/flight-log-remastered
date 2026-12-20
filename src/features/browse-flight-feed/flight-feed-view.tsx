@@ -117,13 +117,9 @@ export function FlightFeedView({
   )
 }
 
-// The three states FlightFeedView can render, named and matched explicitly rather than picked
-// between with nested ternaries in the render body above. Delegates the status → follow-list
-// mapping itself to followedPilotIdsOf and followedTakeoffsOf (see their doc comments) rather than
-// re-deriving it with a second switch here — a fourth ViewerFollowState variant fails to compile
-// there (their own declared, non-undefined return type leaves no case free to fall through),
-// which is what makes this function's own explicit return type below a real, checked guarantee
-// rather than a comment. Both return null for exactly the same status.
+// The two states FlightFeedView renders once its follow lists are known, named explicitly rather
+// than picked between with a ternary in the render body above: unavailable lists show the notice,
+// otherwise the feed runs on the lists `mode` keeps, blanking the excluded kind with [].
 function FeedBody({
   followedPilotIds,
   followedTakeoffs,

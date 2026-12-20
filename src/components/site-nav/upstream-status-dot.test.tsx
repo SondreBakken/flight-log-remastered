@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { UpstreamState } from '@/lib/flightlog/upstream-status'
 import UpstreamStatusDot from './upstream-status-dot'
 
+// A fresh Response per call: a body can be read once, so a shared one would fail the second fetch.
 function answerWith(body: unknown, status = 200) {
   vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(JSON.stringify(body), { status })))
 }
