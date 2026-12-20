@@ -56,7 +56,7 @@ describe('CommentForm', () => {
   })
 
   it('keeps the typed comment in the textarea when the action reports an error', async () => {
-    let resolveAction!: (state: { status: 'error'; message: string; body: string }) => void
+    let resolveAction!: (state: { status: 'error'; message: string }) => void
     mockSubmitComment.mockReturnValue(new Promise((resolve) => (resolveAction = resolve)))
 
     render(<CommentForm tripId={1} />)
@@ -66,18 +66,18 @@ describe('CommentForm', () => {
     const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
     expect(textarea.value).toBe('my comment')
 
-    resolveAction({ status: 'error', message: 'Something went wrong.', body: 'my comment' })
+    resolveAction({ status: 'error', message: 'Something went wrong.' })
     await screen.findByText('Something went wrong.')
     expect(textarea.value).toBe('my comment')
   })
 
   it('leaves the textarea empty when a success follows an error', async () => {
-    let resolveFirst!: (state: { status: 'error'; message: string; body: string }) => void
+    let resolveFirst!: (state: { status: 'error'; message: string }) => void
     mockSubmitComment.mockReturnValueOnce(new Promise((resolve) => (resolveFirst = resolve)))
 
     render(<CommentForm tripId={1} />)
     fillAndSubmit('x')
-    resolveFirst({ status: 'error', message: 'Try again.', body: 'x' })
+    resolveFirst({ status: 'error', message: 'Try again.' })
     await screen.findByText('Try again.')
     const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
     expect(textarea.value).toBe('x')
@@ -106,6 +106,38 @@ describe('CommentForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Post comment' }))
     await waitFor(() => expect(textarea.value).toBe(''))
     expect(screen.queryByText('Something went wrong. Try again.')).toBeNull()
+  })
+
+  it('keeps text edited while pending when the action reports an error', async () => {
+    let resolveAction!: (state: { status: 'error'; message: string }) => void
+    mockSubmitComment.mockReturnValue(new Promise((resolve) => (resolveAction = resolve)))
+
+    render(<CommentForm tripId={1} />)
+    fillAndSubmit('first draft')
+    await screen.findByRole('button', { name: 'Posting…' })
+
+    const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+    fireEvent.change(textarea, { target: { value: 'first draft, extended' } })
+
+    resolveAction({ status: 'error', message: 'Something went wrong.' })
+    await screen.findByText('Something went wrong.')
+    expect(textarea.value).toBe('first draft, extended')
+  })
+
+  it('keeps text edited while pending when the action reports success', async () => {
+    let resolveAction!: (state: { status: 'success' }) => void
+    mockSubmitComment.mockReturnValue(new Promise((resolve) => (resolveAction = resolve)))
+
+    render(<CommentForm tripId={1} />)
+    fillAndSubmit('first draft')
+    await screen.findByRole('button', { name: 'Posting…' })
+
+    const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+    fireEvent.change(textarea, { target: { value: 'first draft, extended' } })
+
+    resolveAction({ status: 'success' })
+    await screen.findByRole('button', { name: 'Post comment' })
+    expect(textarea.value).toBe('first draft, extended')
   })
 
   it('disables the submit button while the action is pending', async () => {

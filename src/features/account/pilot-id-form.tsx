@@ -4,7 +4,7 @@ import { useActionState, useState } from 'react'
 import { EditableValueRow } from '@/components/editable-value-row'
 import { catchActionRejection } from '@/lib/server-actions/catch-action-rejection'
 import { saveFlightlogPilotId } from './actions'
-import { submitWithoutReset } from './submit-without-reset'
+import { submitWithoutReset } from '@/lib/server-actions/submit-without-reset'
 import type { PilotIdFormState } from './pilot-id-form-state'
 import type { OwnPilotVerificationState } from './pilot-verification'
 

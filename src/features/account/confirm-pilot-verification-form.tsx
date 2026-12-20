@@ -3,7 +3,7 @@
 import { useActionState, useEffect } from 'react'
 import { catchActionRejection } from '@/lib/server-actions/catch-action-rejection'
 import { confirmPilotVerificationAction } from './actions'
-import { submitWithoutReset } from './submit-without-reset'
+import { submitWithoutReset } from '@/lib/server-actions/submit-without-reset'
 import type { ConfirmPilotVerificationState } from './confirm-pilot-verification-state'
 
 const initialState: ConfirmPilotVerificationState = { status: 'idle' }
