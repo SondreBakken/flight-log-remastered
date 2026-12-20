@@ -134,13 +134,18 @@ function pageHasErrorBoundaryText(page: Page): Promise<boolean> {
   return page.locator('html').evaluate(hasErrorPageHeading, ERROR_PAGE_HEADING)
 }
 
-type CanvasColorSample = { distinctColors: number; matchDistance: number }
+type CanvasColorSample = { distinctColors: number; matchCount: number }
 
+const SCORING_COLOR_MATCH_DISTANCE = 40
+const SCORING_LINE_LAYER_ID = 'scoring-overlay-line'
+
+// matchCount is the number of 3 px grid samples within SCORING_COLOR_MATCH_DISTANCE (RGB
+// Euclidean) of colorHex. Only arguments cross into the page function, hence the threshold as one.
 async function sampleCanvasColors(page: Page, sampleRect: CanvasRect, colorHex: string): Promise<CanvasColorSample> {
   const screenshotBuffer = await page.screenshot()
   const base64 = screenshotBuffer.toString('base64')
   return page.evaluate(
-    async ({ base64: b64, rect, targetHex }) => {
+    async ({ base64: b64, rect, targetHex, matchDistance }) => {
       const img = new Image()
       img.src = `data:image/png;base64,${b64}`
       await img.decode()
@@ -161,7 +166,7 @@ async function sampleCanvasColors(page: Page, sampleRect: CanvasRect, colorHex: 
         Number.parseInt(targetHex.slice(5, 7), 16),
       ]
       const seen = new Set<string>()
-      let minDistance = Infinity
+      let matchCount = 0
       const step = 3
       for (let y = 0; y < y1 - y0; y += step) {
         for (let x = 0; x < w; x += step) {
@@ -171,13 +176,29 @@ async function sampleCanvasColors(page: Page, sampleRect: CanvasRect, colorHex: 
           const b = data[idx + 2]
           seen.add(`${r},${g},${b}`)
           const distance = Math.sqrt((r - target[0]) ** 2 + (g - target[1]) ** 2 + (b - target[2]) ** 2)
-          if (distance < minDistance) minDistance = distance
+          if (distance < matchDistance) matchCount += 1
         }
       }
-      return { distinctColors: seen.size, matchDistance: minDistance }
+      return { distinctColors: seen.size, matchCount }
     },
-    { base64, rect: sampleRect, targetHex: colorHex },
+    { base64, rect: sampleRect, targetHex: colorHex, matchDistance: SCORING_COLOR_MATCH_DISTANCE },
   )
+}
+
+// Returns false, touching nothing, when the layer is absent: setLayoutProperty on a missing layer
+// makes MapLibre emit an error.
+async function setScoringLineVisibility(page: Page, visibility: 'visible' | 'none'): Promise<boolean> {
+  const changed = await page.evaluate(
+    ({ layerId, value }) => {
+      const map = window.__flightTrackMap
+      if (!map?.getLayer(layerId)) return false
+      map.setLayoutProperty(layerId, 'visibility', value)
+      return true
+    },
+    { layerId: SCORING_LINE_LAYER_ID, value: visibility },
+  )
+  await waitForPaintIdle(page, { handle: '__flightTrackMap', tailMs: 500 })
+  return changed
 }
 
 // getTrack is 'use cache' PER TRIP (cacheLife('days'), tracks.ts), so every scene still pays a
@@ -399,16 +420,25 @@ await runScene({
     // The scoring line's own colour actually appears on the canvas, not just source/layer
     // existence — an existence-only check passes even for a wholly wrong (or empty) geometry, as
     // long as SOME source and layer got added. Sampled the same way verify-shot.mts/
-    // verify-track-gradient.mts sample the altitude ramp: crop to the canvas element, decode the
-    // screenshot back into pixels, and look for SCORING_LINE_COLOR among them.
+    // verify-track-gradient.mts sample the altitude ramp (crop to the canvas element, decode the
+    // screenshot back into pixels), but twice: the screenshot also holds the turnpoint badges
+    // (same colour), the altitude ramp's amber and map tiles, so the line only counts when
+    // hiding its layer lowers the number of near-amber samples.
     const canvasRect = await readCanvasRect(page)
     if (canvasRect) {
-      const { distinctColors, matchDistance } = await sampleCanvasColors(page, canvasRect, SCORING_LINE_COLOR)
-      report(distinctColors > 500, `trip 1001428: the canvas is not near-uniform (${distinctColors} distinct sampled colours)`)
-      report(
-        matchDistance < 40,
-        `trip 1001428: the scoring overlay's own colour (${SCORING_LINE_COLOR}) actually appears on the canvas (nearest sampled pixel ${matchDistance.toFixed(1)} away)`,
-      )
+      const colourLabel = `trip 1001428: the scoring overlay's own colour (${SCORING_LINE_COLOR}) actually appears on the canvas`
+      const shown = await sampleCanvasColors(page, canvasRect, SCORING_LINE_COLOR)
+      report(shown.distinctColors > 500, `trip 1001428: the canvas is not near-uniform (${shown.distinctColors} distinct sampled colours)`)
+      if (await setScoringLineVisibility(page, 'none')) {
+        const hidden = await sampleCanvasColors(page, canvasRect, SCORING_LINE_COLOR)
+        await setScoringLineVisibility(page, 'visible')
+        report(
+          shown.matchCount > hidden.matchCount,
+          `${colourLabel} (near-amber samples: ${shown.matchCount} shown vs ${hidden.matchCount} hidden)`,
+        )
+      } else {
+        report(false, `${colourLabel}, but ${SCORING_LINE_LAYER_ID} layer absent, so the line cannot be hidden to compare`)
+      }
     } else {
       report(false, 'trip 1001428: .maplibregl-canvas element is present, to know where to sample pixels from')
     }
