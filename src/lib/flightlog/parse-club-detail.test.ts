@@ -180,4 +180,59 @@ ${rows.join('\n')}
   it('throws when the page\'s own club_id self-links disagree with the requested clubId', () => {
     expect(() => parseClubDetail(clubHtml({ selfLinkClubId: 33 }), 51)).toThrow(/identifies itself as club 33/)
   })
+  describe('honeypot nodes anywhere in the document', () => {
+    const trap = (href = '/resources/ab12') =>
+      `<a href='${href}' class='hp-nav' rel='nofollow' data-trap='1'>Resources</a>`
+    const cell = (label: string, value: string) => `<tr><td bgcolor='white'>${label}</td><td bgcolor='white'>${value}</td></tr>`
+    const baseRows = {
+      Description: 'Oslo club',
+      Members: '677',
+      created: '2025-05-05 10:00:00',
+      Updated: '2026-01-01 00:00:00 x',
+    }
+    const rowsWith = (overrides: Partial<Record<keyof typeof baseRows | string, string>>) =>
+      Object.entries({ ...baseRows, ...overrides }).map(([label, value]) => cell(label, value))
+
+    it('keeps trap text out of the Description', () => {
+      const html = clubHtml({ rows: rowsWith({ Description: `Oslo club${trap()}` }) })
+      expect(parseClubDetail(html, 51)?.description).toBe('Oslo club')
+    })
+
+    const identityTrap = trap('https://flightlog.org/fl.html?l=1&a=26&country_id=160&club_id=99')
+
+    it('ignores a trap self-link ahead of the real self-link in the identity gate', () => {
+      const html = clubHtml({ selfLinkClubId: 51 }).replace('<span><a href', `${identityTrap}<span><a href`)
+      expect(parseClubDetail(html, 51)?.clubId).toBe(51)
+    })
+
+    it('ignores a lone trap self-link when no real self-link exists', () => {
+      const html = clubHtml().replace('<span style', `${identityTrap}<span style`)
+      expect(parseClubDetail(html, 51)?.clubId).toBe(51)
+    })
+
+    it.each([
+      ['Members cell', { Members: `677${trap()}` }, { memberCount: 677 }],
+      ['Updated cell', { Updated: `2026-01-01 00:00:00 x${trap()}` }, { updatedAt: '2026-01-01 00:00:00 x' }],
+      ['created cell', { created: `2025-05-05 10:00:00${trap()}` }, { createdAt: '2025-05-05 10:00:00' }],
+      ['label cell', { Members: '677' }, { memberCount: 677 }],
+    ])('ignores a trap in the %s', (name, overrides, expected) => {
+      const rows =
+        name === 'label cell'
+          ? rowsWith({}).map((row) => row.replace('>Members<', `>Members${trap()}<`))
+          : rowsWith(overrides)
+      expect(parseClubDetail(clubHtml({ rows }), 51)).toMatchObject(expected)
+    })
+
+    it('ignores a trap in the breadcrumb club name span', () => {
+      const html = clubHtml({ clubName: `Voss${trap()}` })
+      expect(parseClubDetail(html, 51)?.name).toBe('Voss')
+    })
+
+    it('keeps a non-anchor trap node out of the Coordinates text', () => {
+      const html = clubHtml({
+        rows: rowsWith({ Coordinates: "DMS: N 60&deg;<span data-trap='1'>Resources</span>" }),
+      })
+      expect(parseClubDetail(html, 51)?.coordinatesText).not.toContain('Resources')
+    })
+  })
 })

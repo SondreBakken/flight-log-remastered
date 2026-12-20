@@ -123,4 +123,28 @@ describe('parseTakeoffFlights', () => {
   it('throws when the table is present but the "Flights - " heading is missing entirely — unrecognised markup, not the identity-gate case', () => {
     expect(() => parseTakeoffFlights(TABLE_NO_HEADING_HTML, 1)).toThrow(/not recognised/)
   })
+  it('ignores honeypot anchors placed before the real trip, pilot and club links', () => {
+    const trap = (href: string) => `<a href='${href}' class='hp-nav' rel='nofollow' data-trap='1'>Resources</a>`
+    const html = POPULATED_HTML.replace(
+      "<a href='?l=1&a=34&user_id=900018&trip_id=9000006'>",
+      `${trap('?l=1&a=34&user_id=1&trip_id=1')}<a href='?l=1&a=34&user_id=900018&trip_id=9000006'>`,
+    )
+      .replace(
+        "<a href='?l=1&a=28&user_id=900018'>",
+        `${trap('?l=1&a=28&user_id=1')}<a href='?l=1&a=28&user_id=900018'>`,
+      )
+      .replace(
+        "<a href='?l=1&a=43&country_id=112&club_id=343'>",
+        `${trap('?l=1&a=43&country_id=1&club_id=1')}<a href='?l=1&a=43&country_id=112&club_id=343'>`,
+      )
+
+    const [flight] = parseTakeoffFlights(html, 179) ?? []
+
+    expect(flight).toMatchObject({
+      tripId: 9000006,
+      userId: 900018,
+      pilotName: 'Pilot Eighteen',
+      club: 'Pyongyang Freedom Fighters',
+    })
+  })
 })

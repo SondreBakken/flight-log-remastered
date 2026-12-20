@@ -1,4 +1,5 @@
 import * as cheerio from 'cheerio'
+import { HONEYPOT_SELECTOR } from './honeypot'
 import type { Nodes } from './parse-flightlog-table'
 import type { Flight, Pilot, TakeoffRef } from './types'
 
@@ -112,7 +113,7 @@ export function parsePilot(html: string, userId: number): Pilot {
     userId,
     name: lines?.[0] ?? `Pilot ${userId}`,
     country: lines?.[1] ?? null,
-    club: textOrNull(profileCell.find('a[href*="a=26"]').first().text()),
+    club: textOrNull(profileCell.find('a[href*="a=26"]').not(HONEYPOT_SELECTOR).first().text()),
   }
 }
 

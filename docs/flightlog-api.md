@@ -500,10 +500,11 @@ honeypot copy, same as every other page) around one results block:
   happens to sit only in the shared nav chrome above the results table, never inside it, so
   immunity today is incidental to where the trap happens to be, not to what the selector checks.
   A trap constructed with a `club_id=` and an `a=26` href, placed inside the results table, is
-  indistinguishable from a real row by href alone. The parsers (`parse-clubs.ts`, `parse-pilot-search.ts`, `parse-flight-detail.ts`, via the shared `HONEYPOT_SELECTOR` in `honeypot.ts`) therefore
-  excludes anchors carrying `class="hp-nav"`, `data-trap`, or `rel="nofollow"` explicitly,
+  indistinguishable from a real row by href alone. The parsers (`parse-clubs.ts`, `parse-pilot-search.ts`, `parse-flight-detail.ts`, `parse-club-detail.ts`, `parse-takeoff-flights.ts`, `parse-takeoff-detail.ts`, `parse-flights.ts`, via the shared `HONEYPOT_SELECTOR` in `honeypot.ts`) therefore
+  exclude anchors carrying `class="hp-nav"`, `data-trap`, or `rel="nofollow"` explicitly,
   regardless of where in the document they sit or what their href contains — a structural check,
-  not a positional one.
+  not a positional one. `parse-club-detail.ts` strips every trap node from the whole document
+  before any read, so trap text in a cell and a trap self-link are excluded too.
 - The stray `</a>` closing the second `<td>` (no matching open tag) is real markup, not a transcription
   error — another malformed-HTML case like the flight rows, needs cheerio.
 - Second `<td>` is a plain integer, the club's MEMBER count — not a link, and despite this

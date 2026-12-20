@@ -1,4 +1,5 @@
 import * as cheerio from 'cheerio'
+import { HONEYPOT_SELECTOR } from './honeypot'
 import type { Nodes } from './parse-flightlog-table'
 import type { TakeoffFlight } from './types'
 
@@ -56,11 +57,11 @@ function readGlider(cell: Nodes): string | null {
 function toFlight(cells: Nodes, date: string | null): TakeoffFlight | null {
   if (cells.length !== FLIGHT_ROW_CELL_COUNT) return null
 
-  const tripLink = cells.eq(1).find(`a[href*="a=${TRIP_LINK_ACTION}"]`).first()
+  const tripLink = cells.eq(1).find(`a[href*="a=${TRIP_LINK_ACTION}"]`).not(HONEYPOT_SELECTOR).first()
   const tripId = readIdFromHref(tripLink.attr('href'), 'trip_id')
 
   const profileCell = cells.eq(2)
-  const pilotLink = profileCell.find(`a[href*="a=${PILOT_LINK_ACTION}"]`).first()
+  const pilotLink = profileCell.find(`a[href*="a=${PILOT_LINK_ACTION}"]`).not(HONEYPOT_SELECTOR).first()
   const userId = readIdFromHref(pilotLink.attr('href'), 'user_id')
   const pilotName = textOrNull(pilotLink.text())
 
@@ -70,7 +71,7 @@ function toFlight(cells: Nodes, date: string | null): TakeoffFlight | null {
     tripId,
     userId,
     pilotName,
-    club: textOrNull(profileCell.find(`a[href*="a=${CLUB_LINK_ACTION}"]`).first().text()),
+    club: textOrNull(profileCell.find(`a[href*="a=${CLUB_LINK_ACTION}"]`).not(HONEYPOT_SELECTOR).first().text()),
     glider: readGlider(profileCell),
     duration: textOrNull(cells.eq(3).text()),
     distanceKm: readNumber(cells.eq(4).text()),
