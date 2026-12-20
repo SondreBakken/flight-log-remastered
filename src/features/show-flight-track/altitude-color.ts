@@ -112,15 +112,19 @@ function solidGradient(color: string): GradientStop[] {
  *
  * The geometry itself stays at full point resolution (see track-map.tsx); only the STOP
  * SET is decimated here, via the same min/max-per-bucket downsampler the barogram uses, so
- * the highest and lowest points on the track usually survive to get their colour even
- * though most points in between are dropped (`keepStrictlyIncreasing` below can still drop
- * one of them if a stalled GPS fix collapses two stops onto the same fraction).
+ * the highest and lowest points on the track survive to get their colour even though most
+ * points in between are dropped. Only a stalled GPS fix (zero distance from its neighbour)
+ * can collapse two stops onto the same fraction, and `keepStrictlyIncreasing` then drops
+ * the later one.
  *
  * Each stop's FRACTION, though, is looked up from progress computed over the full point
  * set (see progressFractions), not the decimated one, since that full set is what
  * `line-progress` is normalised against on the map. `downsampleByMinMax` returns references
  * into `points` rather than copies, so a point's position in the full array is recovered by
- * object identity via `indexByPoint`.
+ * object identity via `indexByPoint`. The sample comes back in time order, which disagrees
+ * with track order when `secondsFromStart` ties or dips, so it is re-sorted (on a copy) by
+ * track position before the stops are built; otherwise `keepStrictlyIncreasing` would drop
+ * a stop that is merely out of order.
  *
  * `line-gradient`'s `interpolate` expression requires strictly increasing stop positions,
  * so duplicate or zero-distance fixes are filtered out after decimation. If that filtering
@@ -136,11 +140,13 @@ export function buildAltitudeGradient(
 ): AltitudeGradient {
   const { min: minAltitude, max: maxAltitude } = altitudeExtent(points)
 
-  const sampled = downsampleByMinMax(points, maxStops)
   const fullFractions = progressFractions(points)
   const indexByPoint = new Map(points.map((point, index) => [point, index]))
+  const sampledByTrackPosition = [...downsampleByMinMax(points, maxStops)].sort(
+    (a, b) => indexByPoint.get(a)! - indexByPoint.get(b)!,
+  )
   const stops = keepStrictlyIncreasing(
-    sampled.map((point) => ({
+    sampledByTrackPosition.map((point) => ({
       fraction: fullFractions[indexByPoint.get(point)!],
       color: altitudeToColor(point.altitude, minAltitude, maxAltitude),
     })),
