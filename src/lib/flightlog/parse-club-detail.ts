@@ -107,10 +107,6 @@ function readMultilineText(cell: Nodes, { dropLinkText = false }: { dropLinkText
   return lines.length > 0 ? lines.join('\n') : null
 }
 
-function findAnchor(cell: Nodes): Nodes {
-  return cell.find('a').first()
-}
-
 // Throws for markup this parser cannot recognise at all (missing info table, or missing one
 // of REQUIRED_LABELS); returns `null` only for the one confirmed not-found signal this
 // endpoint has — a 0-byte body (see docs/flightlog-api.md: a nonexistent `club_id` returns a
@@ -164,9 +160,9 @@ export function parseClubDetail(html: string, clubId: number): ClubDetail | null
     name,
     memberCount,
     coordinatesText: coordinatesCell ? readMultilineText(coordinatesCell, { dropLinkText: true }) : null,
-    mapUrl: coordinatesCell ? (findAnchor(coordinatesCell).attr('href') ?? null) : null,
+    mapUrl: coordinatesCell ? (coordinatesCell.find('a').first().attr('href') ?? null) : null,
     description: readMultilineText(rows.get('Description')!),
-    linkUrl: linkCell ? (findAnchor(linkCell).attr('href') ?? null) : null,
+    linkUrl: linkCell ? (linkCell.find('a').first().attr('href') ?? null) : null,
     createdAt: dateOrNull(rows.get('created')!.text()),
     updatedAt: dateOrNull(rows.get('Updated')!.text()),
   }

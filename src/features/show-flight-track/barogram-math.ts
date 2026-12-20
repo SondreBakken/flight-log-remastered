@@ -148,14 +148,14 @@ export function evenlySpacedValues(min: number, max: number, count: number): num
   return Array.from({ length: count }, (_, index) => min + step * index)
 }
 
+const SECONDS_PER_MINUTE = 60
+
 export function formatElapsed(seconds: number): string {
-  const totalMinutes = Math.round(seconds / 60)
+  const totalMinutes = Math.round(seconds / SECONDS_PER_MINUTE)
   const hours = Math.floor(totalMinutes / 60)
   const minutes = totalMinutes % 60
   return hours > 0 ? `${hours}h${String(minutes).padStart(2, '0')}` : `${minutes}m`
 }
-
-const SECONDS_PER_MINUTE = 60
 
 // Labels for evenly spaced time ticks. Minute rounding makes ticks under a minute apart
 // collide (0m, 1m, 1m, 2m), so a short flight switches to seconds resolution.

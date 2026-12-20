@@ -65,9 +65,9 @@ function altitudesOf(points: TrackPoint[]): number[] {
   const flight = syntheticFlight(REAL_FIXTURE_POINT_COUNT)
   const sampled = downsampleByMinMax(flight, 400)
   assert.ok(sampled.length < flight.length, 'downsampled series must be smaller than the input')
-  // bucketCount = floor((maxPoints - 2) / 2) buckets, at most 2 points each, plus the 2 pinned end points: the real
-  // contract is `<= maxPoints`, not some looser multiple of it. A budget-doubling bug
-  // (e.g. using maxPoints directly as the bucket count) must fail this.
+  // bucketCount = floor((maxPoints - 2) / 2) buckets, at most 2 points each, plus the 2 pinned
+  // end points: the real contract is `<= maxPoints`, not some looser multiple of it. A
+  // budget-doubling bug (e.g. using maxPoints directly as the bucket count) must fail this.
   assert.ok(
     sampled.length <= DEFAULT_MAX_POINTS,
     `downsampled series must stay within the ${DEFAULT_MAX_POINTS}-point budget`,

@@ -225,10 +225,11 @@ function wireClusterExpansion(map: MapLibreMap): void {
 // function at all.
 export function wireSitePopups(map: MapLibreMap, countryId: number): void {
   const siteLayers = [UNCLUSTERED_NONE_LAYER_ID, UNCLUSTERED_ALL_LAYER_ID, UNCLUSTERED_SOME_LAYER_ID]
-  // MapLibre fires a layer-scoped listener once per layer hit, so a click on overlapping markers
-  // of two wind categories would open two popups: resolve it once, over all three layers.
+  // One listener over all three layers, so a click on overlapping markers of two wind categories
+  // opens one popup. MapLibre's delegated layer-array listener fires only when a feature was hit
+  // and sets event.features from queryRenderedFeatures, topmost layer first.
   map.on('click', siteLayers, (event) => {
-    const feature = siteFeatureAt(map, event, siteLayers)
+    const feature = event.features?.[0]
     if (!feature) return
     const takeoffId = Number(feature.properties?.takeoffId)
     // A malformed or missing takeoffId (see #47's own review gap on unguarded numeric

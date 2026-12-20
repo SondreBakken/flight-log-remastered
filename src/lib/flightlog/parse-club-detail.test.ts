@@ -150,8 +150,8 @@ ${rows.join('\n')}
     expect(parseClubDetail(html, 999)?.linkUrl).toBe('https://real-club-site.example')
   })
 
-  // Guards the `.first()` in findAnchor: with two non-honeypot anchors in the same cell, the
-  // FIRST one is the real link (matching the repo's convention everywhere else an anchor is
+  // Guards the `.first()` on the coordinates and link cell anchors: with two non-honeypot
+  // anchors in the same cell, the FIRST one is the real link (matching the repo's convention everywhere else an anchor is
   // picked out of a cell/row) — swapping to `.last()` must change this test's outcome.
   it('picks the first anchor when a cell carries more than one non-honeypot link', () => {
     const html = `<html><body>
@@ -214,13 +214,13 @@ ${rows.join('\n')}
       ['Members cell', { Members: `677${trap()}` }, { memberCount: 677 }],
       ['Updated cell', { Updated: `2026-01-01 00:00:00 x${trap()}` }, { updatedAt: '2026-01-01 00:00:00 x' }],
       ['created cell', { created: `2025-05-05 10:00:00${trap()}` }, { createdAt: '2025-05-05 10:00:00' }],
-      ['label cell', { Members: '677' }, { memberCount: 677 }],
-    ])('ignores a trap in the %s', (name, overrides, expected) => {
-      const rows =
-        name === 'label cell'
-          ? rowsWith({}).map((row) => row.replace('>Members<', `>Members${trap()}<`))
-          : rowsWith(overrides)
-      expect(parseClubDetail(clubHtml({ rows }), 51)).toMatchObject(expected)
+    ])('ignores a trap in the %s', (_name, overrides, expected) => {
+      expect(parseClubDetail(clubHtml({ rows: rowsWith(overrides) }), 51)).toMatchObject(expected)
+    })
+
+    it('ignores a trap in the label cell', () => {
+      const rows = rowsWith({}).map((row) => row.replace('>Members<', `>Members${trap()}<`))
+      expect(parseClubDetail(clubHtml({ rows }), 51)).toMatchObject({ memberCount: 677 })
     })
 
     it('ignores a trap in the breadcrumb club name span', () => {
