@@ -15,6 +15,6 @@ export async function fetchUpstreamStatus(): Promise<UpstreamStatusReading> {
 function isUpstreamStatusReading(body: unknown): body is UpstreamStatusReading {
   if (typeof body !== 'object' || body === null || !('state' in body) || !('lastCheckedAt' in body) || !('serverNowMs' in body)) return false
   const validState = typeof body.state === 'string' && (UPSTREAM_STATES as readonly string[]).includes(body.state)
-  if (typeof body.serverNowMs !== 'number') return false
-  return validState && (body.lastCheckedAt === null || typeof body.lastCheckedAt === 'number')
+  const validLastCheckedAt = body.lastCheckedAt === null || typeof body.lastCheckedAt === 'number'
+  return validState && validLastCheckedAt && typeof body.serverNowMs === 'number'
 }
