@@ -241,7 +241,7 @@ describe('TakeoffFollowButton follows the server state', () => {
     expect(button().textContent).toBe('Following')
   })
 
-  it('keeps the server value after a toggle confirmed while the page was hidden, and still calls onChange', async () => {
+  it('keeps a toggle confirmed while hidden, and still calls onChange', async () => {
     const onChange = vi.fn()
     let resolveAction!: (result: { status: 'success' }) => void
     mockUnfollowTakeoffAction.mockReturnValue(new Promise((resolve) => (resolveAction = resolve)))
@@ -253,10 +253,10 @@ describe('TakeoffFollowButton follows the server state', () => {
     await waitFor(() => expect(onChange).toHaveBeenCalledWith(false))
     rerender(inActivity('visible', true, onChange))
 
-    expect(button().textContent).toBe('Following')
+    expect(button().textContent).toBe('Follow')
   })
 
-  it('keeps the server value after a toggle confirmed before the page was hidden', async () => {
+  it('keeps a toggle confirmed before the page was hidden', async () => {
     mockUnfollowTakeoffAction.mockResolvedValue({ status: 'success' })
     const { rerender } = render(inActivity('visible', true))
     fireEvent.click(button())
@@ -266,6 +266,99 @@ describe('TakeoffFollowButton follows the server state', () => {
     rerender(inActivity('hidden', true))
     rerender(inActivity('visible', true))
 
-    expect(button().textContent).toBe('Following')
+    expect(button().textContent).toBe('Follow')
+  })
+
+  it('shows a follow made by another instance with the same key once the hidden page is revealed', async () => {
+    mockFollowTakeoffAction.mockResolvedValue({ status: 'success' })
+    const labels = () => screen.getAllByRole('button').map((b) => b.textContent)
+    const pair = (mode: 'visible' | 'hidden') => (
+      <>
+        <TakeoffFollowButton {...TAKEOFF} isFollowed={false} isSignedIn />
+        <Activity mode={mode}>
+          <TakeoffFollowButton {...TAKEOFF} isFollowed={false} isSignedIn />
+        </Activity>
+      </>
+    )
+    const { rerender } = render(pair('hidden'))
+    fireEvent.click(screen.getAllByRole('button')[0])
+    await waitFor(() => expect(labels()).toEqual(['Following']))
+
+    rerender(pair('visible'))
+
+    expect(labels()).toEqual(['Following', 'Following'])
+  })
+})
+
+describe('TakeoffFollowButton shares confirmed toggles by takeoff', () => {
+  const labels = () => screen.getAllByRole('button').map((b) => b.textContent)
+
+  it('shows a follow on every mounted button for the same takeoff', async () => {
+    mockFollowTakeoffAction.mockResolvedValue({ status: 'success' })
+    render(
+      <>
+        <TakeoffFollowButton {...TAKEOFF} isFollowed={false} isSignedIn />
+        <TakeoffFollowButton {...TAKEOFF} isFollowed={false} isSignedIn />
+      </>,
+    )
+
+    fireEvent.click(screen.getAllByRole('button')[0])
+
+    await waitFor(() => expect(labels()).toEqual(['Following', 'Following']))
+  })
+
+  it('lets a hidden detail button unfollow after the list row followed, without a second follow', async () => {
+    mockFollowTakeoffAction.mockResolvedValue({ status: 'success' })
+    mockUnfollowTakeoffAction.mockResolvedValue({ status: 'success' })
+    function Page({ detailMode, rowFollowed }: { detailMode: 'visible' | 'hidden'; rowFollowed: boolean }) {
+      return (
+        <>
+          <TakeoffFollowButton {...TAKEOFF} isFollowed={rowFollowed} isSignedIn variant="compact" onChange={() => {}} />
+          <Activity mode={detailMode}>
+            <TakeoffFollowButton {...TAKEOFF} isFollowed={false} isSignedIn />
+          </Activity>
+        </>
+      )
+    }
+    const { rerender } = render(<Page detailMode="hidden" rowFollowed={false} />)
+    fireEvent.click(screen.getAllByRole('button')[0])
+    await waitFor(() => expect(labels()[0]).toBe('Following'))
+    rerender(<Page detailMode="hidden" rowFollowed />)
+
+    rerender(<Page detailMode="visible" rowFollowed />)
+    await waitFor(() => expect(labels()).toEqual(['Following', 'Following']))
+    await waitFor(() => expect(screen.getAllByRole<HTMLButtonElement>('button')[1].disabled).toBe(false))
+    fireEvent.click(screen.getAllByRole('button')[1])
+
+    await waitFor(() => expect(mockUnfollowTakeoffAction).toHaveBeenCalledWith(TAKEOFF))
+    expect(mockFollowTakeoffAction).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves buttons for the same takeoff id in another country, and other takeoffs, untouched', async () => {
+    mockFollowTakeoffAction.mockResolvedValue({ status: 'success' })
+    render(
+      <>
+        <TakeoffFollowButton {...TAKEOFF} isFollowed={false} isSignedIn />
+        <TakeoffFollowButton countryId={203} takeoffId={133} isFollowed={false} isSignedIn />
+        <TakeoffFollowButton countryId={160} takeoffId={134} isFollowed={false} isSignedIn />
+      </>,
+    )
+
+    fireEvent.click(screen.getAllByRole('button')[0])
+
+    await waitFor(() => expect(labels()[0]).toBe('Following'))
+    expect(labels()).toEqual(['Following', 'Follow', 'Follow'])
+  })
+
+  it('shows its own isFollowed prop on a button mounted after a confirmed toggle', async () => {
+    mockUnfollowTakeoffAction.mockResolvedValue({ status: 'success' })
+    const first = render(<TakeoffFollowButton {...TAKEOFF} isFollowed isSignedIn />)
+    fireEvent.click(screen.getByRole('button'))
+    await screen.findByText('Follow')
+    first.unmount()
+
+    render(<TakeoffFollowButton {...TAKEOFF} isFollowed isSignedIn />)
+
+    expect(screen.getByRole('button').textContent).toBe('Following')
   })
 })
