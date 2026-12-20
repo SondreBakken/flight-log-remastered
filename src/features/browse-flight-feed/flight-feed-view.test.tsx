@@ -5,6 +5,7 @@ import { FeedView, FlightFeedView } from './flight-feed-view'
 import { useFlightFeedResults } from './use-flight-feed'
 import type { FeedEntry } from './feed'
 import type { ViewerFollowState } from '@/lib/follows/viewer-follow-state'
+import { clearSeenTripIds, recordSeenTripIds } from '@/lib/seen-trip-store/storage'
 
 // Passthrough spy: the real hook still runs (the fetch-stubbed cases below need it), while the
 // args tests read what FlightFeedView handed it.
@@ -83,6 +84,21 @@ describe('FeedView followed takeoffs (#246)', () => {
     render(<FeedView {...FEED_BASE} {...NO_TAKEOFFS} shownCount={0} shownTakeoffCount={1} hasSeenBefore={false} />)
 
     expect(screen.queryByText(/first time your followed pilots/)).toBeNull()
+  })
+
+  it('keeps the first-visit caption when only some followed pilots failed to load', () => {
+    render(
+      <FeedView
+        {...FEED_BASE}
+        {...NO_TAKEOFFS}
+        shownCount={2}
+        hasSeenBefore={false}
+        entries={[{ ...ENTRY, newness: 'new' }]}
+        failedPilots={[{ status: 'error', pilotId: 9, message: 'pilot down' }]}
+      />,
+    )
+
+    screen.getByText(/first time your followed pilots/)
   })
 
   it.each([
@@ -308,5 +324,32 @@ describe('FlightFeedView source toggle (#382)', () => {
       expect(lastHookArgs()).toEqual(expected)
       unmount()
     }
+  })
+})
+
+describe('FlightFeedView when every followed pilot fails to load (#446)', () => {
+  const RETURNING_PILOT_ID = 900778
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    recordSeenTripIds(RETURNING_PILOT_ID, { fetchedTripIds: new Set([1]), renderedTripIds: new Set([1]) })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ error: 'upstream down' }), { status: 502, headers: { 'content-type': 'application/json' } })),
+    )
+  })
+
+  afterEach(() => {
+    clearSeenTripIds(RETURNING_PILOT_ID)
+    vi.unstubAllGlobals()
+  })
+
+  it('does not tell a returning viewer it is their first check', async () => {
+    render(<FlightFeedView follows={{ status: 'resolved', followedPilotIds: [RETURNING_PILOT_ID], followedTakeoffs: [] }} defaultPilotId={1} />)
+
+    await waitFor(() => expect(screen.queryByText(/loading…/)).toBeNull())
+    screen.getByText('Some followed pilots could not be loaded:')
+    screen.getByText('No recent flights from the pilots you follow.')
+    expect(screen.queryByText(/first time your followed pilots/)).toBeNull()
   })
 })
