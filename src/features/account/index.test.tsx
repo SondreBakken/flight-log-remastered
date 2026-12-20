@@ -247,6 +247,34 @@ describe('AccountSettings', () => {
     expect(mockRefresh).toHaveBeenCalledTimes(1)
   })
 
+  // #429: a relink that lands none → none leaves status.kind unchanged, so only the pilot id tells
+  // PilotVerification the trigger message described the previous link.
+  it('clears the trigger message once the pilot id is relinked, but keeps it across a refresh with the same pilot id', async () => {
+    const RATE_LIMIT_MESSAGE = 'Please wait a bit before requesting another code.'
+    mockGetProfile.mockResolvedValue(LINKED_PROFILE)
+    mockGetOwnPilotVerification.mockImplementation(() => Promise.resolve({ kind: 'none' }))
+    mockStartPilotVerificationAction.mockResolvedValue({ status: 'error', message: RATE_LIMIT_MESSAGE })
+    mockSaveFlightlogPilotId.mockResolvedValue({ status: 'success' })
+
+    const { rerender } = await renderAccountSettings()
+    fireEvent.click(screen.getByRole('button', { name: 'Verify your pilot id' }))
+    await screen.findByText(RATE_LIMIT_MESSAGE)
+
+    rerender(await AccountSettings())
+    expect(screen.getByText(RATE_LIMIT_MESSAGE)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit pilot id' }))
+    fireEvent.change(screen.getByLabelText('flightlog.org pilot id'), { target: { value: '99999' } })
+    fireEvent.click(within(formOf('flightlog.org pilot id')).getByRole('button', { name: 'Save' }))
+    await screen.findByText('Saved.')
+
+    mockGetProfile.mockResolvedValue({ displayName: null, flightlogPilotId: 99999 })
+    rerender(await AccountSettings())
+
+    expect(screen.queryByText(RATE_LIMIT_MESSAGE)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Verify your pilot id' })).toHaveProperty('disabled', false)
+  })
+
   it('refreshes the server-rendered settings after successfully saving the display name', async () => {
     mockGetProfile.mockResolvedValue({ displayName: 'Alex', flightlogPilotId: null })
     mockSaveDisplayName.mockResolvedValue({ status: 'success' })

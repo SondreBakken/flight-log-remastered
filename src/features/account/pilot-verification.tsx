@@ -1,9 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useCallback, useState, useSyncExternalStore } from 'react'
 import { ShieldCheck } from 'lucide-react'
 import { startPilotVerificationAction } from './actions'
 import { ConfirmPilotVerificationForm } from './confirm-pilot-verification-form'
+import type { PilotId } from '@/lib/flightlog/types'
 import type { PilotVerification as OwnPilotVerification } from '@/lib/profiles/get-own-pilot-verification'
 import type { StartPilotVerificationState } from './start-pilot-verification-state'
 import { GENERIC_ACTION_ERROR_MESSAGE } from '@/lib/server-actions/catch-action-rejection'
@@ -21,6 +22,9 @@ export type OwnPilotVerificationState = OwnPilotVerification | { kind: 'error' }
 
 type PilotVerificationProps = {
   status: OwnPilotVerificationState
+  // The linked pilot id. A relink can leave `status` unchanged in kind (none → none), so this is
+  // the only signal that a trigger message described the previous link (#429).
+  pilotId: PilotId
   // Re-renders the server component that reads `status`, once a start-verification or a
   // successful confirm settles; nothing else tells it a row was written or changed.
   onStatusChanged: () => void
@@ -57,7 +61,7 @@ type TriggerPhase = 'idle' | 'requesting' | 'awaiting-refresh'
 // Third sibling alongside AccountForm/PilotIdForm in signed-in-account-settings.tsx. Only rendered there once a pilot
 // id is actually linked (see SignedInAccountSettings's own doc comment) — startPilotVerificationAction
 // already rejects a missing link server-side too, so this is a UX gate, not the only one.
-export function PilotVerification({ status, onStatusChanged }: PilotVerificationProps) {
+export function PilotVerification({ status, pilotId, onStatusChanged }: PilotVerificationProps) {
   // Lives here, not inside StartVerificationTrigger, so it survives that component unmounting and
   // remounting across a status.kind transition that changes PilotVerification's own root element
   // type (e.g. 'none' → 'pending': StartVerificationTrigger directly → a wrapping div, see the
@@ -124,6 +128,17 @@ export function PilotVerification({ status, onStatusChanged }: PilotVerification
     if (landedOnUnrelatedKind || (status.kind === 'pending' && !message?.survivesLandingOnPending)) setMessage(null)
   }
 
+  // Same adjust-state-in-render pattern, kept outside the `status` check above: a relink must clear
+  // the message even when `status` keeps its identity. `phase` is left alone — a start request
+  // still in flight for the old link must keep the button disabled (#206).
+  const [prevPilotId, setPrevPilotId] = useState(pilotId)
+  if (pilotId !== prevPilotId) {
+    setPrevPilotId(pilotId)
+    setMessage(null)
+  }
+
+  const isCodeExpired = useIsCodeExpired(status.kind === 'pending' ? status.otpExpiresAt : null)
+
   if (status.kind === 'error') {
     // Mirrors PilotIdForm's own pilotIdLoadFailed convention: a distinct, visible failure state
     // rather than silently rendering as if there were nothing to verify — a returning user who is
@@ -171,9 +186,16 @@ export function PilotVerification({ status, onStatusChanged }: PilotVerification
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <p className="text-sm opacity-70">
-          Check {status.email} for your verification code. It expires at {formatExpiry(status.otpExpiresAt)}.
+          {isCodeExpired
+            ? `The code sent to ${status.email} has expired. Send a new code to get a fresh one.`
+            : `Check ${status.email} for your verification code. It expires at ${formatExpiry(status.otpExpiresAt)}.`}
         </p>
-        <ConfirmPilotVerificationForm onConfirmed={onStatusChanged} />
+        {/* Keyed on the issued code: its confirm result and typed input belong to that code, so a new
+            otpExpiresAt remounts the form (#427). The same otpExpiresAt (a rate-limited resend) is
+            the same code and keeps them. Not keyed on PilotVerification itself, which would also
+            reset `phase` and `message` (#206). Shown even when expired: the server, not this
+            client's clock, decides whether a code still confirms. */}
+        <ConfirmPilotVerificationForm key={status.otpExpiresAt.getTime()} onConfirmed={onStatusChanged} />
       </div>
       {/* Escape hatch for a pending row whose code never actually arrived — most notably
           startPilotVerificationAction's own 'send-failed' outcome (a real StartPilotVerificationState
@@ -190,6 +212,25 @@ export function PilotVerification({ status, onStatusChanged }: PilotVerification
       />
     </div>
   )
+}
+
+// Display only. useSyncExternalStore, not state plus an effect: the clock is an external store,
+// the server snapshot is always "not expired" so server and hydration render the live view, and
+// the client snapshot takes over right after hydration.
+function useIsCodeExpired(otpExpiresAt: Date | null): boolean {
+  const expiresMs = otpExpiresAt?.getTime() ?? null
+
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      if (expiresMs == null || Date.now() >= expiresMs) return () => {}
+      const timeoutId = setTimeout(onChange, expiresMs - Date.now())
+      return () => clearTimeout(timeoutId)
+    },
+    [expiresMs],
+  )
+  const getSnapshot = () => expiresMs != null && Date.now() >= expiresMs
+
+  return useSyncExternalStore(subscribe, getSnapshot, () => false)
 }
 
 function formatExpiry(otpExpiresAt: Date): string {
