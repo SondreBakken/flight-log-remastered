@@ -117,10 +117,11 @@ export type VisibleTakeoffs = {
   // silently dropping these behind a wind query is not acceptable, so this count exists
   // specifically so the caller can surface it, distinct from the ordinary "0 matches" case.
   windUnknownCount: number
-  // How many takeoffs that already passed the name/region/wind filters carry a corrupt or
-  // placeholder position (see hasKnownLocation for the shapes that takes) and are
-  // therefore shown WITHOUT a distance while nearby sort is active — 0 whenever userLocation
-  // is null, since nothing is being sorted by distance at all in that case. Same decision as
+  // How many of the RENDERED `matches` (after the cap) carry a corrupt or placeholder
+  // position (see hasKnownLocation for the shapes that takes) and are therefore shown WITHOUT
+  // a distance while nearby sort is active — 0 whenever userLocation is null, since nothing
+  // is being sorted by distance at all in that case. Unlocated takeoffs the cap removed are
+  // not counted; the truncation notice accounts for them. Same decision as
   // windUnknownCount above, applied to the same shape of problem: measured at curation time
   // against Norway's fixture, roughly a third of takeoffs (1948 of then-6012) carried the full
   // lat=0/lon=0 placeholder alone, nearly twice as common as missing wind — a live count, not a
@@ -190,10 +191,11 @@ function sortByDistanceThenUnknownLocationLast(takeoffs: TakeoffDirectoryEntry[]
 //    is a user-visible decision (nearest 200, or alphabetically-first 200), not an accident of
 //    fetch order. A takeoff with a placeholder position (lat=0/lon=0, see hasKnownLocation)
 //    never receives a fabricated distance here — it sorts alphabetically after every located
-//    takeoff instead, and locationUnknownCount records how many, same shape as
-//    windUnknownCount above.
+//    takeoff instead.
 // 4. Cap and report truncation, over the post-filter, post-sort count — adding wind or nearby
 //    never makes the truncation notice lie about what "the rest" actually is.
+//    locationUnknownCount is counted over the capped `matches`, so it only names rows that are
+//    on screen; unlocated rows sort last and are the first the cap removes.
 export function selectVisibleTakeoffs(
   takeoffs: TakeoffDirectoryEntry[],
   foldedNames: ReadonlyMap<number, string>,
@@ -216,14 +218,15 @@ export function selectVisibleTakeoffs(
       ? nameAndRegionMatched
       : nameAndRegionMatched.filter((takeoff) => windIncludesDirection(takeoff.wind, windFilter))
 
-  const locationUnknownCount = userLocation ? windMatched.filter((takeoff) => !hasKnownLocation(takeoff)).length : 0
-
   const sorted: TakeoffMatch[] = userLocation
     ? sortByDistanceThenUnknownLocationLast(windMatched, userLocation)
     : sortAlphabetically(withoutDistance(windMatched))
 
+  const matches = sorted.slice(0, MAX_RENDERED_RESULTS)
+  const locationUnknownCount = userLocation ? matches.filter((takeoff) => !hasKnownLocation(takeoff)).length : 0
+
   return {
-    matches: sorted.slice(0, MAX_RENDERED_RESULTS),
+    matches,
     totalMatchCount: sorted.length,
     isTruncated: sorted.length > MAX_RENDERED_RESULTS,
     windUnknownCount,

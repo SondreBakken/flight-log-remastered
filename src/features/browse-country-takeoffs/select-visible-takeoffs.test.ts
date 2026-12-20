@@ -413,6 +413,28 @@ describe('selectVisibleTakeoffs — nearby (distance) sort', () => {
     expect(result.locationUnknownCount).toBe(0)
   })
 
+  it('locationUnknownCount is 0 when the render cap cuts every no-location takeoff', () => {
+    const takeoffs = [...makeTakeoffs(MAX_RENDERED_RESULTS), placeholderCoordTakeoff(9999, 'NoCoords')]
+
+    const result = select(takeoffs, '', 'all', 'all', { lat: 60.39, lon: 5.33 })
+
+    expect(result.matches.some((t) => t.takeoffId === 9999)).toBe(false)
+    expect(result.locationUnknownCount).toBe(0)
+  })
+
+  it('locationUnknownCount counts only the no-location takeoffs that survive a partial cut', () => {
+    const takeoffs = [
+      ...makeTakeoffs(MAX_RENDERED_RESULTS - 1),
+      placeholderCoordTakeoff(9998, 'NoCoordsA'),
+      placeholderCoordTakeoff(9999, 'NoCoordsB'),
+    ]
+
+    const result = select(takeoffs, '', 'all', 'all', { lat: 60.39, lon: 5.33 })
+
+    expect(result.matches.filter((t) => t.takeoffId >= 9998)).toHaveLength(1)
+    expect(result.locationUnknownCount).toBe(1)
+  })
+
   it('locationUnknownCount only counts takeoffs that already passed the wind filter', () => {
     const takeoffs = [
       makeTakeoff({ takeoffId: 1, name: 'WrongWindNoCoords', lat: 0, lon: 0, wind: 8 }), // S only, excluded by wind
