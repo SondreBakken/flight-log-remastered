@@ -76,4 +76,13 @@ describe('PilotCertificateProgress', () => {
     fireEvent.click(screen.getByRole('button', { name: /edit certificate level/i }))
     expect(screen.getByLabelText<HTMLSelectElement>(/current certificate level/i).value).toBe('PP3')
   })
+
+  it('does not carry the previous upcoming level\'s checked state over after the declared level changes', () => {
+    const checklist = { PP3: { 'theory-exam': true } }
+    const { rerender } = render(<PilotCertificateProgress checklist={checklist} flights={NO_FLIGHTS} isOwner level="PP2" levelSetAt={null} />)
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'PP3 theory exam passed' }).checked).toBe(true)
+
+    rerender(<PilotCertificateProgress checklist={checklist} flights={NO_FLIGHTS} isOwner level="PP3" levelSetAt={null} />)
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'PP4 theory exam passed' }).checked).toBe(false)
+  })
 })
