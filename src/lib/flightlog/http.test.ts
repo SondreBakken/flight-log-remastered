@@ -58,6 +58,14 @@ async function loadFreshHttp(): Promise<{
   }
 }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((res) => {
+    resolve = res
+  })
+  return { promise, resolve }
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
 })
@@ -119,6 +127,76 @@ describe('fetchFlightlogText', () => {
 
     await expect(fetchFlightlogText('/fl.html?l=1&a=999')).rejects.toThrow(/returned 302/)
     expect(gatedFetch).toHaveBeenCalledTimes(2)
+  })
+
+  // Two requests both carry s1. The first gate re-mints s2; the second gate lands after that mint
+  // finished, so its session is already replaced and it must reuse s2 instead of minting s3.
+  it('reuses a session another request already re-minted when a stale session-gate 302 lands late', async () => {
+    const { fetchFlightlogText, gatedFetch } = await loadFreshHttp()
+    const s1Calls: Array<ReturnType<typeof deferred<ReturnType<typeof textResponse> | ReturnType<typeof sessionGateResponse>>>> = []
+    const mintCookies = ['flightlog=s1', 'flightlog=s2', 'flightlog=s3']
+    let mintCount = 0
+    gatedFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === 'https://flightlog.org') return mintResponse(mintCookies[mintCount++])
+      const cookie = (init?.headers as Record<string, string>).cookie
+      if (cookie === 'flightlog=s1') {
+        const pending = deferred<ReturnType<typeof textResponse> | ReturnType<typeof sessionGateResponse>>()
+        s1Calls.push(pending)
+        return pending.promise
+      }
+      return textResponse('ok')
+    })
+
+    const first = fetchFlightlogText('/fl.html?a=1')
+    const second = fetchFlightlogText('/fl.html?a=2')
+    await vi.waitFor(() => expect(s1Calls).toHaveLength(2))
+
+    s1Calls[0].resolve(sessionGateResponse())
+    await expect(first).resolves.toBe('ok')
+    s1Calls[1].resolve(sessionGateResponse())
+    await expect(second).resolves.toBe('ok')
+
+    expect(mintCount).toBe(2)
+    const lastInit = gatedFetch.mock.calls.at(-1)![1] as { headers: Record<string, string> }
+    expect(lastInit.headers.cookie).toBe('flightlog=s2')
+  })
+
+  // The late gate lands while the replacement mint is still in flight: the retry must go through
+  // getSession so it joins that mint, not start a third one.
+  it("a stale gate landing during another request's re-mint joins that mint", async () => {
+    const { fetchFlightlogText, gatedFetch } = await loadFreshHttp()
+    const s1Calls: Array<ReturnType<typeof deferred<ReturnType<typeof sessionGateResponse>>>> = []
+    const heldMint = deferred<ReturnType<typeof mintResponse>>()
+    const retryCookies: string[] = []
+    let mintCount = 0
+    gatedFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === 'https://flightlog.org') {
+        mintCount++
+        return mintCount === 1 ? mintResponse('flightlog=s1') : mintCount === 2 ? heldMint.promise : mintResponse('flightlog=s3')
+      }
+      const cookie = (init?.headers as Record<string, string>).cookie
+      if (cookie === 'flightlog=s1') {
+        const pending = deferred<ReturnType<typeof sessionGateResponse>>()
+        s1Calls.push(pending)
+        return pending.promise
+      }
+      retryCookies.push(cookie)
+      return textResponse('ok')
+    })
+
+    const first = fetchFlightlogText('/fl.html?a=1')
+    const second = fetchFlightlogText('/fl.html?a=2')
+    await vi.waitFor(() => expect(s1Calls).toHaveLength(2))
+
+    s1Calls[0].resolve(sessionGateResponse())
+    await vi.waitFor(() => expect(mintCount).toBe(2))
+    s1Calls[1].resolve(sessionGateResponse())
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    heldMint.resolve(mintResponse('flightlog=s2'))
+
+    await expect(Promise.all([first, second])).resolves.toEqual(['ok', 'ok'])
+    expect(mintCount).toBe(2)
+    expect(retryCookies).toEqual(['flightlog=s2', 'flightlog=s2'])
   })
 
   it('throws for a non-ok, non-gate response', async () => {
