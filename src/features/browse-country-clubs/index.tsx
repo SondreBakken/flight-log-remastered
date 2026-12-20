@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { ChevronLeft } from 'lucide-react'
+import { pluralize } from '@/lib/text/pluralize'
 import type { Club } from '@/lib/flightlog/types'
 import { EmptyState } from '@/components/empty-state'
 import { CountryTabs } from '@/components/country-tabs'
@@ -16,7 +17,7 @@ export default function CountryClubs({ countryId, countryName, clubs }: CountryC
     <section className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">{countryName}</h1>
-        <p className="text-sm opacity-70">{clubs.length} clubs</p>
+        <p className="text-sm opacity-70">{pluralize(clubs.length, 'club')}</p>
       </header>
       <CountryTabs countryId={countryId} active="clubs" />
       {clubs.length === 0 ? <EmptyClubs /> : <ClubTable countryId={countryId} clubs={clubs} />}

@@ -82,6 +82,17 @@ describe('CountryClubs', () => {
     )
   })
 
+  it('pluralizes the club count line: 1 club, 2 clubs', () => {
+    const jetta = { clubId: 32, name: 'Jetta Luftsportsklubb', memberCount: 18 }
+    const bergen = { clubId: 77, name: 'Bergen Paragliderklubb', memberCount: 15 }
+    const { unmount } = render(<CountryClubs countryId={160} countryName="Norway" clubs={[jetta]} />)
+    screen.getByText('1 club')
+    unmount()
+
+    render(<CountryClubs countryId={160} countryName="Norway" clubs={[bergen, jetta]} />)
+    screen.getByText('2 clubs')
+  })
+
   it('renders the deliberate empty state, not a table, when the country has no clubs', () => {
     render(<CountryClubs countryId={160} countryName="Bouvet Island" clubs={[]} />)
 

@@ -90,8 +90,8 @@ for (const { countryId, countryName: expectedCountryName, rowCount: expectedRowC
   // "this is the resolved club list, not just the fallback" signal is the RESOLVED content
   // sitting alongside it: the real country name (per curated entry, not hardcoded — a second
   // curated country would otherwise have the first one's name asserted against its own HTML),
-  // and the exact club count rendered as plain text by CountryClubs (`{clubs.length} clubs`,
-  // with React's hydration-safe text-separator comment between the number and the literal),
+  // and the exact club count rendered as plain text by CountryClubs (`pluralize(clubs.length, 'club')`,
+  // one text node, so the RSC payload carries it as a single string child),
   // plus the actual number of rendered `<tr>` club rows — content-aware, not just "the file
   // exists", the same reasoning as check-takeoffs-prerender.mts's row-count assertion. Pinned
   // EXACT against the live build, not a band the way that file's is (#55) — see
@@ -117,7 +117,7 @@ for (const { countryId, countryName: expectedCountryName, rowCount: expectedRowC
   const rsc = readFileSync(rscPath, 'utf8')
   const rscCountryNamePattern = new RegExp(`"className":"text-2xl font-semibold tracking-tight","children":${JSON.stringify(expectedCountryName)}\\}\\]`)
   assert(rscCountryNamePattern.test(rsc), `${rscPath}: serializes the resolved country name "${expectedCountryName}", not just a fallback/reference token`)
-  const rscClubCountPattern = new RegExp(`"className":"text-sm opacity-70","children":\\[${expectedRowCount},"\\s*clubs"\\]`)
+  const rscClubCountPattern = new RegExp(`"className":"text-sm opacity-70","children":"${expectedRowCount} clubs"`)
   const rscCountMatched = assert(rscClubCountPattern.test(rsc), `${rscPath}: serializes the expected club count "${expectedRowCount} clubs"`)
   assertClubRowCount({ file: rscPath, countTextMatched: rscCountMatched, rowCount: countRscClubRows(rsc), expectedRowCount, verb: 'serializes' })
 }

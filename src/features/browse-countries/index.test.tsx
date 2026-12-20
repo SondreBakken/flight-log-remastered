@@ -31,6 +31,17 @@ describe('CountryIndex', () => {
     expect(screen.getByText('800 pilots, 5 clubs')).toBeTruthy()
   })
 
+  it('uses the singular for a count of 1 on both nouns', () => {
+    render(
+      <CountryIndex
+        countries={[{ countryId: 160, name: 'Norway' }]}
+        counts={{ pilots: new Map([[160, 1]]), clubs: new Map([[160, 1]]) }}
+      />,
+    )
+
+    screen.getByText('1 pilot, 1 club')
+  })
+
   it('shows no counts and every country in the fallback, with the filter box present', () => {
     render(<CountryIndex countries={countries} counts={null} />)
 

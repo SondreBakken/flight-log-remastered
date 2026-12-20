@@ -100,7 +100,23 @@ describe('PilotLogbook header', () => {
       />,
     )
 
-    screen.getByText('7 flights shown · 1 GPS tracks')
+    screen.getByText('7 flights shown · 1 GPS track')
+  })
+
+  it('uses the singular for one flight and one GPS track', () => {
+    render(
+      <PilotLogbook
+        pilot={PILOT}
+        flights={[flight({ tripId: 1002674, flightCount: 1 })]}
+        trackedTripIds={new Set([1002674])}
+        isFollowed={false}
+        isSignedIn={false}
+        isVerified={false}
+        mapSlot={null}
+      />,
+    )
+
+    screen.getByText('1 flight shown · 1 GPS track')
   })
 
   // The extreme opposite of the boundary case above: a 134-row profile fixture's rows are
