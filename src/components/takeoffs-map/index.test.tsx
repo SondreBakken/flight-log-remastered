@@ -20,8 +20,8 @@ import { RAY_MIN_ZOOM, type TakeoffsMapData } from './build-takeoffs-geojson'
 // map. But not everything this file exports needs one: buildSitePopupContent is plain
 // DOM, TakeoffsMapLegend is a plain React component that only reads TakeoffsMapData,
 // unclusteredCategoryFilter is a pure function building a filter expression, and wireSitePopups
-// only needs a fake object shaped like the slice of MapLibreMap it actually calls (`on` and
-// `queryRenderedFeatures`) plus a mocked `Popup` — none of that needs a real GL context. The
+// only needs a fake object shaped like the slice of MapLibreMap it actually calls (`on`)
+// plus a mocked `Popup` — none of that needs a real GL context. The
 // browser script (scripts/verify-sites-map.mts) is still what proves the map actually renders
 // these, but a green `pnpm run check` should not depend on remembering to run that by hand.
 

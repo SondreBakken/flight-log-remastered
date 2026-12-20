@@ -150,8 +150,8 @@ ${rows.join('\n')}
     expect(parseClubDetail(html, 999)?.linkUrl).toBe('https://real-club-site.example')
   })
 
-  // Guards the `.first()` in findAnchor: with two non-honeypot anchors in the same cell, the
-  // FIRST one is the real link (matching the repo's convention everywhere else an anchor is
+  // Guards the `.first()` on the coordinates and link cell anchors: with two non-honeypot
+  // anchors in the same cell, the FIRST one is the real link (matching the repo's convention everywhere else an anchor is
   // picked out of a cell/row) — swapping to `.last()` must change this test's outcome.
   it('picks the first anchor when a cell carries more than one non-honeypot link', () => {
     const html = `<html><body>
