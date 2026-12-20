@@ -81,6 +81,10 @@ function makeRow(
   return [takeoffId, name, options?.lat ?? 60, options?.lon ?? 10, options?.wind ?? 0, 999, regionId, 0, 500, 100]
 }
 
+// Fits the live windExclusionMessage text for singular and plural counts. Both the positive
+// and the negative notice assertions use it, so a wording change cannot leave one vacuous.
+const WIND_EXCLUSION_NOTICE = /otherwise-matching sites? (?:has|have) no recorded wind and (?:is|are) excluded/i
+
 const REGIONS: RegionOption[] = [
   { regionId: 1, name: 'Østlandet' },
   { regionId: 2, name: 'Vestlandet' },
@@ -388,6 +392,7 @@ describe('TakeoffDirectory — wind filter', () => {
 
     await waitFor(() => expect(screen.queryByText('NoWindRecorded')).toBeNull())
     await screen.findByText(/1 otherwise-matching site has no recorded wind and is excluded/i)
+    screen.getByText(WIND_EXCLUSION_NOTICE)
   })
 
   it('shows no exclusion notice while the wind filter is "Any wind", even though unknown-wind sites are present', async () => {
@@ -396,7 +401,7 @@ describe('TakeoffDirectory — wind filter', () => {
     render(<TakeoffDirectory countryId={999} countryName="Norway" regions={REGIONS} />)
     await screen.findByText('NoWindRecorded')
 
-    expect(screen.queryByText(/no recorded wind direction/i)).toBeNull()
+    expect(screen.queryByText(WIND_EXCLUSION_NOTICE)).toBeNull()
   })
 
   it('composes with the region filter — wind narrows within the active region, not across all regions', async () => {
@@ -632,6 +637,23 @@ describe('TakeoffDirectory — nearby', () => {
     await screen.findByText(/1 matching site has no recorded location and is shown without a distance/i)
   })
 
+  // #438: the notice describes rendered rows, so an unlocated takeoff the cap removed (they sort
+  // after every located one) must not be counted.
+  it('does not announce a no-location takeoff the render cap cut off', async () => {
+    installFakeGeolocation('granted') // resolves to lat: 60.0, lon: 10.0
+    const located = Array.from({ length: MAX_RENDERED_RESULTS }, (_, i) => makeRow(i, `Site${i}`, 1, { lat: 61.0, lon: 10.0 }))
+    stubFetch([...located, makeRow(9999, 'NoCoords', 1, { lat: 0, lon: 0 })])
+
+    render(<TakeoffDirectory countryId={999} countryName="Norway" regions={REGIONS} />)
+    await screen.findByText('NoCoords')
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /sort by distance/i }))
+    await screen.findAllByText('111.2 km')
+
+    expect(screen.queryByText('NoCoords')).toBeNull()
+    expect(screen.queryByText(/is shown without a distance/i)).toBeNull()
+  })
+
   // D2: unchecking must actually stop the watch (see use-nearby.test.ts's own stopNearby
   // coverage for the hook-level guarantee) — this is the component-level proof that the
   // checkbox is actually wired to it, and that distance sort itself stops applying, closing
@@ -775,10 +797,10 @@ describe('TakeoffDirectory — #10 map view toggle', () => {
   it('shows a leading icon in the name filter input', async () => {
     stubFetch([makeRow(1, 'Alpha', 1)])
 
-    const { container } = render(<TakeoffDirectory countryId={999} countryName="Norway" regions={REGIONS} />)
+    render(<TakeoffDirectory countryId={999} countryName="Norway" regions={REGIONS} />)
     await screen.findByText('Alpha')
 
-    expect(container.querySelector('svg')).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: /takeoff name/i }).parentElement?.querySelector('svg')).toBeTruthy()
   })
 
   it('shows a leading icon on the "Sort by distance from me" label', async () => {
