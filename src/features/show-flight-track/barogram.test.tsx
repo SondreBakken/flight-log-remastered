@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { TrackPoint } from '@/lib/flightlog/types'
 import { Barogram } from './barogram'
 
@@ -118,5 +118,51 @@ describe('Barogram hovered point dropped by downsampling', () => {
     render(<Barogram points={longTrack} hoveredIndex={dropped} onHoverIndex={NO_HOVER} />)
     const drawnSeconds = Number(screen.getByTestId('barogram-hover-indicator').getAttribute('data-seconds'))
     expect(Math.abs(drawnSeconds - longTrack[dropped].secondsFromStart)).toBeLessThanOrEqual(100)
+  })
+})
+
+describe('Barogram time extent', () => {
+  // Loggers keep recording after landing: the last 401 points sit at one altitude, so the
+  // landing point is not an extreme of its bucket.
+  const LANDED_TRACK = Array.from({ length: 14401 }, (_, i) => point(i, i < 14000 ? 500 + (i % 500) : 300))
+
+  it('reaches the last point on the slider max and accessible name', () => {
+    render(<Barogram points={LANDED_TRACK} hoveredIndex={null} onHoverIndex={NO_HOVER} />)
+    const slider = screen.getByRole('slider')
+
+    expect(slider.getAttribute('aria-valuemax')).toBe('14400')
+    expect(slider.getAttribute('aria-label')).toMatch(/over 4h00$/)
+  })
+
+  it('End jumps to the last point of the track', () => {
+    expect(pressKeys(0, ['End'], LANDED_TRACK)).toEqual([[14400]])
+  })
+})
+
+describe('Barogram time tick labels', () => {
+  function timeLabels(points: TrackPoint[]): string[] {
+    const { container } = render(<Barogram points={points} hoveredIndex={null} onHoverIndex={NO_HOVER} />)
+    return Array.from(container.querySelectorAll('span.-translate-x-1\\/2')).map((span) => span.textContent ?? '')
+  }
+
+  it('switches to seconds when the tick step is under a minute', () => {
+    const labels = timeLabels([point(0, 1000), point(60, 1200), point(120, 1500)])
+
+    expect(labels).toEqual(['0m00s', '0m30s', '1m00s', '1m30s', '2m00s'])
+    expect(new Set(labels).size).toBe(labels.length)
+  })
+
+  it('keeps minute labels at a step of exactly a minute and for a single tick', () => {
+    expect(timeLabels([point(0, 1000), point(240, 1200)])).toEqual(['0m', '1m', '2m', '3m', '4m'])
+    cleanup()
+    expect(timeLabels([point(0, 1000)])).toEqual(['0m'])
+  })
+
+  it('keeps minute resolution in the accessible name and hover text', () => {
+    render(<Barogram points={[point(0, 1000), point(120, 1500)]} hoveredIndex={1} onHoverIndex={NO_HOVER} />)
+    const slider = screen.getByRole('slider')
+
+    expect(slider.getAttribute('aria-label')).toMatch(/over 2m$/)
+    expect(slider.getAttribute('aria-valuetext')).toMatch(/^2m elapsed, /)
   })
 })
