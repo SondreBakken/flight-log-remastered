@@ -229,12 +229,12 @@ describe('PilotLogbook year groups', () => {
       for (const tr of footers) {
         let column = 0
         const headerAbove: Record<string, string | null> = {}
-        for (const cell of tr.cells) {
+        for (const cell of tr.querySelectorAll<HTMLTableCellElement>('th, td')) {
           const label = cell.getAttribute('data-label')
           if (label) headerAbove[label] = headers[column]
           column += cell.colSpan
         }
-        expect(tr.cells[0].tagName).toBe('TH')
+        expect(tr.firstElementChild?.tagName).toBe('TH')
         expect(headerAbove).toEqual({ Flights: 'Glider', Time: 'Time', Distance: 'Distance' })
         expect(column).toBe(headers.length)
       }
