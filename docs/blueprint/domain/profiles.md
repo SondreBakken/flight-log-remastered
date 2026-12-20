@@ -45,13 +45,13 @@ classDiagram
 - Profile: a checklist toggle is merged in one upsert so concurrent toggles keep each other (src/lib/profiles/update-certificate-checklist-item.ts:27).
 - Profile: a checklist toggle accepts only a manual requirement id of a known level and a boolean checked, and sign-in is checked first (src/features/browse-pilot-certificate/actions.ts:36).
 - Profile: a pilot id is not unique across profiles; certificate progress takes the first match (src/lib/profiles/get-certificate-progress-by-pilot-id.ts:43).
-- Pilot verification: issuing needs a linked pilot id (P0001, src/lib/profiles/issue-pilot-verification.ts:34).
+- Pilot verification: issuing needs a linked pilot id (P0001, src/lib/profiles/issue-pilot-verification.ts:35).
 - Pilot verification: a code is not re-issued within 60 seconds (RL001, src/lib/db/domain-functions.test.ts:77); the start action also maps this (src/features/account/actions.ts:82).
-- Pilot verification: the code is a 6-digit CSPRNG value generated server-side and stored only as a hash (src/lib/profiles/generate-otp-code.ts:21, src/lib/profiles/issue-pilot-verification.ts:27); a fresh code resets failed attempts (src/lib/db/domain-functions.test.ts:71).
-- Pilot verification: issuing share-locks the profile row, so a concurrent relink waits and its trigger drops the new verification (src/lib/profiles/issue-pilot-verification.test.ts:62).
+- Pilot verification: the code is a 6-digit CSPRNG value generated server-side and stored only as a hash (src/lib/profiles/generate-otp-code.ts:21, src/lib/profiles/issue-pilot-verification.ts:28); a fresh code resets failed attempts (src/lib/db/domain-functions.test.ts:71).
+- Pilot verification: issuing share-locks the profile row, so a concurrent relink waits and its trigger drops the new verification (src/lib/profiles/issue-pilot-verification.test.ts:69).
 - Pilot verification: no email is sent when the pilot id bound to the code differs from the one the email was looked up for (src/features/account/actions.ts:83).
 - Pilot verification: after 5 failed attempts confirmation is refused even for the correct code (AL001, src/lib/db/domain-functions.test.ts:120).
-- Pilot verification: wrong, expired and missing codes are one outcome (src/lib/profiles/confirm-pilot-verification.ts:21); a blank code is refused before any lookup (src/features/account/actions.ts:106).
+- Pilot verification: wrong, expired and missing codes are one outcome (src/lib/profiles/confirm-pilot-verification.ts:22); a blank code is refused before any lookup (src/features/account/actions.ts:106).
 - Pilot verification: a user confirms only their own code and cannot replay it (src/lib/db/domain-functions.test.ts:102); a pilot id counts as verified only after confirmation (src/lib/db/domain-functions.test.ts:168).
 - Pilot verification: pending only with status pending and an expiry set (src/lib/profiles/get-own-pilot-verification.ts:47).
 

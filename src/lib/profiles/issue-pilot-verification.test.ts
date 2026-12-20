@@ -2,10 +2,16 @@
 import { pageinspect } from '@electric-sql/pglite/contrib/pageinspect'
 import { sql } from 'drizzle-orm'
 import { createHash } from 'node:crypto'
+import { inspect } from 'node:util'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 // generate-otp-code.ts guards node:crypto with 'server-only', which throws outside a react-server bundle.
 vi.mock('server-only', () => ({}))
+
+vi.mock('./generate-otp-code', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./generate-otp-code')>()
+  return { ...actual, generateOtpCode: vi.fn(actual.generateOtpCode) }
+})
 
 import {
   createTestDatabase,
@@ -15,6 +21,7 @@ import {
   findTestVerification,
   type TestDatabase,
 } from '@/lib/db/test-database'
+import { generateOtpCode } from './generate-otp-code'
 import { issuePilotVerification } from './issue-pilot-verification'
 import { ProfilesQueryError } from './profiles-query-error'
 
@@ -121,10 +128,18 @@ describe('issuePilotVerification', () => {
   })
 
   it('throws a ProfilesQueryError for any other database failure', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    logged.mockClear()
+    vi.mocked(generateOtpCode).mockReturnValueOnce('654321')
     const unmigrated = createUnmigratedTestDatabase()
 
-    await expect(issuePilotVerification(unmigrated.db, 'user-abc', 'pilot@example.test')).rejects.toBeInstanceOf(ProfilesQueryError)
+    const rejected = await issuePilotVerification(unmigrated.db, 'user-abc', 'private-pilot@example.test').catch((error) => error)
+
+    expect(rejected).toBeInstanceOf(ProfilesQueryError)
+    for (const secret of ['654321', 'private-pilot@example.test']) {
+      expect(inspect(logged.mock.calls, { depth: null })).not.toContain(secret)
+      expect(inspect(rejected, { depth: null })).not.toContain(secret)
+    }
     await unmigrated.client.close()
   })
 })

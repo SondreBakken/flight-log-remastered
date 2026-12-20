@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { inspect } from 'node:util'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('server-only', () => ({}))
@@ -69,10 +70,16 @@ describe('confirmPilotVerification', () => {
   })
 
   it('throws a ProfilesQueryError for any other database failure', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    logged.mockClear()
     const unmigrated = createUnmigratedTestDatabase()
 
-    await expect(confirmPilotVerification(unmigrated.db, 'user-abc', '123456')).rejects.toBeInstanceOf(ProfilesQueryError)
+    const rejected = await confirmPilotVerification(unmigrated.db, 'user-abc', '123456').catch((error) => error)
+
+    expect(rejected).toBeInstanceOf(ProfilesQueryError)
+    expect(inspect(logged.mock.calls, { depth: null })).toContain('test database connection lost')
+    expect(inspect(logged.mock.calls, { depth: null })).not.toContain('123456')
+    expect(inspect(rejected, { depth: null })).not.toContain('123456')
     await unmigrated.client.close()
   })
 })
