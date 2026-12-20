@@ -393,7 +393,6 @@ describe('useNearby, a watch error after a fix', () => {
     const { result } = renderHook(() => useNearby())
     act(() => result.current.requestNearby())
     act(() => onSuccess[0](fakePosition(60.39, 5.32)))
-    act(() => result.current.stopNearby())
     act(() => result.current.requestNearby())
 
     act(() => onError[1](TIMEOUT_ERROR))
