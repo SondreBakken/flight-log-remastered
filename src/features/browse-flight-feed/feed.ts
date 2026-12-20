@@ -38,12 +38,12 @@ export type PilotFeedSuccess = {
   // on the result itself, rather than in a second map the caller must keep in sync by hand, so
   // "which watermark goes with which pilot's flights" cannot desynchronise from `results` (see
   // buildFeedEntries below, which used to take a separate watermarksAtLoad map for exactly this
-  // reason). `null` means this pilot has never been seen before. Authoritative for a TRACKED
-  // flight (one with a resolved `ts` this load) — see seenTripIdsAtLoad for what governs
-  // everything else.
+  // reason). `null` means this pilot has never been seen before. A TRACKED flight (one with a
+  // resolved `ts` this load) above it is new; at or below it, seenTripIdsAtLoad decides (the
+  // watermark alone cannot say whether a flight below it was ever rendered).
   watermarkAtLoad: string | null
-  // The same capture-before-write discipline as watermarkAtLoad, for flights with NO resolved
-  // `ts` this load: this pilot's remembered set of previously-RENDERED trip ids, as it stood the
+  // The same capture-before-write discipline as watermarkAtLoad: this pilot's remembered set of
+  // previously-RENDERED trip ids, as it stood the
   // instant their fetch settled, from seen-trip-store (@/lib/seen-trip-store/storage). Deliberately
   // not scoped to literally-untracked flights only — it also holds a TRACKED flight's id, so that
   // if a LATER load's MAX_YEARS_PER_PILOT window slides past that flight's year and its `ts` goes
@@ -52,7 +52,11 @@ export type PilotFeedSuccess = {
   // that flight would silently re-announce as new every time the window moves). `null` means no
   // entry has ever been recorded for this pilot — either a genuine first visit, or every
   // previously-remembered id has since aged out of this pilot's fetch window (see
-  // seen-trip-ids.ts's replaceSeenTripIds) — both read the same way, as "new".
+  // seen-trip-ids.ts's replaceSeenTripIds) — both read the same way, as "new" for a flight with
+  // no resolved `ts`. It decides two cases: a flight with NO resolved `ts` this load, and a
+  // TRACKED flight at or below watermarkAtLoad (classifyTrackedNewness: in the set is not-new,
+  // absent is new). A null set keeps such a tracked flight not-new, the opposite of the
+  // untracked null default.
   seenTripIdsAtLoad: ReadonlySet<number> | null
 }
 
@@ -73,8 +77,9 @@ export type FetchedPilotFeedSuccess = Omit<PilotFeedSuccess, 'watermarkAtLoad' |
 export type FetchedPilotFeedResult = FetchedPilotFeedSuccess | PilotFeedFailure
 
 // A flight's "new since last visit" status. Only ever two states, not three: every flight either
-// has a resolved `ts` this load (compare against the watermark, classifyTrackedNewness) or it
-// doesn't (fall back to id memory, classifyUntrackedNewness) — see toFeedEntries below. The
+// has a resolved `ts` this load (compare against the watermark, then id memory for one at or
+// below it, classifyTrackedNewness) or it doesn't (id memory alone, classifyUntrackedNewness) —
+// see toFeedEntries below. The
 // 'unknown' state this type used to carry (a flight with genuinely no signal to check at all) is
 // deliberately removed, not kept as unreachable dead code: id memory now remembers EVERY rendered
 // flight's id, tracked or not (see PilotFeedSuccess's seenTripIdsAtLoad doc comment), so a flight
@@ -203,17 +208,29 @@ export function sliceRecentTakeoffFlights(
     .slice(0, limit)
 }
 
+// Above the watermark is new. At or below it, the watermark cannot tell "rendered and seen" from
+// "never rendered" (a load that renders X and cuts an older Y advances the watermark to X's ts),
+// so the seen-trip set decides: a flight is not-new only if its id was recorded. A null set
+// (nothing recorded for this pilot) keeps the watermark's verdict of not-new.
+//
 // Strictly greater-than, not greater-or-equal. The reason is NOT flightlog.org's own `ts=`
 // query param semantics on the track-index request (tracks.ts hardcodes `ts=0` and fetches a
 // whole year, then filters locally — the upstream param's own inclusivity is never exercised
 // on this path). It's simpler than that: the watermark stores the newest `ts` this pilot has
 // already had advanced to (see shownTrackedTsByPilot/advanceWatermark), so a flight whose own
-// `ts` exactly equals the watermark is the flight that watermark was LAST set from — already
-// seen, by construction. `watermarkAtLoad === null` (this pilot has never been seen before)
+// `ts` exactly equals the watermark is the flight that watermark was LAST set from — rendered,
+// so its id is in the seen set. `watermarkAtLoad === null` (this pilot has never been seen before)
 // means everything trackable is new, not nothing — the honest reading of "no watermark yet".
-function classifyTrackedNewness(trackedAt: string, watermarkAtLoad: string | null): FlightNewness {
+function classifyTrackedNewness(
+  trackedAt: string,
+  tripId: number,
+  watermarkAtLoad: string | null,
+  seenAtLoad: ReadonlySet<number> | null,
+): FlightNewness {
   if (watermarkAtLoad === null) return 'new'
-  return trackedAt > watermarkAtLoad ? 'new' : 'not-new'
+  if (trackedAt > watermarkAtLoad) return 'new'
+  if (seenAtLoad === null) return 'not-new'
+  return seenAtLoad.has(tripId) ? 'not-new' : 'new'
 }
 
 // The id-memory counterpart, membership rather than a comparison: a flight with no resolved
@@ -238,7 +255,7 @@ function toFeedEntries(result: PilotFeedSuccess): FeedEntry[] {
       track: trackedAt !== null ? 'tracked' : 'untracked',
       newness:
         trackedAt !== null
-          ? classifyTrackedNewness(trackedAt, result.watermarkAtLoad)
+          ? classifyTrackedNewness(trackedAt, flight.tripId, result.watermarkAtLoad, result.seenTripIdsAtLoad)
           : classifyUntrackedNewness(flight.tripId, result.seenTripIdsAtLoad),
       trackedAt,
     }

@@ -44,6 +44,6 @@
 | Viewer | The visitor, signed in or not, acting on a page | Following |
 | Comment | A user's text remark on a flight, soft-deleted and then hidden from every reader | Comments |
 | Watermark | Per followed pilot, the newest track timestamp already shown; a tracked flight with a later timestamp is new | Flight feed |
-| Seen trips | Per followed pilot, the trip ids already shown; decides newness for flights without a track timestamp | Flight feed |
+| Seen trips | Per followed pilot, the trip ids already shown; decides newness for flights without a track timestamp and for tracked flights at or below the watermark | Flight feed |
 | Feed entry | One feed row: pilot, flight, whether it has a track, its newness and track timestamp, and the followed takeoff it came through when sourced from one | Flight feed |
 | Flight newness | Whether a flight is new since the viewer's last visit: new or not-new | Flight feed |
