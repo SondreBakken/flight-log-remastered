@@ -88,11 +88,11 @@ async function isOwnPilotIdVerified(userId: string, pilotId: PilotId): Promise<b
 // alone does NOT isolate a thrown error between the two branches — Suspense is not an error
 // boundary. Each branch can throw for its own reason: Followers from getFollowersForPilot's
 // own query, CommentsOnMyFlights from getPilotLogbook's flightlog.org round trip, a pilot page
-// with no readable profile (#425) or getCommentsForTripIds's own query (#159) — see each function's own doc comment for why a
-// query error throws rather than degrading to []. Each branch gets its own SectionErrorBoundary
-// instance rather than relying on this sibling split alone for fault isolation (see that
-// boundary's own fallback prop, below, for why CommentsOnMyFlights's fallback names its content
-// rather than a fixed set of causes).
+// with no readable profile (#425) or getCommentsForTripIds's own query (#159) — see each
+// function's own doc comment for why a query error throws rather than degrading to []. Each
+// branch gets its own SectionErrorBoundary instance rather than relying on this sibling split
+// alone for fault isolation (see that boundary's own fallback prop, below, for why
+// CommentsOnMyFlights's fallback names its content rather than a fixed set of causes).
 async function Followers({ viewerUserId, pilotId }: { viewerUserId: string; pilotId: PilotId }) {
   const followers = await getFollowersForPilot(getDb(), viewerUserId, pilotId)
   return <FollowersSection followers={followers} />
