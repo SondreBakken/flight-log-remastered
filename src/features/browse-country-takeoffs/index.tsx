@@ -413,8 +413,8 @@ function TakeoffResults({
   const regionNameById = useMemo(() => new Map(regions.map((region) => [region.regionId, region.name])), [regions])
   // Keyed on `takeoffs` alone, not on `query` — `takeoffs` is referentially stable for the
   // component's whole lifetime until a re-read after an Activity reveal succeeds (a failed
-  // re-read keeps the array), so this fold runs once per dataset, not once per keystroke. See foldTakeoffNames' own doc comment for the measured
-  // cost this avoids.
+  // re-read keeps the array), so this fold runs once per dataset, not once per keystroke. See
+  // foldTakeoffNames' own doc comment for the measured cost this avoids.
   const foldedNames = useMemo(() => foldTakeoffNames(takeoffs), [takeoffs])
   const { matches, totalMatchCount, isTruncated, windUnknownCount, locationUnknownCount } = useMemo(
     () => selectVisibleTakeoffs(takeoffs, foldedNames, query, regionFilter, windFilter, userLocation),
