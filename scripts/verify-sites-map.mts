@@ -64,8 +64,6 @@ const EXCLUDED_TAKEOFF_COUNT_RANGE = [1700, 2600] as const
 
 const { report, finish } = createReporter()
 
-type SiteFeature = TakeoffSiteFeature
-
 // Bounds in degrees. A site closer to another than the 50px cluster radius at zoom 9 (at most
 // 0.069 deg lon and 0.036 deg lat) always clusters at zoom 9, so a site with no neighbour within
 // 0.2 x 0.1 deg is certain to render individually there.
@@ -75,8 +73,15 @@ const ISOLATION_LAT = 0.1
 // 60N, so these bounds keep a pair at most about 41px apart, inside the 50px cluster radius.
 const DENSE_PAIR_LON = 0.005
 const DENSE_PAIR_LAT = 0.0025
+// A ray is 24px long, so a ray box inset by 30px keeps out rays whose site sits just outside the viewport.
+const VIEWPORT = { width: 1400, height: 1000 }
+const RAY_INSET_PX = 30
+const RAY_QUERY_BOX = [
+  [RAY_INSET_PX, RAY_INSET_PX],
+  [VIEWPORT.width - RAY_INSET_PX, VIEWPORT.height - RAY_INSET_PX],
+] as [[number, number], [number, number]]
 
-function isSomeSiteWithNoNeighbour(site: SiteFeature, sites: SiteFeature[]): boolean {
+function isIsolatedSite(site: TakeoffSiteFeature, sites: TakeoffSiteFeature[]): boolean {
   const [lon, lat] = site.geometry.coordinates
   return !sites.some((other) => {
     if (other === site) return false
@@ -85,7 +90,7 @@ function isSomeSiteWithNoNeighbour(site: SiteFeature, sites: SiteFeature[]): boo
   })
 }
 
-function findDensePair(someSites: SiteFeature[]): [SiteFeature, SiteFeature] | null {
+function findDensePair(someSites: TakeoffSiteFeature[]): [TakeoffSiteFeature, TakeoffSiteFeature] | null {
   const byLon = [...someSites].sort((a, b) => a.geometry.coordinates[0] - b.geometry.coordinates[0])
   for (const [index, site] of byLon.entries()) {
     const [lon, lat] = site.geometry.coordinates
@@ -110,7 +115,7 @@ async function clickMapOnceCountAppears(page: Page): Promise<boolean> {
 }
 
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
-const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+const page = await browser.newPage({ viewport: VIEWPORT })
 const badResponses: string[] = []
 const pageErrors: string[] = []
 // MapLibre routes its own 'error' events (source/tile/style failures — the exact class of
@@ -134,7 +139,7 @@ page.on('console', (m) => {
 // a pass: the handle is vacuously undefined there. Runs first, in its own throwaway page, so
 // it cannot leave state the main run below depends on.
 const baseUrl = url.split('?')[0]
-const negativePage = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+const negativePage = await browser.newPage({ viewport: VIEWPORT })
 await negativePage.goto(baseUrl, { waitUntil: 'domcontentloaded' })
 let negativeCountMissing = false
 const negativeProbe = await probeHandleWithoutParam(negativePage, {
@@ -316,7 +321,7 @@ if (settled) {
     // guessed coordinate) — past clusterMaxZoom, so it must render individually, and past
     // RAY_MIN_ZOOM, so its wind ray(s) must render too.
     // Isolated, so the filter that hides rays of clustered sites cannot hide this one at zoom 9.
-    const isolatedSite = someFeatures.find((site) => isSomeSiteWithNoNeighbour(site, mapData.sites.features))
+    const isolatedSite = someFeatures.find((site) => isIsolatedSite(site, mapData.sites.features))
     report(isolatedSite !== undefined, `a "some" site with no other plotted site within ${ISOLATION_LON} deg lon and ${ISOLATION_LAT} deg lat exists to sample rays at RAY_MIN_ZOOM`)
     const sampleSite = isolatedSite ?? someFeatures[0]! // the FAIL above already names the missing isolated site
     const rayPixelLengthAtMinZoom = await rayPixelLengthAt(RAY_MIN_ZOOM)
@@ -361,21 +366,22 @@ if (settled) {
         (first.geometry.coordinates[1] + second.geometry.coordinates[1]) / 2,
       ]
       await page.evaluate((center) => window.__takeoffsMap!.jumpTo({ center: center as [number, number], zoom: 12 }), midpoint)
-      await waitForCondition(page, () => window.__takeoffsMap!.loaded(), 10000)
+      const loadedAtMidZoom = await waitForCondition(page, () => window.__takeoffsMap!.loaded(), 10000)
+      report(loadedAtMidZoom, 'the map finishes loading at zoom 12 on the dense pair')
       await page.waitForTimeout(500) // let the ray filter sync after the new tiles load
       const midZoom = await page.evaluate(
-        ({ clusterLayer, siteLayerIds, rayLayer }) => {
+        ({ clusterLayer, siteLayerIds, rayLayer, rayBox }) => {
           const map = window.__takeoffsMap!
           const siteIds = siteLayerIds.flatMap((layerId) => map.queryRenderedFeatures(undefined, { layers: [layerId] }))
           return {
             clusters: map.queryRenderedFeatures(undefined, { layers: [clusterLayer] }).length,
             renderedSiteIds: siteIds.map((feature) => Number(feature.properties.takeoffId)),
             rayIds: map
-              .queryRenderedFeatures([[30, 30], [1370, 970]], { layers: [rayLayer] })
+              .queryRenderedFeatures(rayBox, { layers: [rayLayer] })
               .map((feature) => Number(feature.properties.takeoffId)),
           }
         },
-        { clusterLayer: CLUSTER_LAYER_ID, siteLayerIds: siteLayers, rayLayer: WIND_RAY_LAYER_ID },
+        { clusterLayer: CLUSTER_LAYER_ID, siteLayerIds: siteLayers, rayLayer: WIND_RAY_LAYER_ID, rayBox: RAY_QUERY_BOX },
       )
       report(midZoom.clusters > 0, `the dense pair renders as at least one cluster at zoom 12 (got ${midZoom.clusters}), so the stray-ray check below is not vacuous`)
       const renderedSiteIds = new Set(midZoom.renderedSiteIds)
