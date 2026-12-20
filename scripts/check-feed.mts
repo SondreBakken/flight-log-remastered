@@ -356,7 +356,7 @@ assertEqual(
   assertEqual(entries.length, FEED_SIZE, 'buildFeedEntries at default arity: more entries than FEED_SIZE still truncates to exactly FEED_SIZE')
 }
 
-// hasTrack is derived per entry from that pilot's own trackedTrips, not shared/guessed.
+// track is derived per entry from that pilot's own trackedTrips, not shared/guessed.
 {
   const pilot = makePilot({ userId: 4 })
   const withTrack = makeFlight({ userId: 4, date: '2026-01-01' })
@@ -372,12 +372,12 @@ assertEqual(
     ],
     10,
   )
-  const byTripId = new Map(entries.map((e) => [e.flight.tripId, e.hasTrack]))
-  assertEqual(byTripId.get(withTrack.tripId), true, 'buildFeedEntries: a flight whose tripId is tracked reports hasTrack: true')
+  const byTripId = new Map(entries.map((e) => [e.flight.tripId, e.track]))
+  assertEqual(byTripId.get(withTrack.tripId), 'tracked', "buildFeedEntries: a flight whose tripId is tracked reports track: 'tracked'")
   assertEqual(
     byTripId.get(withoutTrack.tripId),
-    false,
-    'buildFeedEntries: a flight whose tripId is NOT tracked reports hasTrack: false',
+    'untracked',
+    "buildFeedEntries: a flight whose tripId is NOT tracked reports track: 'untracked'",
   )
 }
 
@@ -466,21 +466,21 @@ assertEqual(buildFeedEntries([], 10), [], 'buildFeedEntries: no followed pilots 
   const shown: FeedEntry = {
     pilot,
     flight: makeFlight({ userId: 70, date: '2026-05-01' }),
-    hasTrack: true,
+    track: 'tracked',
     newness: 'new',
     trackedAt: '20260501000000',
   }
   const alsoShownButOlder: FeedEntry = {
     pilot,
     flight: makeFlight({ userId: 70, date: '2026-04-01' }),
-    hasTrack: true,
+    track: 'tracked',
     newness: 'new',
     trackedAt: '20260401000000',
   }
   const untracked: FeedEntry = {
     pilot,
     flight: makeFlight({ userId: 70, date: '2026-04-15' }),
-    hasTrack: false,
+    track: 'untracked',
     newness: 'new',
     trackedAt: null,
   }
@@ -1072,7 +1072,7 @@ function renderFeedMarkup(element: ReactElement): string {
   const newEntry: FeedEntry = {
     pilot: makePilot({ userId: 1 }),
     flight: makeFlight({ date: '2026-01-01' }),
-    hasTrack: true,
+    track: 'tracked',
     newness: 'new',
     trackedAt: '20260101000000',
   }

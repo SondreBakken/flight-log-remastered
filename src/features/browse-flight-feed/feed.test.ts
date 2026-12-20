@@ -24,7 +24,7 @@ import type { Flight, Pilot, TakeoffFlight } from '@/lib/flightlog/types'
 // classifyUntrackedNewness (exercised through buildFeedEntries's public surface — neither is
 // exported on its own), plus shownTrackedTsByPilot, shownTripIdsByPilot,
 // fetchedTripIdsByPilot, and anyPilotHasPriorVisit. buildFeedEntries's pre-existing
-// merge/sort/slice/hasTrack behaviour is already covered by scripts/check-feed.mts and is
+// merge/sort/slice/track-state behaviour is already covered by scripts/check-feed.mts and is
 // deliberately not re-asserted here.
 
 let nextTripId = 1
@@ -146,7 +146,7 @@ describe('buildFeedEntries — classifying UNTRACKED flight newness against the 
     })
     const [entry] = buildFeedEntries([result], 10)
     expect(entry.newness).toBe('new')
-    expect(entry.hasTrack).toBe(false)
+    expect(entry.track).toBe('untracked')
     expect(entry.trackedAt).toBeNull()
   })
 
@@ -234,7 +234,7 @@ describe('id memory closes the year-window gap for a TRACKED flight (blocking fi
       seenTripIdsAtLoad: idMemoryAfterLoad1 ?? null,
     })
     const load2Entries = buildFeedEntries([load2Result], 10)
-    expect(load2Entries[0]?.hasTrack).toBe(false) // sanity: genuinely unresolved this load
+    expect(load2Entries[0]?.track).toBe('untracked') // sanity: genuinely unresolved this load
     expect(load2Entries[0]?.newness).toBe('not-new')
   })
 })
@@ -269,7 +269,7 @@ describe('shownTrackedTsByPilot — the watermark advances only over what was ac
     const shownFlight: FeedEntry = {
       pilot: makePilot(1),
       flight: makeFlight({ userId: 1 }),
-      hasTrack: true,
+      track: 'tracked',
       newness: 'new',
       trackedAt: '20260601000000',
     }
@@ -284,9 +284,9 @@ describe('shownTrackedTsByPilot — the watermark advances only over what was ac
   it('takes the newest ts among a pilot\'s own shown entries, ignoring an untracked one (null trackedAt)', () => {
     const pilot = makePilot(1)
     const entries: FeedEntry[] = [
-      { pilot, flight: makeFlight({ userId: 1 }), hasTrack: true, newness: 'new', trackedAt: '20260501000000' },
-      { pilot, flight: makeFlight({ userId: 1 }), hasTrack: true, newness: 'not-new', trackedAt: '20260401000000' },
-      { pilot, flight: makeFlight({ userId: 1 }), hasTrack: false, newness: 'new', trackedAt: null },
+      { pilot, flight: makeFlight({ userId: 1 }), track: 'tracked', newness: 'new', trackedAt: '20260501000000' },
+      { pilot, flight: makeFlight({ userId: 1 }), track: 'tracked', newness: 'not-new', trackedAt: '20260401000000' },
+      { pilot, flight: makeFlight({ userId: 1 }), track: 'untracked', newness: 'new', trackedAt: null },
     ]
     const candidates = shownTrackedTsByPilot(entries)
     expect(candidates.get(1)).toBe('20260501000000')
@@ -294,8 +294,8 @@ describe('shownTrackedTsByPilot — the watermark advances only over what was ac
 
   it('scopes candidates per pilot: one pilot\'s newest ts does not leak into another\'s', () => {
     const entries: FeedEntry[] = [
-      { pilot: makePilot(1), flight: makeFlight({ userId: 1 }), hasTrack: true, newness: 'new', trackedAt: '20260601000000' },
-      { pilot: makePilot(2), flight: makeFlight({ userId: 2 }), hasTrack: true, newness: 'new', trackedAt: '20250101000000' },
+      { pilot: makePilot(1), flight: makeFlight({ userId: 1 }), track: 'tracked', newness: 'new', trackedAt: '20260601000000' },
+      { pilot: makePilot(2), flight: makeFlight({ userId: 2 }), track: 'tracked', newness: 'new', trackedAt: '20250101000000' },
     ]
     const candidates = shownTrackedTsByPilot(entries)
     expect(candidates.get(1)).toBe('20260601000000')
@@ -313,8 +313,8 @@ describe('shownTripIdsByPilot — id memory advances only over ids actually rend
     const untracked = makeFlight({ userId: 1 })
     const tracked = makeFlight({ userId: 1 })
     const entries: FeedEntry[] = [
-      { pilot, flight: untracked, hasTrack: false, newness: 'new', trackedAt: null },
-      { pilot, flight: tracked, hasTrack: true, newness: 'new', trackedAt: '20260101000000' },
+      { pilot, flight: untracked, track: 'untracked', newness: 'new', trackedAt: null },
+      { pilot, flight: tracked, track: 'tracked', newness: 'new', trackedAt: '20260101000000' },
     ]
     const candidates = shownTripIdsByPilot(entries)
     expect(candidates.get(1)).toEqual(new Set([untracked.tripId, tracked.tripId]))
@@ -329,8 +329,8 @@ describe('shownTripIdsByPilot — id memory advances only over ids actually rend
     const flightA = makeFlight({ userId: 1 })
     const flightB = makeFlight({ userId: 2 })
     const entries: FeedEntry[] = [
-      { pilot: makePilot(1), flight: flightA, hasTrack: false, newness: 'new', trackedAt: null },
-      { pilot: makePilot(2), flight: flightB, hasTrack: false, newness: 'new', trackedAt: null },
+      { pilot: makePilot(1), flight: flightA, track: 'untracked', newness: 'new', trackedAt: null },
+      { pilot: makePilot(2), flight: flightB, track: 'untracked', newness: 'new', trackedAt: null },
     ]
     const candidates = shownTripIdsByPilot(entries)
     expect(candidates.get(1)).toEqual(new Set([flightA.tripId]))
@@ -449,7 +449,7 @@ describe('buildFeedEntries — followed takeoffs (#246)', () => {
         openDistanceKm: null,
         note: 'a note',
       },
-      hasTrack: false,
+      track: 'unknown',
       newness: 'not-new',
       trackedAt: null,
     })
@@ -493,7 +493,7 @@ describe('buildFeedEntries — followed takeoffs (#246)', () => {
 
     expect(entries).toHaveLength(1)
     expect(entries[0]?.viaTakeoff).toBeUndefined()
-    expect(entries[0]?.hasTrack).toBe(true)
+    expect(entries[0]?.track).toBe('tracked')
     expect(entries[0]?.newness).toBe('new')
   })
 

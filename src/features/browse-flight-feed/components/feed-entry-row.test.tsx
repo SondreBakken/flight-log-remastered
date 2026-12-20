@@ -43,7 +43,7 @@ const baseEntry: FeedEntry = {
     openDistanceKm: null,
     note: null,
   },
-  hasTrack: true,
+  track: 'tracked',
   newness: 'not-new',
   trackedAt: '20260501000000',
 }
@@ -53,6 +53,20 @@ beforeEach(() => {
 })
 
 describe('FeedEntryRow via-takeoff marker', () => {
+  it('renders a muted em dash in the Track cell for a takeoff-sourced row, never "none" or "View track"', () => {
+    const row = remountRow({
+      ...baseEntry,
+      viaTakeoff: { countryId: 160, takeoffId: 133, name: 'Voss, Hanguren' },
+      track: 'unknown',
+      newness: 'not-new',
+      trackedAt: null,
+    })
+    const trackCell = within(row).getAllByRole('cell')[5]
+
+    expect(trackCell.textContent).toBe('—')
+    expect(trackCell.querySelector('span')?.className).toContain('text-muted')
+  })
+
   it('renders no "via" text and the unchanged pilot cell for a pilot-sourced row', () => {
     const row = remountRow(baseEntry)
     const pilotCell = within(row).getAllByRole('cell')[1]
@@ -88,7 +102,7 @@ describe('FeedEntryRow', () => {
   })
 
   it('renders "none" instead of "View track" when the flight has no track', () => {
-    const row = remountRow({ ...baseEntry, hasTrack: false, newness: 'not-new', trackedAt: null })
+    const row = remountRow({ ...baseEntry, track: 'untracked', newness: 'not-new', trackedAt: null })
     const cells = within(row).getAllByRole('cell')
     const trackCell = cells[5]
 
@@ -103,12 +117,12 @@ describe('FeedEntryRow', () => {
     expect(within(notNewDateCell).queryByText('New')).toBeNull()
 
     const [untrackedNotNewDateCell] = within(
-      remountRow({ ...baseEntry, hasTrack: false, newness: 'not-new', trackedAt: null }),
+      remountRow({ ...baseEntry, track: 'untracked', newness: 'not-new', trackedAt: null }),
     ).getAllByRole('cell')
     expect(within(untrackedNotNewDateCell).queryByText('New')).toBeNull()
 
     const [untrackedNewDateCell] = within(
-      remountRow({ ...baseEntry, hasTrack: false, newness: 'new', trackedAt: null }),
+      remountRow({ ...baseEntry, track: 'untracked', newness: 'new', trackedAt: null }),
     ).getAllByRole('cell')
     expect(within(untrackedNewDateCell).queryByText('New')).not.toBeNull()
   })
@@ -124,7 +138,7 @@ describe('FeedEntryRow', () => {
   })
 
   it('uses rule tokens for the row border and hover, and a muted "none" for an untracked flight', () => {
-    const row = remountRow({ ...baseEntry, hasTrack: false })
+    const row = remountRow({ ...baseEntry, track: 'untracked' })
 
     expect(row.className).toContain('border-rule')
     expect(row.className).toContain('hover:bg-rule/30')
@@ -135,7 +149,7 @@ describe('FeedEntryRow', () => {
   // #217, porting #213/#214's row-navigation pattern: the whole row is the click target now,
   // not just a Track cell link, so untracked rows (the majority) can reach their flight page too.
   it('navigates to the flight page when an untracked row is clicked anywhere', () => {
-    const row = remountRow({ ...baseEntry, hasTrack: false, newness: 'not-new', trackedAt: null })
+    const row = remountRow({ ...baseEntry, track: 'untracked', newness: 'not-new', trackedAt: null })
 
     fireEvent.click(row)
 
@@ -160,12 +174,12 @@ describe('FeedEntryRow', () => {
     expect(mockPush).toHaveBeenCalledWith('/flights/501')
   })
 
-  // Mirrors the tracked-row case above for an untracked entry (hasTrack: false) — most flights
+  // Mirrors the tracked-row case above for an untracked entry (track: 'untracked') — most flights
   // are untracked (#217's actual motivating case), and onKeyDown is attached to the row
   // unconditionally, but nothing previously proved keyboard navigation actually reaches an
   // untracked row too.
   it('navigates on Enter and Space for an untracked row, for keyboard users who cannot click', () => {
-    const row = remountRow({ ...baseEntry, hasTrack: false, newness: 'not-new', trackedAt: null })
+    const row = remountRow({ ...baseEntry, track: 'untracked', newness: 'not-new', trackedAt: null })
 
     fireEvent.keyDown(row, { key: 'Enter' })
     fireEvent.keyDown(row, { key: ' ' })

@@ -1,11 +1,18 @@
 'use client'
 
-import type { KeyboardEvent, MouseEvent } from 'react'
+import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { CalendarDate } from '@/components/calendar-date'
 import { formatFlightDistance, formatFlightDuration } from '@/lib/flightlog/format-flight'
-import type { FeedEntry } from '../feed'
+import type { FeedEntry, TrackState } from '../feed'
+
+// 'unknown' (a takeoff-sourced row, never looked up) must not read as 'untracked' ("none").
+const TRACK_CELL: Record<TrackState, ReactNode> = {
+  tracked: <span>View track</span>,
+  untracked: <span className="text-muted">none</span>,
+  unknown: <span className="text-muted">—</span>,
+}
 
 type FeedEntryRowProps = {
   entry: FeedEntry
@@ -21,7 +28,7 @@ type FeedEntryRowProps = {
 // screen-reader users the same "this row is actionable" signal without asserting a role the
 // markup can't validly hold.
 export function FeedEntryRow({ entry }: FeedEntryRowProps) {
-  const { pilot, flight, hasTrack, newness, viaTakeoff } = entry
+  const { pilot, flight, track, newness, viaTakeoff } = entry
   const router = useRouter()
   const href = `/flights/${flight.tripId}`
 
@@ -89,7 +96,7 @@ export function FeedEntryRow({ entry }: FeedEntryRowProps) {
       <td className="py-2 pr-4 text-right whitespace-nowrap tabular-nums">
         {formatFlightDistance(flight)}
       </td>
-      <td className="py-2">{hasTrack ? <span>View track</span> : <span className="text-muted">none</span>}</td>
+      <td className="py-2">{TRACK_CELL[track]}</td>
     </tr>
   )
 }
