@@ -18,7 +18,8 @@ export type UpdateCertificateChecklistItemResult = { kind: 'saved' } | { kind: '
 // drops the earlier item.
 //
 // userId must be the session's own id (see browse-pilot-certificate/actions.ts); the upsert's key
-// keeps the write on the caller's own row.
+// keeps the write on the caller's own row. The caller also validates level and requirementId,
+// because the jsonb column has no check of its own.
 export async function updateCertificateChecklistItem(
   db: Database,
   input: UpdateCertificateChecklistItemInput,

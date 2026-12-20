@@ -1,6 +1,6 @@
 import { totalFlightCount } from '@/lib/flightlog/flight-count'
 import { XC_LIKE_DISTANCE_THRESHOLD_KM, distinctSiteCount, flyingDayCount, singleFlightsOverMinutes, totalHours, xcLikeFlightCount } from './experience'
-import type { CertificateLevel, RequirementDefinition } from './types'
+import { CERTIFICATE_LEVELS, type CertificateLevel, type RequirementDefinition } from './types'
 
 // The PP2–PP5 syllabus (NLF/HPS Utdanningsprogrammet for paragliding, Rev 2.3), reduced to what
 // flightlog.org data can and can't verify (spec's Requirements definition section). Manual items
@@ -65,4 +65,11 @@ export const CERTIFICATE_REQUIREMENTS: Record<CertificateLevel, RequirementDefin
     { kind: 'manual', id: 'safe-out-landing', label: 'Safe out-landings and multiple lift sources during those XC flights' },
     { kind: 'manual', id: 'practical-skills', label: 'Very good launch/landing technique; safe thermal flying alongside other pilots' },
   ],
+}
+
+// Takes unknown because server-action arguments arrive from the client unchecked. The level is
+// matched against the known list first so a key like '__proto__' never indexes the table.
+export function isManualRequirement(level: unknown, requirementId: unknown): level is CertificateLevel {
+  if (!(CERTIFICATE_LEVELS as readonly unknown[]).includes(level)) return false
+  return CERTIFICATE_REQUIREMENTS[level as CertificateLevel].some((r) => r.kind === 'manual' && r.id === requirementId)
 }
