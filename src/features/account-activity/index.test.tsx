@@ -53,7 +53,10 @@ beforeEach(() => {
   mockGetProfile.mockResolvedValue({ displayName: null, flightlogPilotId: 12677 })
   mockGetVerifiedPilotIds.mockResolvedValue(new Set())
   mockGetFollowersForPilot.mockResolvedValue([])
-  mockGetPilotLogbook.mockResolvedValue({ flights: [] })
+  mockGetPilotLogbook.mockResolvedValue({
+    pilot: { userId: 12677, name: 'Kari Nordmann', country: 'Norway', club: null },
+    flights: [],
+  })
   mockGetCommentsForTripIds.mockResolvedValue([])
 })
 

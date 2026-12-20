@@ -9,6 +9,7 @@ import { ProfilesQueryError } from '@/lib/profiles/profiles-query-error'
 import { getFollowersForPilot } from '@/lib/follows/get-followers-for-pilot'
 import { getCommentsForTripIds } from '@/lib/comments/get-comments-for-trip-ids'
 import { getPilotLogbook } from '@/lib/flightlog/flights'
+import { isFallbackPilot } from '@/lib/flightlog/is-fallback-pilot'
 import { CommentRow } from './comment-row'
 import { SectionErrorBoundary } from './section-error-boundary'
 import { WHO_FOLLOWS_AND_COMMENTED } from './copy'
@@ -50,7 +51,8 @@ export default async function AccountActivity() {
       </SectionErrorBoundary>
       {/* Names the content (comments on your flights), not a count of causes: this boundary can't
           tell which of CommentsOnMyFlights's several possible throws fired — getPilotLogbook's
-          flightlog.org round trip or getCommentsForTripIds's own query (#159) — see each
+          flightlog.org round trip, a pilot page with no readable profile (#425) or
+          getCommentsForTripIds's own query (#159) — see each
           function's own doc comment for why it throws instead of degrading. Naming a
           fixed count of causes here would go stale the next time a new one is added, but the
           fallback still needs to say what failed to load, same as its Followers sibling above. */}
@@ -85,8 +87,8 @@ async function isOwnPilotIdVerified(userId: string, pilotId: PilotId): Promise<b
 // reasoning as src/app/pilots/[userId]/page.tsx's own Logbook/FlownSites split. Note this split
 // alone does NOT isolate a thrown error between the two branches — Suspense is not an error
 // boundary. Each branch can throw for its own reason: Followers from getFollowersForPilot's
-// own query, CommentsOnMyFlights from getPilotLogbook's flightlog.org round trip or
-// getCommentsForTripIds's own query (#159) — see each function's own doc comment for why a
+// own query, CommentsOnMyFlights from getPilotLogbook's flightlog.org round trip, a pilot page
+// with no readable profile (#425) or getCommentsForTripIds's own query (#159) — see each function's own doc comment for why a
 // query error throws rather than degrading to []. Each branch gets its own SectionErrorBoundary
 // instance rather than relying on this sibling split alone for fault isolation (see that
 // boundary's own fallback prop, below, for why CommentsOnMyFlights's fallback names its content
@@ -97,7 +99,12 @@ async function Followers({ viewerUserId, pilotId }: { viewerUserId: string; pilo
 }
 
 async function CommentsOnMyFlights({ pilotId }: { pilotId: PilotId }) {
-  const { flights } = await getPilotLogbook(pilotId)
+  const { pilot, flights } = await getPilotLogbook(pilotId)
+  // A page with no profile cell parses to a synthetic pilot with no flights, which would read as
+  // "No comments" instead of "couldn't load".
+  if (isFallbackPilot(pilotId, pilot)) {
+    throw new Error(`flightlog.org has no readable profile for pilot ${pilotId}`)
+  }
   const comments = await getCommentsForTripIds(getDb(), flights.map((flight) => flight.tripId))
   return <CommentsSection comments={comments} />
 }
