@@ -19,9 +19,16 @@ describe('settleForCache', () => {
 
   it('returns a failure as a value and caches it for seconds only', async () => {
     mockedCacheLife.mockClear()
-    const error = new Error('down')
+    const error = new RangeError('down')
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-    expect(await settleForCache(async () => Promise.reject(error))).toEqual({ ok: false, error })
+    expect(await settleForCache(async () => Promise.reject(error))).toEqual({
+      ok: false,
+      name: 'RangeError',
+      message: 'down',
+    })
+    expect(logged).toHaveBeenCalledWith('flightlog.org fetch failed', error)
+    logged.mockRestore()
     expect(mockedCacheLife).toHaveBeenCalledTimes(1)
     expect(mockedCacheLife).toHaveBeenCalledWith('seconds')
   })
@@ -46,9 +53,16 @@ describe('unwrapOutcome', () => {
     expect(unwrapOutcome({ ok: true, value: 'x' })).toBe('x')
   })
 
-  it('throws the original error of a failure', () => {
-    const error = new Error('down')
+  it('throws an Error rebuilt from the serialisable failure, keeping its name and message', () => {
+    const thrown = (() => {
+      try {
+        unwrapOutcome({ ok: false, name: 'RequestGateTimeoutError', message: 'timed out' })
+      } catch (error) {
+        return error
+      }
+    })()
 
-    expect(() => unwrapOutcome({ ok: false, error })).toThrow(error)
+    expect(thrown).toBeInstanceOf(Error)
+    expect(thrown).toMatchObject({ name: 'RequestGateTimeoutError', message: 'timed out' })
   })
 })

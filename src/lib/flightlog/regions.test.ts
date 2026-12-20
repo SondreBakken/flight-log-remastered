@@ -46,13 +46,13 @@ describe('getRegions', () => {
 })
 
 describe('getRegions upstream failure', () => {
-  it('rethrows the original error to the caller and caches the failure only for seconds, so it is neither kept for days nor baked into a prerender', async () => {
+  it('rethrows the failure to the caller (name and message survive the cache boundary) and caches the failure only for seconds, so it is neither kept for days nor baked into a prerender', async () => {
     const upstreamError = new Error('flightlog.org timed out')
     mockedFetch.mockReset()
     mockedFetch.mockRejectedValue(upstreamError)
     mockedCacheLife.mockClear()
 
-    await expect(getRegions(160)).rejects.toBe(upstreamError)
+    await expect(getRegions(160)).rejects.toThrow('flightlog.org timed out')
 
     expect(mockedCacheLife).toHaveBeenCalledWith('seconds')
     expect(mockedCacheLife).not.toHaveBeenCalledWith('days')
