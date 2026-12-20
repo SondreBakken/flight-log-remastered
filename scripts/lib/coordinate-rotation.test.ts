@@ -40,4 +40,8 @@ describe('isRotationOfOwnCoordinates', () => {
   it('rejects a permutation that is not a rotation', () => {
     expect(isRotationOfOwnCoordinates([A, B, C], [A, C, B])).toBe(false)
   })
+
+  it('rejects unequal lengths even when the shorter list is a prefix', () => {
+    expect(isRotationOfOwnCoordinates([A, B], [A, B, C])).toBe(false)
+  })
 })
