@@ -9,9 +9,10 @@ import { MapUnavailable } from '@/components/map-placeholder'
 import { useContentStable } from '@/lib/maplibre/use-content-stable'
 import { useCreateMap } from '@/lib/maplibre/use-create-map'
 import { osmRasterStyle } from '@/lib/maplibre/osm-raster-style'
+import { pluralize } from '@/lib/text/pluralize'
 import { nearestWorldCopy } from '@/lib/maplibre/nearest-world-copy'
 import { isMapDebugEnabled } from '@/lib/maplibre/map-debug'
-import { buildFlownSitesGeoJSON, type FlownSiteMarker, type FlownSitesGeoJSON } from './build-flown-sites-geojson'
+import { buildFlownSitesGeoJSON, type FlownSiteMarker, type FlownSiteProperties, type FlownSitesGeoJSON } from './build-flown-sites-geojson'
 import { FLOWN_SITES_SOURCE_ID, FLOWN_SITES_LAYER_ID } from './site-layer-ids'
 
 export { FLOWN_SITES_SOURCE_ID, FLOWN_SITES_LAYER_ID }
@@ -39,8 +40,25 @@ function siteBounds(geojson: FlownSitesGeoJSON): LngLatBounds | null {
   return geojson.features.reduce((bounds, feature) => bounds.extend(feature.geometry.coordinates), new LngLatBounds(first, first))
 }
 
-function siteFeatureAt(map: MapLibreMap, event: MapMouseEvent): MapGeoJSONFeature | undefined {
-  return map.queryRenderedFeatures(event.point, { layers: [FLOWN_SITES_LAYER_ID] })[0]
+function siteFeaturesAt(map: MapLibreMap, event: MapMouseEvent): MapGeoJSONFeature[] {
+  return map.queryRenderedFeatures(event.point, { layers: [FLOWN_SITES_LAYER_ID] })
+}
+
+// Sites sharing exact coordinates never separate at any zoom, so one click can hit several
+// features, and the same site can come back more than once.
+function uniqueSites(features: MapGeoJSONFeature[]): FlownSiteProperties[] {
+  const sitesByKey = new Map<string, FlownSiteProperties>()
+  for (const { properties } of features) {
+    const key = `${properties.countryId}:${properties.takeoffId}`
+    if (sitesByKey.has(key)) continue
+    sitesByKey.set(key, {
+      takeoffId: Number(properties.takeoffId),
+      countryId: Number(properties.countryId),
+      name: String(properties.name ?? ''),
+      flightCount: Number(properties.flightCount ?? 0),
+    })
+  }
+  return [...sitesByKey.values()]
 }
 
 function pointCoordinates(feature: MapGeoJSONFeature): [number, number] {
@@ -50,16 +68,21 @@ function pointCoordinates(feature: MapGeoJSONFeature): [number, number] {
 
 // Same escape-via-real-DOM-nodes reasoning as takeoffs-map's buildSitePopupContent: a site
 // name is upstream flightlog.org content, not something this app controls the shape of.
-export function buildFlownSitePopupContent(name: string, flightCount: number): HTMLElement {
+export function buildFlownSitePopupContent(sites: FlownSiteProperties[]): HTMLElement {
   const container = document.createElement('div')
-  container.className = 'flex flex-col gap-0.5 text-sm'
-  const title = document.createElement('span')
-  title.className = 'font-semibold'
-  title.textContent = name
-  const count = document.createElement('span')
-  count.className = 'opacity-70'
-  count.textContent = `${flightCount} flight${flightCount === 1 ? '' : 's'}`
-  container.append(title, count)
+  container.className = 'flex flex-col gap-2 text-sm'
+  for (const { name, flightCount } of sites) {
+    const row = document.createElement('div')
+    row.className = 'flex flex-col gap-0.5'
+    const title = document.createElement('span')
+    title.className = 'font-semibold'
+    title.textContent = name
+    const count = document.createElement('span')
+    count.className = 'opacity-70'
+    count.textContent = pluralize(flightCount, 'flight')
+    row.append(title, count)
+    container.append(row)
+  }
   return container
 }
 
@@ -77,13 +100,11 @@ function addSiteMarkers(map: MapLibreMap, geojson: FlownSitesGeoJSON): void {
 
 function wireSitePopups(map: MapLibreMap): void {
   map.on('click', FLOWN_SITES_LAYER_ID, (event) => {
-    const feature = siteFeatureAt(map, event)
-    if (!feature) return
-    const name = String(feature.properties?.name ?? '')
-    const flightCount = Number(feature.properties?.flightCount ?? 0)
+    const features = siteFeaturesAt(map, event)
+    if (features.length === 0) return
     new Popup()
-      .setLngLat(nearestWorldCopy(pointCoordinates(feature), event.lngLat.lng))
-      .setDOMContent(buildFlownSitePopupContent(name, flightCount))
+      .setLngLat(nearestWorldCopy(pointCoordinates(features[0]!), event.lngLat.lng))
+      .setDOMContent(buildFlownSitePopupContent(uniqueSites(features)))
       .addTo(map)
   })
 }

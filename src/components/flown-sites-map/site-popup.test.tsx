@@ -23,12 +23,19 @@ vi.mock('maplibre-gl', async (importOriginal) => {
 })
 
 const BISMO: FlownSiteMarker = { takeoffId: 15, countryId: 160, name: 'Bismo', lat: 61.6, lon: 8.5, flightCount: 3 }
+const BISMO_SOR: FlownSiteMarker = { takeoffId: 16, countryId: 160, name: 'Bismo Sor', lat: 61.6, lon: 8.5, flightCount: 2 }
+
+function renderedFeature({ takeoffId, countryId, name, flightCount, lon, lat }: FlownSiteMarker) {
+  return { properties: { takeoffId, countryId, name, flightCount }, geometry: { type: 'Point', coordinates: [lon, lat] } }
+}
 
 type ClickHandler = (event: MapMouseEvent) => void
 let clickHandlers: Map<string, ClickHandler>
+let renderedFeatures: ReturnType<typeof renderedFeature>[]
 
 beforeEach(() => {
   clickHandlers = new Map()
+  renderedFeatures = [renderedFeature(BISMO)]
   vi.mocked(MapLibreMap).mockImplementation(function LoadedMapMock(this: object) {
     Object.assign(this, {
       addControl: vi.fn(),
@@ -42,9 +49,7 @@ beforeEach(() => {
       on: vi.fn((event: string, layerId: string, handler: ClickHandler) => {
         if (event === 'click') clickHandlers.set(layerId, handler)
       }),
-      queryRenderedFeatures: vi.fn(() => [
-        { properties: { name: 'Bismo', flightCount: 3 }, geometry: { type: 'Point', coordinates: [8.5, 61.6] } },
-      ]),
+      queryRenderedFeatures: vi.fn(() => renderedFeatures),
     })
   } as unknown as typeof MapLibreMap)
 })
@@ -54,8 +59,8 @@ afterEach(() => {
   vi.mocked(Popup).mockClear()
 })
 
-function clickSiteAt(lng: number): void {
-  render(<FlownSitesMap sites={[BISMO]} />)
+function clickSiteAt(lng: number, sites: FlownSiteMarker[] = [BISMO]): void {
+  render(<FlownSitesMap sites={sites} />)
   clickHandlers.get(FLOWN_SITES_LAYER_ID)?.({ point: { x: 900, y: 200 }, lngLat: { lng, lat: 61.6 } } as unknown as MapMouseEvent)
 }
 
@@ -68,5 +73,36 @@ describe('FlownSitesMap site popup', () => {
 
     const popup = vi.mocked(Popup).mock.results[0]!.value
     expect(popup.setLngLat).toHaveBeenCalledWith(expected)
+  })
+
+  function popupContent(): HTMLElement {
+    const popup = vi.mocked(Popup).mock.results[0]!.value
+    return popup.setDOMContent.mock.calls[0][0]
+  }
+
+  it('lists every site that shares the clicked coordinates', () => {
+    renderedFeatures = [renderedFeature(BISMO), renderedFeature(BISMO_SOR)]
+
+    clickSiteAt(8.5, [BISMO, BISMO_SOR])
+
+    const text = popupContent().textContent
+    expect(text).toContain('Bismo3 flights')
+    expect(text).toContain('Bismo Sor2 flights')
+  })
+
+  it('lists a site once when it is returned several times', () => {
+    renderedFeatures = [renderedFeature(BISMO), renderedFeature(BISMO), renderedFeature(BISMO_SOR)]
+
+    clickSiteAt(8.5, [BISMO, BISMO_SOR])
+
+    expect(popupContent().textContent).toBe('Bismo3 flightsBismo Sor2 flights')
+  })
+
+  it('shows a single site as its name and a singular count', () => {
+    renderedFeatures = [renderedFeature({ ...BISMO, flightCount: 1 })]
+
+    clickSiteAt(8.5)
+
+    expect(popupContent().textContent).toBe('Bismo1 flight')
   })
 })
