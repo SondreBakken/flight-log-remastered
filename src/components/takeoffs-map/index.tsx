@@ -77,6 +77,18 @@ export function unclusteredCategoryFilter(category: string): ExpressionSpecifica
   return ['all', UNCLUSTERED_FILTER, ['==', ['get', 'windCategory'], category]]
 }
 
+function rayFilterForSiteIds(ids: number[]): ExpressionSpecification {
+  return ['in', ['get', 'takeoffId'], ['literal', ids]]
+}
+
+function unclusteredSiteIds(features: ReturnType<MapLibreMap['querySourceFeatures']>): number[] {
+  const ids = features
+    .filter((feature) => feature.properties?.point_count === undefined)
+    .map((feature) => Number(feature.properties?.takeoffId))
+    .filter(Number.isFinite)
+  return [...new Set(ids)].sort((a, b) => a - b)
+}
+
 function siteBounds(features: TakeoffSiteFeature[]): LngLatBounds | null {
   if (features.length === 0) return null
   const first = features[0]!.geometry.coordinates
@@ -185,6 +197,8 @@ function addSitesAndClusters(map: MapLibreMap, data: TakeoffsMapData): void {
     type: 'line',
     source: RAYS_SOURCE_ID,
     minzoom: RAY_MIN_ZOOM,
+    // Matches nothing until wireRayVisibility learns which sites are unclustered.
+    filter: rayFilterForSiteIds([]),
     layout: { 'line-cap': 'round' },
     paint: { 'line-color': '#16a34a', 'line-width': 2 },
   })
@@ -273,6 +287,27 @@ function wireRayRescaling(map: MapLibreMap, rays: TakeoffsMapData['rays']): void
   map.on('zoomend', rescale)
 }
 
+// The rays source is not clustered, so the ray layer cannot see cluster state itself. Mirror it
+// instead: filter the rays to the takeoffIds the sites source currently returns unclustered, so
+// no ray draws beside a cluster circle at zoom 9-14. Re-synced when the sites source loads
+// tiles and when the view settles; setFilter only when the id list changed, since it re-parses
+// the layer.
+function wireRayVisibility(map: MapLibreMap): void {
+  let appliedKey = ''
+  const syncRayFilter = () => {
+    if (!map.isSourceLoaded(SITES_SOURCE_ID)) return
+    const ids = unclusteredSiteIds(map.querySourceFeatures(SITES_SOURCE_ID))
+    const key = ids.join(',')
+    if (key === appliedKey) return
+    appliedKey = key
+    map.setFilter(WIND_RAY_LAYER_ID, rayFilterForSiteIds(ids))
+  }
+  map.on('sourcedata', (event) => {
+    if (event.sourceId === SITES_SOURCE_ID) syncRayFilter()
+  })
+  map.on('moveend', syncRayFilter)
+}
+
 function mapSizeClasses(className: string | undefined): string {
   return className ?? DEFAULT_SIZE_CLASSES
 }
@@ -330,6 +365,7 @@ export function TakeoffsMap({ takeoffs, countryId, className, legend }: Takeoffs
       wireSitePopups(map, countryId)
       wireHoverCursor(map)
       wireRayRescaling(map, mapData.rays)
+      wireRayVisibility(map)
     }
 
     // Same reasoning as track-map.tsx: an inline style needs no fetch, so it can finish

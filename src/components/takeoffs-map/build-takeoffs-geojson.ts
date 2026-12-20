@@ -108,10 +108,10 @@ function toSiteFeature(takeoff: TakeoffMapEntry): TakeoffSiteFeature {
   }
 }
 
-// Below this zoom, individual sites are still bundled into clusters (see clusterMaxZoom in
-// index.tsx), so a ray drawn at a bundled site would sit on top of a cluster circle rather than
-// next to the site it belongs to — gating the whole ray layer to the zoom band where sites
-// render individually keeps every visible ray anchored to a marker that's actually on screen.
+// Below this zoom, rays are hidden outright. Sites bundled into a cluster at higher zooms
+// (see clusterMaxZoom in index.tsx) lose their ray through index.tsx's per-site ray filter, not
+// through this constant: a global minzoom past clusterMaxZoom would also hide the single-site
+// detail map's ray.
 // Also doubles as the reference zoom for DEFAULT_RAY_LENGTH_DEGREES below: the zoom a ray first
 // becomes visible at is the zoom it should already look right at.
 export const RAY_MIN_ZOOM = 9

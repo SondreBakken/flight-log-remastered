@@ -1,12 +1,12 @@
 import { Activity } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import type { MapMouseEvent } from 'maplibre-gl'
 import { MapLibreMap, Popup } from 'maplibre-gl'
 import { constructedMaps, makeMapConstructionSucceed, makeMapConstructionThrow } from '@/lib/testing/map-construction'
 import { buildSitePopupContent, TakeoffsMap, TakeoffsMapLegend, unclusteredCategoryFilter, wireSitePopups } from './index'
-import { UNCLUSTERED_NONE_LAYER_ID } from './site-layer-ids'
-import type { TakeoffsMapData } from './build-takeoffs-geojson'
+import { RAYS_SOURCE_ID, SITES_SOURCE_ID, UNCLUSTERED_NONE_LAYER_ID, WIND_RAY_LAYER_ID } from './site-layer-ids'
+import { RAY_MIN_ZOOM, type TakeoffsMapData } from './build-takeoffs-geojson'
 
 // The real TakeoffsMap mounts an actual maplibre-gl MapLibreMap against a canvas — jsdom has no
 // WebGL context, so the TakeoffsMap cases below mock `MapLibreMap` to throw or to return a fake
@@ -344,5 +344,148 @@ describe('TakeoffsMap', () => {
       rerender(inActivity('visible', LOCATED.map((entry) => ({ ...entry }))))
       expect(vi.mocked(MapLibreMap)).toHaveBeenCalledTimes(2)
     })
+  })
+})
+
+// A map whose style is already loaded, so addLayers runs at mount. Unlike
+// makeMapConstructionSucceed (shared by three maps, "isStyleLoaded answers false"), this one
+// records layers and the two-argument `on` handlers (sourcedata, moveend, zoomend) so a test
+// can fire them and read back what the ray filter did.
+type LoadedMap = {
+  addLayer: Mock
+  setFilter: Mock
+  isSourceLoaded: Mock
+  querySourceFeatures: Mock
+  handlers: Map<string, Array<(event?: unknown) => void>>
+}
+
+function fakeLoadedMap(): LoadedMap {
+  const loaded: LoadedMap = {
+    addLayer: vi.fn(),
+    setFilter: vi.fn(),
+    isSourceLoaded: vi.fn(() => true),
+    querySourceFeatures: vi.fn(() => []),
+    handlers: new Map(),
+  }
+  vi.mocked(MapLibreMap).mockImplementation(function LoadedMapMock(this: object) {
+    Object.assign(this, {
+      isStyleLoaded: vi.fn(() => true),
+      getSource: vi.fn(() => undefined),
+      getZoom: vi.fn(() => 10),
+      addSource: vi.fn(),
+      addLayer: loaded.addLayer,
+      addControl: vi.fn(),
+      once: vi.fn(),
+      remove: vi.fn(),
+      setFilter: loaded.setFilter,
+      isSourceLoaded: loaded.isSourceLoaded,
+      querySourceFeatures: loaded.querySourceFeatures,
+      on: vi.fn((event: string, ...rest: unknown[]) => {
+        if (rest.length !== 1) return
+        loaded.handlers.set(event, [...(loaded.handlers.get(event) ?? []), rest[0] as () => void])
+      }),
+    })
+  } as unknown as typeof MapLibreMap)
+  return loaded
+}
+
+const rayFilter = (ids: number[]) => ['in', ['get', 'takeoffId'], ['literal', ids]]
+const unclusteredPoint = (takeoffId: number) => ({ properties: { takeoffId } })
+const clusterFeature = { properties: { cluster: true, cluster_id: 1, point_count: 2 } }
+
+describe('TakeoffsMap wind rays beside clusters', () => {
+  const PAIR = [
+    { takeoffId: 1, name: 'A', lat: 60, lon: 10, wind: 128 },
+    { takeoffId: 2, name: 'B', lat: 60, lon: 10.005, wind: 128 },
+  ]
+  const SITES_EVENT = { sourceId: SITES_SOURCE_ID }
+
+  afterEach(() => {
+    vi.mocked(MapLibreMap).mockReset()
+  })
+
+  function mountPair(takeoffs = PAIR) {
+    const map = fakeLoadedMap()
+    render(<TakeoffsMap takeoffs={takeoffs} countryId={160} />)
+    const fire = (event: string, payload?: unknown) => map.handlers.get(event)!.forEach((handler) => handler(payload))
+    const rayLayer = () => map.addLayer.mock.calls.map(([layer]) => layer).find((layer) => layer.id === WIND_RAY_LAYER_ID)
+    return { map, fire, rayLayer }
+  }
+
+  it('starts with a ray filter that matches no site, and keeps it while the sites are one cluster', () => {
+    const { map, fire, rayLayer } = mountPair()
+    expect(rayLayer().filter).toEqual(rayFilter([]))
+
+    map.querySourceFeatures.mockReturnValue([clusterFeature])
+    fire('sourcedata', SITES_EVENT)
+
+    expect(map.setFilter).not.toHaveBeenCalled()
+  })
+
+  it('filters the rays to the unclustered site ids once the sites source reports them', () => {
+    const { map, fire } = mountPair()
+    map.querySourceFeatures.mockReturnValue([unclusteredPoint(2), unclusteredPoint(1)])
+
+    fire('sourcedata', SITES_EVENT)
+
+    expect(map.querySourceFeatures).toHaveBeenCalledWith(SITES_SOURCE_ID)
+    expect(map.setFilter).toHaveBeenCalledExactlyOnceWith(WIND_RAY_LAYER_ID, rayFilter([1, 2]))
+  })
+
+  it('lists a point repeated across two tiles once', () => {
+    const { map, fire } = mountPair()
+    map.querySourceFeatures.mockReturnValue([unclusteredPoint(1), unclusteredPoint(1)])
+
+    fire('sourcedata', SITES_EVENT)
+
+    expect(map.setFilter).toHaveBeenCalledWith(WIND_RAY_LAYER_ID, rayFilter([1]))
+  })
+
+  it('skips cluster features and non-finite ids when other sites are unclustered', () => {
+    const { map, fire } = mountPair()
+    map.querySourceFeatures.mockReturnValue([clusterFeature, unclusteredPoint(3), { properties: {} }])
+
+    fire('sourcedata', SITES_EVENT)
+
+    expect(map.setFilter).toHaveBeenCalledWith(WIND_RAY_LAYER_ID, rayFilter([3]))
+  })
+
+  it('ignores a sourcedata event for the rays source', () => {
+    const { map, fire } = mountPair()
+    map.querySourceFeatures.mockReturnValue([unclusteredPoint(1), unclusteredPoint(2)])
+
+    fire('sourcedata', { sourceId: RAYS_SOURCE_ID })
+
+    expect(map.setFilter).not.toHaveBeenCalled()
+  })
+
+  it('does nothing while the sites source has not finished loading', () => {
+    const { map, fire } = mountPair()
+    map.isSourceLoaded.mockReturnValue(false)
+    map.querySourceFeatures.mockReturnValue([unclusteredPoint(1), unclusteredPoint(2)])
+
+    fire('sourcedata', SITES_EVENT)
+
+    expect(map.setFilter).not.toHaveBeenCalled()
+  })
+
+  it('syncs on moveend, and applies an unchanged id list only once', () => {
+    const { map, fire } = mountPair()
+    map.querySourceFeatures.mockReturnValue([unclusteredPoint(1), unclusteredPoint(2)])
+
+    fire('moveend')
+    fire('moveend')
+
+    expect(map.setFilter).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets the detail page keep its ray at RAY_MIN_ZOOM, filtered to its one site', () => {
+    const { map, fire, rayLayer } = mountPair([{ takeoffId: 179, name: 'Bergen', lat: 60.4, lon: 5.3, wind: 128 }])
+    map.querySourceFeatures.mockReturnValue([unclusteredPoint(179)])
+
+    fire('sourcedata', SITES_EVENT)
+
+    expect(rayLayer().minzoom).toBe(RAY_MIN_ZOOM)
+    expect(map.setFilter).toHaveBeenCalledWith(WIND_RAY_LAYER_ID, rayFilter([179]))
   })
 })
