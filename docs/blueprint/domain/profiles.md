@@ -41,7 +41,7 @@ classDiagram
 - Profile: a blank display name is stored as null (src/lib/profiles/update-display-name.ts:18).
 - Profile: a pilot id must be well formed (src/features/account/actions.ts:48) and exist on flightlog.org before it is linked (src/lib/profiles/update-flightlog-pilot-id.ts:25).
 - Profile: changing the linked pilot id deletes its verification (trigger in drizzle/0002_domain_functions.sql, pinned by src/lib/db/domain-functions.test.ts:181).
-- Profile: certificate level is one of PP2 to PP5 (check constraint, src/lib/db/domain-schema.ts:69), and the date it was set changes only when the level changes (src/lib/profiles/update-certificate-level.ts:20).
+- Profile: certificate level is one of PP2 to PP5 (check constraint, src/lib/db/domain-schema.ts:69), and the date it was set changes only when the level changes (src/lib/profiles/update-certificate-level.ts:23).
 - Profile: a checklist toggle is merged in one upsert so concurrent toggles keep each other (src/lib/profiles/update-certificate-checklist-item.ts:27).
 - Profile: a checklist toggle accepts only a manual requirement id of a known level and a boolean checked, and sign-in is checked first (src/features/browse-pilot-certificate/actions.ts:36).
 - Profile: a pilot id is not unique across profiles; certificate progress takes the first match (src/lib/profiles/get-certificate-progress-by-pilot-id.ts:43).

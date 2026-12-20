@@ -33,7 +33,7 @@ export function CertificateChecklist({ level, items, isOwner }: CertificateCheck
 
 // Thresholds round to the nearest tenth, mirroring formatHours (src/lib/flightlog/format-flight.ts):
 // round to tenths BEFORE dividing back to a decimal, so 12.333... renders "12.3", not a raw float.
-function formatExperienceValue(value: number, unit: string): string {
+function formatThresholdValue(value: number, unit: string): string {
   if (unit !== 'hours') return String(Math.round(value))
   const tenths = Math.round(value * 10)
   return (tenths / 10).toFixed(1)
@@ -49,7 +49,7 @@ function formatProgressValue(value: number, unit: string): string {
 function ComputedItemRow({ item }: { item: Extract<EvaluatedRequirement, { kind: 'experience' | 'tenure' }> }) {
   const summary =
     item.kind === 'experience'
-      ? `${formatProgressValue(item.current, item.unit)} / ${formatExperienceValue(item.threshold, item.unit)} ${item.unit}`
+      ? `${formatProgressValue(item.current, item.unit)} / ${formatThresholdValue(item.threshold, item.unit)} ${item.unit}`
       : `${item.daysHeld ?? 0} / ${item.minDays} days`
   const progress = item.kind === 'experience' ? Math.min(item.current / item.threshold, 1) : Math.min((item.daysHeld ?? 0) / item.minDays, 1)
   const caveat = item.kind === 'experience' ? item.caveat : undefined
