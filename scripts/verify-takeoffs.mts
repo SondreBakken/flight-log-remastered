@@ -1,4 +1,5 @@
 import { chromium, type Page } from 'playwright'
+import { takeoffsErrorPrefix } from '../src/features/browse-country-takeoffs/fetch-takeoffs'
 import { TAKEOFF_ROW_COUNT_EXPECTATIONS } from './lib/curated-country-expectations'
 import { formatRange, inRange } from './lib/range'
 import { isSignedOutFollowsResponse } from './lib/signed-out-follows'
@@ -88,12 +89,18 @@ await page.goto(url, { waitUntil: 'domcontentloaded' })
 // A bare substring check is satisfied instantly regardless of the fetch, which means this
 // wait never actually waited for anything — confirmed empirically: without the `\d+` anchor,
 // `mainText()` below captured "Loading takeoffs…" as the "settled" state on a real run.
-const settled = await waitForCondition(
+//
+// Any fetchTakeoffs error message counts as an error state: they all start with the shared
+// prefix, passed in as an argument because the predicate is serialised into the page and
+// cannot close over the import.
+const errorPrefix = takeoffsErrorPrefix(NORWAY_COUNTRY_ID)
+const settled = await waitForConditionWithArg(
   page,
-  () => {
+  (prefix) => {
     const text = document.body.textContent ?? ''
-    return /\d+ takeoffs/.test(text) || text.includes('request failed') || text.includes('timed out waiting for a response')
+    return /\d+ takeoffs/.test(text) || text.includes(prefix)
   },
+  errorPrefix,
   20000,
 )
 report(settled, 'the directory settles (a fetched count or an error renders) within the timeout, instead of hanging on "Loading takeoffs…" forever')
@@ -109,7 +116,7 @@ if (settled) {
   // purpose is proving the happy path against the prerendered artifact. A fetch failure here
   // means the artifact/API round trip is broken, not something to silently pass through and
   // leave to the row-count/notice assertions below to notice by proxy.
-  const reachedErrorState = initialText.includes('request failed') || initialText.includes('timed out waiting for a response')
+  const reachedErrorState = initialText.includes(errorPrefix)
   report(
     !reachedErrorState,
     `the directory did not settle into a fetch-failure error state (rendered: "${initialText.trim()}")`,
