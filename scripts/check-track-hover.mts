@@ -341,9 +341,10 @@ function haversineMetres(a: { lon: number; lat: number }, b: { lon: number; lat:
   }
 }
 
-// --- the barogram's own translation pipeline (downsampled point -> nearest in time -> back
-// to a full-track index, exactly as barogram.tsx composes these) round-trips exactly when a
-// hovered point survives decimation, and stays close in elapsed time when it does not. This
+// --- the nearest-in-time fallback of the barogram's translation pipeline (downsampled point
+// -> nearest in time -> back to a full-track index; barogram.tsx uses it for a hovered point
+// that decimation dropped, and draws a surviving point by identity) round-trips exactly when
+// a hovered point survives decimation, and stays close in elapsed time when it does not. This
 // is the seam B2 was about: proving a full-track index survives the pipeline both views
 // actually run, not just that each piece works in isolation. ---
 {

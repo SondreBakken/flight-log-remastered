@@ -31,17 +31,22 @@ const X_TICK_COUNT = 5
 // ~400-point chart in ~20 presses instead of ArrowLeft/Right's ~400.
 const COARSE_STEP = 20
 
-/** ARIA slider stepping: Home/End jump to the ends, PageUp/PageDown take a coarse step. */
+/**
+ * WAI-ARIA slider stepping: ArrowRight/ArrowUp and PageUp increase the position (PageUp by a
+ * coarse step), ArrowLeft/ArrowDown and PageDown decrease it, Home/End jump to the ends.
+ */
 function stepIndex(key: string, currentIndex: number, length: number): number | null {
   const clamp = (index: number) => Math.min(length - 1, Math.max(0, index))
   switch (key) {
     case 'ArrowRight':
+    case 'ArrowUp':
       return clamp(currentIndex + 1)
     case 'ArrowLeft':
+    case 'ArrowDown':
       return clamp(currentIndex - 1)
-    case 'PageDown':
-      return clamp(currentIndex + COARSE_STEP)
     case 'PageUp':
+      return clamp(currentIndex + COARSE_STEP)
+    case 'PageDown':
       return clamp(currentIndex - COARSE_STEP)
     case 'Home':
       return 0
@@ -78,10 +83,15 @@ export function Barogram({ points, hoveredIndex, onHoverIndex }: BarogramProps) 
   const altitudeTicks = evenlySpacedValues(scale.minAltitude, scale.maxAltitude, Y_TICK_COUNT)
   const timeTicks = evenlySpacedValues(0, scale.maxSeconds, X_TICK_COUNT)
   // hoveredIndex is a position in the full track (see track-hover.ts); this chart can only
-  // ever draw one of its own `sampled` points, so the point actually drawn is the nearest
-  // survivor in time, not necessarily hoveredIndex's own point.
+  // draw one of its own `sampled` points. The hovered point itself is drawn when it survived
+  // sampling (secondsFromStart is not unique, so matching on it would pick the wrong twin);
+  // only a point sampled away falls back to the nearest survivor in time.
   const hoveredSourcePoint = hoveredIndex === null ? null : (points[hoveredIndex] ?? null)
-  const hoveredPoint = hoveredSourcePoint ? nearestPointBySeconds(sorted, hoveredSourcePoint.secondsFromStart) : null
+  const hoveredPoint = hoveredSourcePoint
+    ? sorted.includes(hoveredSourcePoint)
+      ? hoveredSourcePoint
+      : nearestPointBySeconds(sorted, hoveredSourcePoint.secondsFromStart)
+    : null
 
   function indexAtClientX(clientX: number): number | null {
     const svg = svgRef.current
