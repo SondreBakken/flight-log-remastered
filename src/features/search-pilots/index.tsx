@@ -1,13 +1,12 @@
 import Link from 'next/link'
 import { FollowButton } from '@/components/follow-button'
 import { EmptyState } from '@/components/empty-state'
-import { findSearchQueryRejection, MAX_QUERY_LENGTH } from '@/lib/flightlog/pilot-search'
+import { findSearchQueryRejection, MAX_QUERY_LENGTH, MIN_SIGNIFICANT_QUERY_LENGTH } from '@/lib/flightlog/pilot-search'
 import type { PilotId, PilotSearchResult } from '@/lib/flightlog/types'
 
 type SearchPilotsProps = {
   query: string
-  minLength: number
-  // null means "not searched" — no query yet, one still below minLength, or one over MAX_QUERY_LENGTH — distinct
+  // null means "not searched" — no query yet, one still below MIN_SIGNIFICANT_QUERY_LENGTH, or one over MAX_QUERY_LENGTH — distinct
   // from a real zero-match search, which is `[]`. The page decides which this is (see
   // pilots/search/page.tsx) by checking isValidSearchQuery before ever calling searchPilots.
   results: PilotSearchResult[] | null
@@ -17,7 +16,7 @@ type SearchPilotsProps = {
   followedPilotIds: PilotId[]
 }
 
-export default function SearchPilots({ query, minLength, results, isSignedIn, followedPilotIds }: SearchPilotsProps) {
+export default function SearchPilots({ query, results, isSignedIn, followedPilotIds }: SearchPilotsProps) {
   return (
     <section className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
@@ -27,7 +26,6 @@ export default function SearchPilots({ query, minLength, results, isSignedIn, fo
       <SearchForm query={query} />
       <SearchStatus
         query={query}
-        minLength={minLength}
         results={results}
         isSignedIn={isSignedIn}
         followedPilotIds={new Set(followedPilotIds)}
@@ -64,13 +62,11 @@ function SearchForm({ query }: { query: string }) {
 
 function SearchStatus({
   query,
-  minLength,
   results,
   isSignedIn,
   followedPilotIds,
 }: {
   query: string
-  minLength: number
   results: PilotSearchResult[] | null
   isSignedIn: boolean
   followedPilotIds: ReadonlySet<PilotId>
@@ -86,14 +82,14 @@ function SearchStatus({
       )
     }
 
-    // #241: an explicit {' '} between {minLength} and "letters" below — SWC's JSX transform (the
+    // #241: an explicit {' '} between {MIN_SIGNIFICANT_QUERY_LENGTH} and "letters" below — SWC's JSX transform (the
     // live app's own bundler) drops the plain space that sat there in source, even though it was
     // on the same line as both neighbours; esbuild (vitest's bundler) does not, which is why that
     // bug shipped invisibly past the test suite. An explicit space child has no such
     // compiler-dependent collapsing to go wrong.
     return (
       <p className="text-sm opacity-70">
-        Type at least {minLength}{' '}letters in a row to search (% and _ wildcards don&rsquo;t count).
+        Type at least {MIN_SIGNIFICANT_QUERY_LENGTH}{' '}letters in a row to search (% and _ wildcards don&rsquo;t count).
       </p>
     )
   }

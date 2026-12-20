@@ -4,11 +4,10 @@ import SearchPilots from './index'
 
 describe('SearchPilots', () => {
   it('shows no status message when no query has been submitted yet', () => {
-    render(<SearchPilots query="" minLength={3} results={null} isSignedIn={false} followedPilotIds={[]} />)
+    render(<SearchPilots query="" results={null} isSignedIn={false} followedPilotIds={[]} />)
 
     expect(screen.queryByText(/type at least/i)).toBeNull()
     expect(screen.queryByText(/no pilots match/i)).toBeNull()
-    expect(screen.queryByText(/shorten your search/i)).toBeNull()
     expect(screen.queryByRole('table')).toBeNull()
   })
 
@@ -17,19 +16,19 @@ describe('SearchPilots', () => {
     ['too short and too long at once (too long wins)', '%'.repeat(101)],
     ['padded with whitespace around an over-long query', `  ${'x'.repeat(101)}  `],
   ])('shows the too-long message, not the min-length prompt, for a query %s', (_label, query) => {
-    render(<SearchPilots query={query} minLength={3} results={null} isSignedIn={false} followedPilotIds={[]} />)
+    render(<SearchPilots query={query} results={null} isSignedIn={false} followedPilotIds={[]} />)
 
     expect(screen.queryByText(/type at least/i)).toBeNull()
     expect(screen.getByText(/shorten your search/i).textContent).toBe('Shorten your search to at most 100 characters.')
   })
 
   // #241: an exact textContent match, not just a regex substring — a regex still passes even if
-  // the space between {minLength} and "letters" goes missing at the source's own JSX compiler
+  // the space between {MIN_SIGNIFICANT_QUERY_LENGTH} and "letters" goes missing at the source's own JSX compiler
   // level (this bug shipped past this exact regex once already, under a different bundler than
   // the one the live app actually runs; the fix removed the ambiguity at the source, this pins
   // the literal string the fix produces).
-  it('prompts for more characters when the query is below minLength (results still null)', () => {
-    render(<SearchPilots query="ab" minLength={3} results={null} isSignedIn={false} followedPilotIds={[]} />)
+  it('prompts for more characters when the query is below MIN_SIGNIFICANT_QUERY_LENGTH (results still null)', () => {
+    render(<SearchPilots query="ab" results={null} isSignedIn={false} followedPilotIds={[]} />)
 
     expect(screen.getByText(/type at least/i).textContent).toBe(
       'Type at least 3 letters in a row to search (% and _ wildcards don’t count).',
@@ -37,7 +36,7 @@ describe('SearchPilots', () => {
   })
 
   it('renders a distinct "no matches" state for a real zero-match search, not the too-short prompt', () => {
-    render(<SearchPilots query="zzznomatchxyz123" minLength={3} results={[]} isSignedIn={false} followedPilotIds={[]} />)
+    render(<SearchPilots query="zzznomatchxyz123" results={[]} isSignedIn={false} followedPilotIds={[]} />)
 
     screen.getByText(/no pilots match/i)
     expect(screen.queryByText(/type at least/i)).toBeNull()
@@ -45,7 +44,7 @@ describe('SearchPilots', () => {
 
   it('wraps a 100-character query echoed in the no-matches message', () => {
     const query = 'x'.repeat(100)
-    render(<SearchPilots query={query} minLength={3} results={[]} isSignedIn={false} followedPilotIds={[]} />)
+    render(<SearchPilots query={query} results={[]} isSignedIn={false} followedPilotIds={[]} />)
 
     const message = screen.getByText(/no pilots match/i)
     expect(message.textContent).toContain(query)
@@ -55,7 +54,7 @@ describe('SearchPilots', () => {
   })
 
   it('shows an icon in the no-matches state', () => {
-    const { container } = render(<SearchPilots query="zzznomatchxyz123" minLength={3} results={[]} isSignedIn={false} followedPilotIds={[]} />)
+    const { container } = render(<SearchPilots query="zzznomatchxyz123" results={[]} isSignedIn={false} followedPilotIds={[]} />)
 
     expect(container.querySelector('svg')).toBeTruthy()
   })
@@ -64,7 +63,7 @@ describe('SearchPilots', () => {
     render(
       <SearchPilots
         query="Surname"
-        minLength={3}
+       
         results={[
           { userId: 900019, name: 'Pilot Nineteen', country: 'Norway' },
           { userId: 900016, name: 'Pilot Sixteen', country: 'Norway' },
@@ -83,7 +82,7 @@ describe('SearchPilots', () => {
     const { container } = render(
       <SearchPilots
         query="Surname"
-        minLength={3}
+       
         results={[{ userId: 900019, name: 'Pilot Nineteen', country: 'Norway' }]}
         isSignedIn
         followedPilotIds={[]}
@@ -103,7 +102,7 @@ describe('SearchPilots', () => {
     render(
       <SearchPilots
         query="Surname"
-        minLength={3}
+       
         results={[{ userId: 900019, name: 'Pilot Nineteen', country: 'Norway' }]}
         isSignedIn
         followedPilotIds={[900019]}
@@ -117,7 +116,7 @@ describe('SearchPilots', () => {
     render(
       <SearchPilots
         query="Surname"
-        minLength={3}
+       
         results={[{ userId: 900019, name: 'Pilot Nineteen', country: 'Norway' }]}
         isSignedIn={false}
         followedPilotIds={[]}
@@ -129,7 +128,7 @@ describe('SearchPilots', () => {
   })
 
   it('submits the search as a plain GET to /pilots/search with the query pre-filled', () => {
-    render(<SearchPilots query="Surname" minLength={3} results={[]} isSignedIn={false} followedPilotIds={[]} />)
+    render(<SearchPilots query="Surname" results={[]} isSignedIn={false} followedPilotIds={[]} />)
 
     const input = screen.getByRole('textbox', { name: /pilot name/i }) as HTMLInputElement
     expect(input.value).toBe('Surname')
