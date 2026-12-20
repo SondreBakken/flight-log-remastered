@@ -16,10 +16,8 @@ export type NearbyState = {
   status: NearbyStatus
   location: GeoPoint | null
   requestNearby: () => void
-  // Stops the active watch (if any) and resets to 'idle' — the caller's own uncheck handler,
-  // not an internal effect, decides when this fires: geolocation permission-gated APIs must
-  // never be started OR stopped except as the direct result of the user's own action. Resetting
-  // to 'idle' rather than leaving the last status behind is what lets a later re-check retry
+  // Stops the active watch (if any) and resets to 'idle' — the caller's own uncheck handler
+  // decides when the user opts out. Resetting to 'idle' rather than leaving the last status behind is what lets a later re-check retry
   // cleanly, including after a 'denied' or 'timeout' rest that requestNearby alone (gated on
   // 'idle') would otherwise never revisit.
   stopNearby: () => void
@@ -29,8 +27,8 @@ function hasGeolocation(): boolean {
   return typeof navigator !== 'undefined' && 'geolocation' in navigator && navigator.geolocation != null
 }
 
-// Shared by the unmount cleanup and stopNearby below — the only two places a watch is ever
-// torn down, so both go through the same clearWatch call rather than one of them drifting.
+// Shared by the effect cleanup, stopNearby and a PERMISSION_DENIED answer below — every place a
+// watch is torn down goes through the same clearWatch call rather than one of them drifting.
 function clearActiveWatch(watchIdRef: RefObject<number | null>): void {
   if (watchIdRef.current !== null && hasGeolocation()) {
     navigator.geolocation.clearWatch(watchIdRef.current)
@@ -38,31 +36,26 @@ function clearActiveWatch(watchIdRef: RefObject<number | null>): void {
   watchIdRef.current = null
 }
 
-// Client-side only, and never called from an effect on mount — geolocation is permission
-// gated, so requesting it must be the direct result of the user asking for "nearby", not
-// something that pops a browser permission prompt the instant the directory loads. Uses
+// Client-side only. The first watch is never started from an effect on mount — geolocation is
+// permission gated, so it must be the direct result of the user asking for "nearby", not
+// something that pops a browser permission prompt the instant the directory loads. The effect
+// only resumes a watch the user already started: it runs again each time the Activity around
+// it is revealed, and a hide tears the watch down while keeping the state. Uses
 // watchPosition rather than a one-shot getCurrentPosition specifically so a permission
 // REVOKED mid-session (the user opens site settings and turns location off while this page is
-// still open) is caught by the same error callback that handles an initial refusal, instead of
-// silently continuing to sort by a now-stale position.
+// still open) is caught by the same error callback that handles an initial refusal (also on a watch
+// restarted after an Activity re-show), instead of silently continuing to sort by a now-stale position.
 export function useNearby(): NearbyState {
   const [status, setStatus] = useState<NearbyStatus>('idle')
   const [location, setLocation] = useState<GeoPoint | null>(null)
   const watchIdRef = useRef<number | null>(null)
+  const hasFixRef = useRef(false)
+  const wasWatchingRef = useRef(false)
 
-  useEffect(() => {
-    return () => clearActiveWatch(watchIdRef)
-  }, [])
-
-  const requestNearby = useCallback(() => {
-    if (!hasGeolocation()) {
-      setStatus('unavailable')
-      return
-    }
-
-    setStatus('pending')
+  const startWatch = useCallback(() => {
     watchIdRef.current = navigator.geolocation.watchPosition(
       (position) => {
+        hasFixRef.current = true
         setStatus('granted')
         // watchPosition fires again for every GPS update, most of which report the SAME
         // coordinates (measured: 0.76ms per re-run, not urgent, but free to avoid) — a plain
@@ -81,16 +74,47 @@ export function useNearby(): NearbyState {
       (error) => {
         // PERMISSION_DENIED and TIMEOUT are both real, distinct outcomes — a timeout (the
         // common indoor case at the 15 second ceiling below) is not the same claim as
-        // "unavailable in this browser" and must not be reported as one.
-        setStatus(error.code === error.PERMISSION_DENIED ? 'denied' : error.code === error.TIMEOUT ? 'timeout' : 'unavailable')
+        // "unavailable in this browser" and must not be reported as one. After a fix, TIMEOUT
+        // and POSITION_UNAVAILABLE only mean no newer fix arrived, so the last location stays;
+        // only PERMISSION_DENIED invalidates it, and it also drops the dead watch so a
+        // re-show does not restart it without a user action.
+        if (error.code === error.PERMISSION_DENIED) {
+          clearActiveWatch(watchIdRef)
+          hasFixRef.current = false
+          setStatus('denied')
+          setLocation(null)
+          return
+        }
+        if (hasFixRef.current) return
+        setStatus(error.code === error.TIMEOUT ? 'timeout' : 'unavailable')
         setLocation(null)
       },
       { enableHighAccuracy: false, timeout: 15_000, maximumAge: 60_000 },
     )
   }, [])
 
+  useEffect(() => {
+    if (wasWatchingRef.current) startWatch()
+    return () => {
+      wasWatchingRef.current = watchIdRef.current !== null
+      clearActiveWatch(watchIdRef)
+    }
+  }, [startWatch])
+
+  const requestNearby = useCallback(() => {
+    if (!hasGeolocation()) {
+      setStatus('unavailable')
+      return
+    }
+
+    setStatus('pending')
+    hasFixRef.current = false
+    startWatch()
+  }, [startWatch])
+
   const stopNearby = useCallback(() => {
     clearActiveWatch(watchIdRef)
+    hasFixRef.current = false
     setStatus('idle')
     setLocation(null)
   }, [])

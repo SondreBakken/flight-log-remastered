@@ -1,3 +1,4 @@
+import { Activity, createElement, type ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { useNearby } from './use-nearby'
@@ -32,6 +33,37 @@ function fakePosition(lat: number, lon: number): GeolocationPosition {
 afterEach(() => {
   removeGeolocation()
 })
+
+function renderInActivity() {
+  let mode: 'visible' | 'hidden' = 'visible'
+  // ActivityProps requires children in props, which createElement's overloads only accept there.
+  // eslint-disable-next-line react/no-children-prop
+  const wrapper = ({ children }: { children: ReactNode }) => createElement(Activity, { mode, children })
+  const rendered = renderHook(() => useNearby(), { wrapper })
+  return {
+    ...rendered,
+    setMode(next: 'visible' | 'hidden') {
+      mode = next
+      rendered.rerender()
+    },
+  }
+}
+
+type WatchErrorCallback = (error: typeof TIMEOUT_ERROR) => void
+type WatchSuccessCallback = (position: GeolocationPosition) => void
+
+// Hands back each watch's callbacks so a test decides when, and with what, it answers.
+function installWatchesAnsweredByHand(): { fake: FakeGeolocation; onSuccess: WatchSuccessCallback[]; onError: WatchErrorCallback[] } {
+  const fake = installFakeGeolocation()
+  const onSuccess: WatchSuccessCallback[] = []
+  const onError: WatchErrorCallback[] = []
+  fake.watchPosition.mockImplementation((success: WatchSuccessCallback, error: WatchErrorCallback) => {
+    onSuccess.push(success)
+    onError.push(error)
+    return 6 + onSuccess.length
+  })
+  return { fake, onSuccess, onError }
+}
 
 describe('useNearby', () => {
   it('starts idle, with no location, and never calls the geolocation API on its own', () => {
@@ -254,5 +286,118 @@ describe('useNearby', () => {
     act(() => result.current.requestNearby())
 
     expect(fake.watchPosition).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('useNearby, across an Activity hide and show', () => {
+  it('restarts the watch on show after a granted fix, keeping the status and location', () => {
+    const { fake, onSuccess } = installWatchesAnsweredByHand()
+    const { result, setMode } = renderInActivity()
+    act(() => result.current.requestNearby())
+    act(() => onSuccess[0](fakePosition(60.39, 5.32)))
+
+    setMode('hidden')
+    setMode('visible')
+
+    expect(fake.clearWatch).toHaveBeenCalledWith(7)
+    expect(fake.watchPosition).toHaveBeenCalledTimes(2)
+    expect(result.current.status).toBe('granted')
+    expect(result.current.location).toEqual({ lat: 60.39, lon: 5.32 })
+  })
+
+  it('restarts a pending watch on show, so a timeout can still settle it', () => {
+    const { fake, onError } = installWatchesAnsweredByHand()
+    const { result, setMode } = renderInActivity()
+    act(() => result.current.requestNearby())
+
+    setMode('hidden')
+    setMode('visible')
+
+    expect(fake.watchPosition).toHaveBeenCalledTimes(2)
+    expect(result.current.status).toBe('pending')
+    act(() => onError[1](TIMEOUT_ERROR))
+    expect(result.current.status).toBe('timeout')
+  })
+
+  it('catches a permission revoked while hidden on the restarted watch', () => {
+    const { onSuccess, onError } = installWatchesAnsweredByHand()
+    const { result, setMode } = renderInActivity()
+    act(() => result.current.requestNearby())
+    act(() => onSuccess[0](fakePosition(60.39, 5.32)))
+
+    setMode('hidden')
+    setMode('visible')
+    act(() => onError[1](PERMISSION_DENIED_ERROR))
+
+    expect(result.current.status).toBe('denied')
+    expect(result.current.location).toBeNull()
+  })
+
+  it('does not start a watch on show when none was requested', () => {
+    const { fake } = installWatchesAnsweredByHand()
+    const { result, setMode } = renderInActivity()
+
+    setMode('hidden')
+    setMode('visible')
+
+    expect(fake.watchPosition).toHaveBeenCalledTimes(0)
+    expect(result.current.status).toBe('idle')
+  })
+
+  it('does not start a watch on show after stopNearby', () => {
+    const { fake, onSuccess } = installWatchesAnsweredByHand()
+    const { result, setMode } = renderInActivity()
+    act(() => result.current.requestNearby())
+    act(() => onSuccess[0](fakePosition(60.39, 5.32)))
+    act(() => result.current.stopNearby())
+
+    setMode('hidden')
+    setMode('visible')
+
+    expect(fake.watchPosition).toHaveBeenCalledTimes(1)
+    expect(result.current.status).toBe('idle')
+  })
+
+  it('does not re-prompt on show after a permission denial', () => {
+    const { fake, onError } = installWatchesAnsweredByHand()
+    const { result, setMode } = renderInActivity()
+    act(() => result.current.requestNearby())
+    act(() => onError[0](PERMISSION_DENIED_ERROR))
+
+    setMode('hidden')
+    setMode('visible')
+
+    expect(fake.watchPosition).toHaveBeenCalledTimes(1)
+    expect(result.current.status).toBe('denied')
+  })
+})
+
+describe('useNearby, a watch error after a fix', () => {
+  it.each([
+    ['TIMEOUT', TIMEOUT_ERROR],
+    ['POSITION_UNAVAILABLE', POSITION_UNAVAILABLE_ERROR],
+  ])('keeps granted and the last location on %s', (_name, error) => {
+    const { onSuccess, onError } = installWatchesAnsweredByHand()
+    const { result } = renderHook(() => useNearby())
+    act(() => result.current.requestNearby())
+    act(() => onSuccess[0](fakePosition(60.39, 5.32)))
+
+    act(() => onError[0](error))
+
+    expect(result.current.status).toBe('granted')
+    expect(result.current.location).toEqual({ lat: 60.39, lon: 5.32 })
+  })
+
+  it('treats a new request as having no fix, so a timeout settles it', () => {
+    const { onSuccess, onError } = installWatchesAnsweredByHand()
+    const { result } = renderHook(() => useNearby())
+    act(() => result.current.requestNearby())
+    act(() => onSuccess[0](fakePosition(60.39, 5.32)))
+    act(() => result.current.requestNearby())
+
+    act(() => onError[1](TIMEOUT_ERROR))
+
+    expect(result.current.status).toBe('timeout')
+    expect(result.current.location).toBeNull()
   })
 })
