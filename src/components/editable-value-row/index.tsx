@@ -43,20 +43,21 @@ export function EditableValueRow({
   const isRowVisible = toggle || !showForm
   // Start equal to the initial values so a form shown on first mount does not steal focus.
   const wasEditing = useRef(isEditing)
-  const wasRowVisible = useRef(isRowVisible)
+  const wasFormVisible = useRef(isFormVisible)
 
   useEffect(() => {
     const opened = isEditing && !wasEditing.current
     const closed = !isEditing && wasEditing.current
-    // A form open on first mount closes by the row reappearing (isEditing never changed).
-    const rowReappeared = isRowVisible && !wasRowVisible.current
+    // The form also appears and disappears without isEditing changing: a caller's showForm follows its data, not only the pencil.
+    const formShown = isFormVisible && !wasFormVisible.current
+    const formHidden = !isFormVisible && wasFormVisible.current
     wasEditing.current = isEditing
-    wasRowVisible.current = isRowVisible
-    // Closing is asynchronous, so the user may already be in another control: only refocus when focus fell to body with the removed form.
+    wasFormVisible.current = isFormVisible
+    // Closing and refresh-driven changes are asynchronous, so the user may already be in another control: only move focus when it fell to body with the removed element.
     const focusWasLost = document.activeElement === document.body
-    if (opened) wrapperRef.current?.querySelector<HTMLElement>(FIRST_FIELD)?.focus()
-    else if ((closed || rowReappeared) && focusWasLost) pencilRef.current?.focus()
-  }, [isEditing, isRowVisible])
+    if (opened || (formShown && focusWasLost)) wrapperRef.current?.querySelector<HTMLElement>(FIRST_FIELD)?.focus()
+    else if ((closed || formHidden) && focusWasLost) pencilRef.current?.focus()
+  }, [isEditing, isFormVisible])
 
   return (
     <div ref={wrapperRef} className="flex max-w-sm flex-col gap-2">

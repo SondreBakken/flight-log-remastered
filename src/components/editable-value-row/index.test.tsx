@@ -141,6 +141,24 @@ describe('EditableValueRow focus on close', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit it' }))
   })
 
+  it('moves focus into the form when it replaces the focused row without isEditing', () => {
+    const { rerender } = render(<Row showForm={false} />)
+    screen.getByRole('button', { name: 'Edit it' }).focus()
+
+    rerender(<Row showForm />)
+
+    expect(document.activeElement).toBe(screen.getByLabelText('field'))
+  })
+
+  it('leaves focus on a sibling input when the form replaces the row without isEditing', () => {
+    const { rerender } = render(<Row showForm={false} />)
+    screen.getByLabelText('other field').focus()
+
+    rerender(<Row showForm />)
+
+    expect(document.activeElement).toBe(screen.getByLabelText('other field'))
+  })
+
   it.each([false, true])('leaves focus on a sibling input when an opened form closes (toggle %s)', (toggle) => {
     render(
       <>
