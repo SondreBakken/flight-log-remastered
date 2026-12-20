@@ -8,13 +8,18 @@ import { ChevronLeft } from 'lucide-react'
 // visitor to the "Recent flights" feed instead of wherever they actually came from — for a
 // signed-out user, or one following nobody, that's an empty page, not "back" to anything.
 // router.back() returns to the real origin; falling back to "/" only fires when there's no
-// in-app history to go back to (a direct load or bookmark), the one case a "back" affordance
-// can't do better than "/" for anyway.
+// in-app history to go back to (a direct load, a bookmark, or an arrival from another site),
+// the one case a "back" affordance can't do better than "/" for anyway.
+// navigation.canGoBack counts same-origin entries only, so an external page before this one
+// (#441) sends the visitor to "/" instead of out of the app. Browsers without the Navigation API
+// fall back to history.length, which counts cross-origin entries too and can still leave the app.
 export function BackLink() {
   const router = useRouter()
 
   function goBack() {
-    if (window.history.length > 1) {
+    const navigation = (window as { navigation?: { canGoBack: boolean } }).navigation
+    const hasInAppHistory = navigation ? navigation.canGoBack : window.history.length > 1
+    if (hasInAppHistory) {
       router.back()
       return
     }
