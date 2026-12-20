@@ -1,12 +1,17 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 
 const mockFetchOwnPilotId = vi.fn()
+
+beforeEach(() => {
+  mockFetchOwnPilotId.mockReset()
+})
 
 vi.mock('./fetch-own-pilot-id', () => ({
   fetchOwnPilotId: () => mockFetchOwnPilotId(),
 }))
 
+import { notifyOwnVerificationChanged } from '@/lib/profiles/own-verification-changed'
 import { useOwnPilotId } from './use-own-pilot-id'
 
 describe('useOwnPilotId', () => {
@@ -71,6 +76,65 @@ describe('useOwnPilotId', () => {
 
     await waitFor(() => expect(result.current).toEqual({ kind: 'loaded', pilotId: 99 }))
     await act(async () => rejectStale(new Error('stale lookup failed')))
+
+    expect(result.current).toEqual({ kind: 'loaded', pilotId: 99 })
+    consoleError.mockRestore()
+  })
+
+  it('refetches on notify and follows the relinked id, without flashing back to loading', async () => {
+    let resolveRelink!: (pilotId: number | null) => void
+    mockFetchOwnPilotId
+      .mockResolvedValueOnce(12677)
+      .mockReturnValueOnce(new Promise((resolve) => (resolveRelink = resolve)))
+
+    const { result } = renderHook(() => useOwnPilotId('user-1'))
+    await waitFor(() => expect(result.current).toEqual({ kind: 'loaded', pilotId: 12677 }))
+
+    act(() => notifyOwnVerificationChanged())
+
+    expect(result.current).toEqual({ kind: 'loaded', pilotId: 12677 })
+    await act(async () => resolveRelink(99))
+    expect(result.current).toEqual({ kind: 'loaded', pilotId: 99 })
+    expect(mockFetchOwnPilotId).toHaveBeenCalledTimes(2)
+  })
+
+  it('stops listening on unmount', async () => {
+    mockFetchOwnPilotId.mockResolvedValue(12677)
+
+    const { result, unmount } = renderHook(() => useOwnPilotId('user-1'))
+    await waitFor(() => expect(result.current).toEqual({ kind: 'loaded', pilotId: 12677 }))
+    unmount()
+
+    act(() => notifyOwnVerificationChanged())
+
+    expect(mockFetchOwnPilotId).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores an older response that resolves after a newer one', async () => {
+    let resolveOlder!: (pilotId: number | null) => void
+    mockFetchOwnPilotId
+      .mockReturnValueOnce(new Promise((resolve) => (resolveOlder = resolve)))
+      .mockResolvedValueOnce(99)
+
+    const { result } = renderHook(() => useOwnPilotId('user-1'))
+    act(() => notifyOwnVerificationChanged())
+    await waitFor(() => expect(result.current).toEqual({ kind: 'loaded', pilotId: 99 }))
+    await act(async () => resolveOlder(12677))
+
+    expect(result.current).toEqual({ kind: 'loaded', pilotId: 99 })
+  })
+
+  it('ignores an older rejection that settles after a newer success', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    let rejectOlder!: (reason: Error) => void
+    mockFetchOwnPilotId
+      .mockReturnValueOnce(new Promise((_resolve, reject) => (rejectOlder = reject)))
+      .mockResolvedValueOnce(99)
+
+    const { result } = renderHook(() => useOwnPilotId('user-1'))
+    act(() => notifyOwnVerificationChanged())
+    await waitFor(() => expect(result.current).toEqual({ kind: 'loaded', pilotId: 99 }))
+    await act(async () => rejectOlder(new Error('older lookup failed')))
 
     expect(result.current).toEqual({ kind: 'loaded', pilotId: 99 })
     consoleError.mockRestore()

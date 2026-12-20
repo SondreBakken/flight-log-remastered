@@ -1,15 +1,28 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { SignedInUserState } from '@/lib/auth/use-signed-in-user'
 import AuthStatus from './auth-status'
 import { NAV_ICON_ROW_CLASSES, NAV_LABEL_CLASSES } from './nav-classes'
+import { SignedInAccountSettings } from '@/features/account/signed-in-account-settings'
 import OwnFlightsNavItem from './own-flights-nav-item'
 
 const mockUseSignedInUser = vi.fn<() => SignedInUserState>()
 const mockFetchOwnPilotId = vi.fn()
+const mockRefresh = vi.fn()
 
 vi.mock('@/lib/auth/use-signed-in-user', () => ({
   useSignedInUser: () => mockUseSignedInUser(),
+}))
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: mockRefresh }),
+}))
+
+vi.mock('@/features/account/actions', () => ({
+  saveFlightlogPilotId: vi.fn().mockResolvedValue({ status: 'success' }),
+  saveDisplayName: vi.fn(),
+  startPilotVerificationAction: vi.fn(),
+  confirmPilotVerificationAction: vi.fn(),
 }))
 
 vi.mock('./fetch-own-pilot-id', () => ({
@@ -112,5 +125,30 @@ describe('OwnFlightsNavItem', () => {
 
     await screen.findByRole('link', { name: 'My flights' })
     expect(mockFetchOwnPilotId).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the My flights link after a first pilot id save, without a reload', async () => {
+    mockFetchOwnPilotId.mockReset().mockResolvedValueOnce(null).mockResolvedValue(12677)
+    mockUseSignedInUser.mockReturnValue(SIGNED_IN)
+
+    renderInList(
+      <>
+        <OwnFlightsNavItem />
+        <SignedInAccountSettings
+          ownProfile={{ kind: 'loaded', profile: { displayName: null, flightlogPilotId: null } }}
+          ownVerification={{ kind: 'none' }}
+        />
+      </>,
+    )
+    await waitFor(() => expect(mockFetchOwnPilotId).toHaveBeenCalledTimes(1))
+    expect(screen.queryByRole('link', { name: 'My flights' })).toBeNull()
+
+    const pilotIdInput = screen.getByLabelText('flightlog.org pilot id')
+    fireEvent.change(pilotIdInput, { target: { value: '12677' } })
+    fireEvent.click(within(pilotIdInput.closest('form') as HTMLFormElement).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(mockRefresh).toHaveBeenCalled())
+
+    const link = await screen.findByRole('link', { name: 'My flights' })
+    expect(link.getAttribute('href')).toBe('/pilots/12677')
   })
 })

@@ -22,8 +22,8 @@ export function SignedInAccountSettings({ ownProfile, ownVerification }: SignedI
   // The profile and verification are server-rendered props, so anything that may have changed
   // them re-renders the server component: starting verification, confirming a code, or relinking
   // the pilot id (the invalidate_verification_on_pilot_id_change trigger deletes the
-  // verification on that write). The site nav reads the verification client-side, which
-  // router.refresh() does not re-run, so it is told separately.
+  // verification on that write). The site nav reads the verification and the pilot id
+  // client-side, which router.refresh() does not re-run, so it is told separately.
   const refreshAccountSettings = () => {
     router.refresh()
     notifyOwnVerificationChanged()
