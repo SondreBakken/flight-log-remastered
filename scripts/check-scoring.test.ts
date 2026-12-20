@@ -13,6 +13,8 @@ const SCORED_FIXTURE = 'fixtures/track-742436.kml'
 const UNPARSEABLE_ENDING = "is a geometry or null, not 'unparseable'"
 const CROSS_CHECK_OK =
   "ok - fixtures/track-742436.kml: distance_4_point's turnpoint indices resolve (up to rotation) to the placemark's own coordinates"
+const ROTATED_LOOP_OK =
+  "ok - fixtures/track-742436.kml: distance_flat_triangle's loop indices resolve (up to rotation) to the placemark's own loop coordinates"
 const TRIANGLE_KINDS = ['distance_flat_triangle', 'distance_fai_triangle']
 const LINE_KIND_COUNT = 5
 const SCORING_KIND_COUNT = LINE_KIND_COUNT + TRIANGLE_KINDS.length
@@ -66,6 +68,34 @@ Greatest distance using 4 points
       <LineString>
         <coordinates>${TRACK_COORDINATES.slice(0, 4).join(' ')}</coordinates>
       </LineString>
+    </Placemark>`
+}
+
+// A flat triangle whose loop <coordinates> start at the second distinct vertex: the same
+// triangle listed from another start vertex, which a closed ring must still match.
+function rotatedFlatTrianglePlacemark(): string {
+  const coordinates = (...indices: number[]) =>
+    indices.map((index) => TRACK_COORDINATES[index]).join(' ')
+  return `
+    <Placemark>
+      <Metadata src="Test" v="1" type="distance_flat_triangle">
+        <FsInfo track_idx="0 1 2 3 4" />
+      </Metadata>
+      <name>Flat triangle</name>
+      <description><![CDATA[
+<pre>
+Flat triangle
+
+                                                  Sum  0.16
+</pre>]]></description>
+      <MultiGeometry>
+        <LineString>
+          <coordinates>${coordinates(2, 3, 1, 2)}</coordinates>
+        </LineString>
+        <LineString>
+          <coordinates>${coordinates(0, 4)}</coordinates>
+        </LineString>
+      </MultiGeometry>
     </Placemark>`
 }
 
@@ -169,6 +199,17 @@ describe('scripts/check-scoring.mts unparseable scoring geometries', () => {
       )
       expect(result.failureCount).toBe(baseline.failureCount + 2)
       expect(result.status).toBe(1)
+    },
+    SUBPROCESS_TIMEOUT_MS * 2,
+  )
+
+  it(
+    'accepts a closed triangle loop listed from another start vertex',
+    () => {
+      writeFixtures(fourPointPlacemark('0 1 2 3') + rotatedFlatTrianglePlacemark())
+      const result = runCheckScoring()
+      expect(result.lines).toContain(ROTATED_LOOP_OK)
+      expect(result.failureCount).toBe(baseline.failureCount)
     },
     SUBPROCESS_TIMEOUT_MS * 2,
   )
