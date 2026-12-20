@@ -215,10 +215,7 @@ describe('PilotLogbook year groups', () => {
   })
 
   it('places each footer total under its own header column', () => {
-    const { container } = renderLogbook([
-      flight({ tripId: 1, date: '2026-07-01', duration: '1:00', distanceKm: 10 }),
-      ...FLIGHTS,
-    ])
+    const { container } = renderLogbook(FLIGHTS)
     const sections = [...container.querySelectorAll('details')]
     expect(sections.length).toBeGreaterThan(1)
 
