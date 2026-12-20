@@ -19,7 +19,7 @@ describe('GET /api/upstream-status', () => {
   it('answers the derived state, lastCheckedAt and serverNowMs, uncached, after calling connection()', async () => {
     const { recordUpstreamRequest } = await import('@/lib/flightlog/upstream-status-store')
     const NOW = 1_800_000_000_000
-    vi.spyOn(Date, 'now').mockReturnValue(NOW)
+    vi.spyOn(Date, 'now').mockReturnValueOnce(NOW)
     const at = NOW - 1_000
     recordUpstreamRequest({ at, latencyMs: 100, failed: false })
     const { GET } = await import('./route')
@@ -33,7 +33,7 @@ describe('GET /api/upstream-status', () => {
 
   it('answers unknown for an empty window', async () => {
     const NOW = 1_800_000_000_000
-    vi.spyOn(Date, 'now').mockReturnValue(NOW)
+    vi.spyOn(Date, 'now').mockReturnValueOnce(NOW)
     const { GET } = await import('./route')
 
     expect(await (await GET()).json()).toEqual({ state: 'unknown', lastCheckedAt: null, serverNowMs: NOW })
