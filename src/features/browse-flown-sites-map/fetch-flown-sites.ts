@@ -25,9 +25,12 @@ async function fetchCuratedTakeoffs(): Promise<Takeoff[]> {
   return perCountry.flat()
 }
 
+const FLOWN_SITES_VISITOR_TEXT = 'flightlog.org may be slow or not answering. Try again in a moment.'
+
 function toErrorResult(error: unknown): FlownSitesResult {
-  const message = error instanceof Error ? error.message : 'flown sites could not be loaded'
-  return { status: 'error', message }
+  // In production error.message is a placeholder for errors thrown inside 'use cache', so only development shows it.
+  const showsDetail = process.env.NODE_ENV === 'development' && error instanceof Error
+  return { status: 'error', message: showsDetail ? error.message : FLOWN_SITES_VISITOR_TEXT }
 }
 
 // Composes two already-'use cache' sources (getPilotLogbook, getTakeoffs) under its own
@@ -78,6 +81,7 @@ export async function getFlownSites(userId: number): Promise<FlownSitesResult> {
     // state. Must run first, before toErrorResult below ever gets a chance to treat one as an
     // ordinary error.
     unstable_rethrow(error)
+    console.error('[flown-sites] failed to load flown sites:', error)
     return toErrorResult(error)
   }
 }
