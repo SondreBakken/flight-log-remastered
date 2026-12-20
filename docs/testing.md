@@ -199,9 +199,12 @@ ever looks at what the map's own GeoJSON source actually contains, so a render-p
 every other check green. The 1001428 5-point toggle, 984290, and 985713 scenes are the equivalent
 oracle for the merged-MARKER path (`turnpoint-markers.ts`'s groupTurnpointMarkersByPixelDistance):
 nothing else drives a real map and reads back what a merged turnpoint marker's own label and screen
-position actually are. For 1001428 it also samples the capture's own pixels for the overlay's
-amber line colour (existence of a source/layer alone would still pass for a wholly wrong or empty
-geometry), and drives an actual toggle between two overlays to check that the map's own
+position actually are. For 1001428 it also compares near-amber pixel counts in two
+captures of the canvas, scoring line layer shown versus hidden, and passes only when the shown
+capture has more (existence of a source/layer alone would still pass for a wholly wrong or empty
+geometry, and one capture cannot tell the line from the turnpoint badges, the altitude ramp's
+amber or map tiles; `scripts/verify-scoring.test.ts` covers it with a stand-in browser in
+`pnpm test`), and drives an actual toggle between two overlays to check that the map's own
 center/zoom stay put across it: the effect that syncs the overlay is kept separate from the
 map-creation effect specifically so switching overlays doesn't reset a user's pan/zoom, and
 nothing exercised that path before. Run against `pnpm run build && pnpm run start`, same reason as
