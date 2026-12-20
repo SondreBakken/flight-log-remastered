@@ -1,5 +1,6 @@
+import { Activity, createElement, type ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { useTakeoffs } from './use-takeoffs'
 
 // Stubs global fetch, the same real boundary fetchTakeoffs calls, rather than mocking
@@ -120,6 +121,87 @@ describe('useTakeoffs', () => {
     expect(result.current).toEqual({
       status: 'success',
       takeoffs: [{ takeoffId: 2, name: 'Fresh', regionId: 1, lat: 1, lon: 1, wind: 1 }],
+    })
+  })
+
+  describe('re-read after an Activity reveal', () => {
+    const bodoRow = [1, 'Bodø', 2, 3, 4, 5, 6, 7, 8, 9]
+    const bodoSuccess = {
+      status: 'success',
+      takeoffs: [{ takeoffId: 1, name: 'Bodø', regionId: 6, lat: 2, lon: 3, wind: 4 }],
+    }
+
+    function okResponse(body: unknown) {
+      return { ok: true, status: 200, json: () => Promise.resolve(body) }
+    }
+
+    function renderInActivity() {
+      let mode: 'visible' | 'hidden' = 'visible'
+      // ActivityProps requires children in props, which createElement's overloads only accept there.
+      // eslint-disable-next-line react/no-children-prop
+      const wrapper = ({ children }: { children: ReactNode }) => createElement(Activity, { mode, children })
+      const rendered = renderHook(() => useTakeoffs(160), { wrapper })
+      return {
+        ...rendered,
+        async reveal() {
+          mode = 'hidden'
+          rendered.rerender()
+          mode = 'visible'
+          rendered.rerender()
+          await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2))
+        },
+      }
+    }
+
+    async function settle() {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+    }
+
+    it('keeps the loaded list when the re-read fails', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(okResponse([bodoRow])).mockRejectedValueOnce(new TypeError('offline')))
+      const { result, reveal } = renderInActivity()
+      await waitFor(() => expect(result.current.status).toBe('success'))
+
+      await reveal()
+      await settle()
+
+      expect(result.current).toEqual(bodoSuccess)
+    })
+
+    it('replaces a failed first read with the list when the re-read succeeds', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi
+          .fn()
+          .mockResolvedValueOnce({ ok: false, status: 500, json: () => Promise.resolve({}) })
+          .mockResolvedValueOnce(okResponse([bodoRow])),
+      )
+      const { result, reveal } = renderInActivity()
+      await waitFor(() => expect(result.current.status).toBe('error'))
+
+      await reveal()
+      await settle()
+
+      expect(result.current).toEqual(bodoSuccess)
+    })
+
+    it('replaces the loaded list when the re-read succeeds', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValueOnce(okResponse([bodoRow])).mockResolvedValueOnce(okResponse([[2, 'Oslo', 2, 3, 4, 5, 6, 7, 8, 9]])),
+      )
+      const { result, reveal } = renderInActivity()
+      await waitFor(() => expect(result.current.status).toBe('success'))
+
+      await reveal()
+      await settle()
+
+      expect(result.current).toEqual({
+        status: 'success',
+        takeoffs: [{ takeoffId: 2, name: 'Oslo', regionId: 6, lat: 2, lon: 3, wind: 4 }],
+      })
     })
   })
 })
