@@ -9,6 +9,7 @@ import { MapUnavailable } from '@/components/map-placeholder'
 import { useContentStable } from '@/lib/maplibre/use-content-stable'
 import { useCreateMap } from '@/lib/maplibre/use-create-map'
 import { osmRasterStyle } from '@/lib/maplibre/osm-raster-style'
+import { nearestWorldCopy } from '@/lib/maplibre/nearest-world-copy'
 import { isMapDebugEnabled } from '@/lib/maplibre/map-debug'
 import { buildFlownSitesGeoJSON, type FlownSiteMarker, type FlownSitesGeoJSON } from './build-flown-sites-geojson'
 import { FLOWN_SITES_SOURCE_ID, FLOWN_SITES_LAYER_ID } from './site-layer-ids'
@@ -78,10 +79,12 @@ function wireSitePopups(map: MapLibreMap): void {
   map.on('click', FLOWN_SITES_LAYER_ID, (event) => {
     const feature = siteFeatureAt(map, event)
     if (!feature) return
-    const coordinates = pointCoordinates(feature)
     const name = String(feature.properties?.name ?? '')
     const flightCount = Number(feature.properties?.flightCount ?? 0)
-    new Popup().setLngLat(coordinates).setDOMContent(buildFlownSitePopupContent(name, flightCount)).addTo(map)
+    new Popup()
+      .setLngLat(nearestWorldCopy(pointCoordinates(feature), event.lngLat.lng))
+      .setDOMContent(buildFlownSitePopupContent(name, flightCount))
+      .addTo(map)
   })
 }
 

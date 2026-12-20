@@ -130,7 +130,10 @@ describe('TakeoffsMapLegend', () => {
 // `on` to register the click handler (captured here instead of really firing through MapLibre's
 // own event system) and `queryRenderedFeatures` to stand in for whatever MapLibre would have
 // found under the click.
-function fakeMapWithFeature(properties: Record<string, unknown>): { map: MapLibreMap; click: () => void } {
+function fakeMapWithFeature(
+  properties: Record<string, unknown>,
+  clickedLngLat = { lng: 10, lat: 60 },
+): { map: MapLibreMap; click: () => void } {
   const handlers = new Map<string, (event: MapMouseEvent) => void>()
   const map = {
     on: vi.fn((event: string, layerId: string, handler: (event: MapMouseEvent) => void) => {
@@ -142,7 +145,7 @@ function fakeMapWithFeature(properties: Record<string, unknown>): { map: MapLibr
   } as unknown as MapLibreMap
   return {
     map,
-    click: () => handlers.get(UNCLUSTERED_NONE_LAYER_ID)?.({ point: { x: 0, y: 0 } } as unknown as MapMouseEvent),
+    click: () => handlers.get(UNCLUSTERED_NONE_LAYER_ID)?.({ point: { x: 0, y: 0 }, lngLat: clickedLngLat } as unknown as MapMouseEvent),
   }
 }
 
@@ -204,6 +207,19 @@ describe('wireSitePopups', () => {
     expect(domContent.querySelector('a')?.getAttribute('href')).toBe('/countries/160/takeoffs/179')
 
     window.history.pushState(null, '', '/')
+  })
+
+  it.each([
+    { copy: 'one world east', clickedLngLat: { lng: 370, lat: 60 }, expected: [370, 60] },
+    { copy: 'the canonical copy', clickedLngLat: { lng: 10, lat: 60 }, expected: [10, 60] },
+  ])('opens the popup at the world copy the visitor clicked: $copy', ({ clickedLngLat, expected }) => {
+    const { map, click } = fakeMapWithFeature({ name: 'Løten', windSummary: 'x', takeoffId: 179 }, clickedLngLat)
+
+    wireSitePopups(map, 160)
+    click()
+
+    const popupInstance = vi.mocked(Popup).mock.results[0]!.value
+    expect(popupInstance.setLngLat).toHaveBeenCalledWith(expected)
   })
 
   // #47's own review gap, closed directly: a missing or non-numeric takeoffId must never reach
