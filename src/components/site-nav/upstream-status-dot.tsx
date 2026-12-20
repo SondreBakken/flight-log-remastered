@@ -1,11 +1,12 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { UpstreamState, UpstreamStatus } from '@/lib/flightlog/upstream-status'
+import type { UpstreamState, UpstreamStatusReading } from '@/lib/flightlog/upstream-status'
 import { fetchUpstreamStatus } from './fetch-upstream-status'
 import { formatLastChecked } from './format-last-checked'
 
-const UNKNOWN_STATUS: UpstreamStatus = { state: 'unknown', lastCheckedAt: null }
+// serverNowMs is never read while lastCheckedAt is null.
+const UNKNOWN_STATUS: UpstreamStatusReading = { state: 'unknown', lastCheckedAt: null, serverNowMs: 0 }
 
 const STATE_WORDS: Record<UpstreamState, string> = {
   up: 'flightlog.org is up',
@@ -25,9 +26,8 @@ const STATE_COLOR_CLASSES: Record<UpstreamState, string> = {
 // prerendered. The route reads an in-memory window and makes no flightlog.org request; a failed
 // read shows unknown.
 export default function UpstreamStatusDot() {
-  const [status, setStatus] = useState<UpstreamStatus>(UNKNOWN_STATUS)
+  const [status, setStatus] = useState<UpstreamStatusReading>(UNKNOWN_STATUS)
   const [isOpen, setIsOpen] = useState(false)
-  const [nowMs, setNowMs] = useState(0)
   const latestRequestRef = useRef(0)
 
   const refresh = useCallback(() => {
@@ -37,7 +37,6 @@ export default function UpstreamStatusDot() {
       .then((next) => {
         if (request !== latestRequestRef.current) return
         setStatus(next)
-        setNowMs(Date.now())
       })
       .catch((error: unknown) => {
         console.error('[site-nav] failed to load flightlog.org status:', error)
@@ -55,7 +54,7 @@ export default function UpstreamStatusDot() {
     setIsOpen(true)
   }
 
-  const text = `${STATE_WORDS[status.state]}, ${formatLastChecked(status.lastCheckedAt, nowMs)}`
+  const text = `${STATE_WORDS[status.state]}, ${formatLastChecked(status.lastCheckedAt, status.serverNowMs)}`
 
   return (
     <span className="relative inline-flex shrink-0">

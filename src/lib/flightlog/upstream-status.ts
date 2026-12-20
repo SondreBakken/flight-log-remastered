@@ -18,6 +18,10 @@ export type UpstreamStatus = {
   readonly lastCheckedAt: number | null
 }
 
+// The server's clock at answer time, shipped with the status: lastCheckedAt is stamped on the
+// server, so an age measured against the browser's clock would carry any device clock skew.
+export type UpstreamStatusReading = UpstreamStatus & { readonly serverNowMs: number }
+
 export const WINDOW_SIZE = 10
 export const WINDOW_MS = 600_000
 export const SLOW_MEDIAN_MS = 3_000

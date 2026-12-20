@@ -12,12 +12,15 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 describe('GET /api/upstream-status', () => {
-  it('answers the derived state and lastCheckedAt, uncached, after calling connection()', async () => {
+  it('answers the derived state, lastCheckedAt and serverNowMs, uncached, after calling connection()', async () => {
     const { recordUpstreamRequest } = await import('@/lib/flightlog/upstream-status-store')
-    const at = Date.now() - 1_000
+    const NOW = 1_800_000_000_000
+    vi.spyOn(Date, 'now').mockReturnValue(NOW)
+    const at = NOW - 1_000
     recordUpstreamRequest({ at, latencyMs: 100, failed: false })
     const { GET } = await import('./route')
 
@@ -25,13 +28,15 @@ describe('GET /api/upstream-status', () => {
 
     expect(connection).toHaveBeenCalledTimes(1)
     expect(response.headers.get('Cache-Control')).toBe('no-store')
-    expect(await response.json()).toEqual({ state: 'up', lastCheckedAt: at })
+    expect(await response.json()).toEqual({ state: 'up', lastCheckedAt: at, serverNowMs: NOW })
   })
 
   it('answers unknown for an empty window', async () => {
+    const NOW = 1_800_000_000_000
+    vi.spyOn(Date, 'now').mockReturnValue(NOW)
     const { GET } = await import('./route')
 
-    expect(await (await GET()).json()).toEqual({ state: 'unknown', lastCheckedAt: null })
+    expect(await (await GET()).json()).toEqual({ state: 'unknown', lastCheckedAt: null, serverNowMs: NOW })
   })
 
   it('makes no outbound request', async () => {
