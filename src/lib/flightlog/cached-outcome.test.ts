@@ -33,6 +33,17 @@ describe('settleForCache', () => {
     expect(mockedCacheLife).toHaveBeenCalledWith('seconds')
   })
 
+  it('wraps a thrown non-Error value so the failure still has a name and message', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    expect(await settleForCache(async () => Promise.reject('boom'))).toEqual({
+      ok: false,
+      name: 'Error',
+      message: 'boom',
+    })
+    logged.mockRestore()
+  })
+
   it('lets a Next control-flow error through instead of caching it as a failure', async () => {
     mockedCacheLife.mockClear()
     const signal = (() => {
