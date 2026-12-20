@@ -131,8 +131,8 @@ const MAPLIBRE_WORLD_PX = 512
 // (see rescaleRayLength below), the same way MapLibre's own circle-radius stops already keep the
 // site markers a fixed pixel size without this file's help.
 //
-// rayEndpoint scales L into a latitude delta that renders equally long on screen, so the ray has the
-// same pixel length on every bearing; this constant keeps that length constant ACROSS zoom levels.
+// rayEndpoint turns L into longitude and latitude deltas of equal screen length on every bearing;
+// this constant keeps that length constant ACROSS zoom levels.
 const RAY_LENGTH_PIXELS = 24
 
 export function rayLengthDegreesAtZoom(zoom: number): number {
