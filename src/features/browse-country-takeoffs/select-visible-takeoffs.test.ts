@@ -56,6 +56,22 @@ describe('selectVisibleTakeoffs', () => {
     expect(result.matches.map((t) => t.takeoffId)).toEqual([1])
   })
 
+  it('matches a query padded with a trailing or leading space', () => {
+    const takeoffs: TakeoffDirectoryEntry[] = [makeTakeoff({ takeoffId: 1, name: 'Bodø' })]
+
+    expect(select(takeoffs, 'bodo ', 'all').matches.map((t) => t.takeoffId)).toEqual([1])
+    expect(select(takeoffs, ' bodo', 'all').matches.map((t) => t.takeoffId)).toEqual([1])
+  })
+
+  it('treats a whitespace-only query as blank and shows everything', () => {
+    const takeoffs: TakeoffDirectoryEntry[] = [
+      makeTakeoff({ takeoffId: 1, name: 'Bodø' }),
+      makeTakeoff({ takeoffId: 2, name: 'Ålesund' }),
+    ]
+
+    expect(select(takeoffs, '   ', 'all').matches.map((t) => t.takeoffId).sort()).toEqual([1, 2])
+  })
+
   it('filters by region when a specific region is selected', () => {
     const takeoffs: TakeoffDirectoryEntry[] = [
       makeTakeoff({ takeoffId: 1, name: 'Alpha', regionId: 1 }),

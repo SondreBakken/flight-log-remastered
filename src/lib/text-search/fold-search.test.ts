@@ -73,6 +73,13 @@ describe('foldForSearch — the fold table', () => {
     // rules fire on this one real name, same as Ægirbakken does for the character fold.
     expect(foldForSearch('Tverlandet  Oddan')).toBe('tverlandet odan')
   })
+
+  it('trims edge whitespace, keeping an inner run as one space', () => {
+    expect(foldForSearch('Bodø ')).toBe('bodo')
+    expect(foldForSearch(' bodo')).toBe('bodo')
+    expect(foldForSearch('  Tverlandet  Oddan  ')).toBe('tverlandet odan')
+    expect(foldForSearch(' ')).toBe('')
+  })
 })
 
 describe('matchesFoldedQuery — the required cases from #9', () => {
@@ -113,6 +120,13 @@ describe('matchesFoldedQuery — the required cases from #9', () => {
   it('an empty query matches every name — the directory browses when nothing has been typed yet', () => {
     expect(matchesFoldedQuery('Bodø', '')).toBe(true)
     expect(matchesFoldedQuery('', '')).toBe(true)
+  })
+
+  it('a padded or whitespace-only query still matches, an inner space still has to match', () => {
+    expect(matchesFoldedQuery('Bodø', 'Bodø ')).toBe(true)
+    expect(matchesFoldedQuery('Bodø', ' bodo')).toBe(true)
+    expect(matchesFoldedQuery('Bodø', ' ')).toBe(true)
+    expect(matchesFoldedQuery('Bodø', 'bodo x')).toBe(false)
   })
 
   // The regression this fixes, end to end: a pilot who can see "Bodø Tverlandet Oddan" on

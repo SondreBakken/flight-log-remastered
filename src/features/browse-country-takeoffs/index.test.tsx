@@ -186,6 +186,19 @@ describe('TakeoffDirectory — input-driven filtering', () => {
     expect(screen.queryByText('Ålesund')).toBeNull()
   })
 
+  it('still matches when the typed query carries a trailing space', async () => {
+    stubFetch([makeRow(1, 'Bodø', 1), makeRow(2, 'Ålesund', 2), makeRow(3, 'Oslo', 1)])
+
+    render(<TakeoffDirectory countryId={999} countryName="Norway" regions={REGIONS} />)
+    await screen.findByText('Bodø')
+
+    fireEvent.change(screen.getByRole('textbox', { name: /takeoff name/i }), { target: { value: 'bodo ' } })
+
+    await waitFor(() => expect(screen.queryByText('Oslo')).toBeNull())
+    screen.getByText('Bodø')
+    expect(screen.queryByText(/no takeoffs match/i)).toBeNull()
+  })
+
   it("finds the issue's own worked example live, through the real rendered component", async () => {
     stubFetch([makeRow(1, 'Vågå', 1), makeRow(2, 'Unrelated', 1)])
 
@@ -332,6 +345,19 @@ describe('TakeoffDirectory — input-driven filtering', () => {
     await screen.findByText('Alpha')
 
     fireEvent.change(screen.getByRole('combobox', { name: /region/i }), { target: { value: '2' } })
+
+    await screen.findByText('No takeoffs recorded in Vestlandet.')
+    expect(screen.queryByText(/no takeoffs match/i)).toBeNull()
+  })
+
+  it('treats a whitespace-only query as blank in the empty-state message', async () => {
+    stubFetch([makeRow(1, 'Alpha', 1)])
+
+    render(<TakeoffDirectory countryId={999} countryName="Norway" regions={REGIONS} />)
+    await screen.findByText('Alpha')
+
+    fireEvent.change(screen.getByRole('combobox', { name: /region/i }), { target: { value: '2' } })
+    fireEvent.change(screen.getByRole('textbox', { name: /takeoff name/i }), { target: { value: '  ' } })
 
     await screen.findByText('No takeoffs recorded in Vestlandet.')
     expect(screen.queryByText(/no takeoffs match/i)).toBeNull()
