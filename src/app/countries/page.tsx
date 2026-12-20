@@ -3,6 +3,7 @@ import { Suspense } from 'react'
 import CountryIndex from '@/features/browse-countries'
 import { getCountries } from '@/lib/flightlog/countries'
 import { getCountryCounts } from '@/lib/flightlog/country-counts'
+import { deferToRequestOnFailure } from '@/lib/prerender/defer-to-request-on-failure'
 
 export const metadata: Metadata = { title: 'Countries' }
 
@@ -18,7 +19,7 @@ export default function CountriesPage() {
 // must not take the page down: null counts make the index fall back to the plain list.
 export async function Countries() {
   const [countries, entries] = await Promise.all([
-    getCountries(),
+    deferToRequestOnFailure(getCountries()),
     getCountryCounts().catch(() => null),
   ])
   const counts = entries && { pilots: new Map(entries.pilots), clubs: new Map(entries.clubs) }
