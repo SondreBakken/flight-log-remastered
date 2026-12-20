@@ -197,7 +197,7 @@ async function setScoringLineVisibility(page: Page, visibility: 'visible' | 'non
     },
     { layerId: SCORING_LINE_LAYER_ID, value: visibility },
   )
-  if (changed) await waitForPaintIdle(page, { handle: '__flightTrackMap', tailMs: 500 })
+  await waitForPaintIdle(page, { handle: '__flightTrackMap', tailMs: 500 })
   return changed
 }
 
