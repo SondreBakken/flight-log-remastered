@@ -310,6 +310,51 @@ describe('PilotStatistics', () => {
     expect(yearRow.children).toHaveLength(166)
   })
 
+  describe('clipping future-dated rows out of the flying-days heatmap', () => {
+    // #453: a row dated after "today" is drawn nowhere, so it must not count in the heading or
+    // stretch the heat scale (the 9-flight future day would otherwise make 3 flights lighter).
+    it('excludes a future day in the current year from the heading, year label and heat max', () => {
+      const flights: Flight[] = [
+        flight({ date: '2026-07-22', flightCount: 1 }),
+        flight({ date: '2026-07-23', flightCount: 3 }),
+        flight({ date: '2026-12-24', flightCount: 9 }),
+      ]
+      const { container } = render(<PilotStatistics flights={flights} />)
+
+      screen.getByText('Flying days (2)')
+      screen.getByRole('button', { name: '2026: 2 flying days, 4 flights' })
+      expect(container.querySelector('[title="23 Jul 2026: 3 flights"]')?.className).toContain('bg-black/70')
+      expect(container.querySelector('[title="22 Jul 2026: 1 flight"]')?.className).toContain('bg-black/20')
+    })
+
+    it('renders no heatmap when every row is future-dated, while the totals line stays unclipped', () => {
+      const flights: Flight[] = [flight({ date: '2026-12-24', flightCount: 1 })]
+      render(<PilotStatistics flights={flights} />)
+
+      expect(screen.queryByText(/^Flying days/)).toBeNull()
+      expect(screen.queryByRole('img', { name: /^\d{4}:/ })).toBeNull()
+      screen.getByText('1 flight · 0.2 h · 1 flying day')
+    })
+
+    // #502: 23:30Z on 30 Jun is 01:30 Oslo on 1 Jul (summer, +2 h).
+    it('treats a flight on the Oslo day that UTC has not reached yet as today (summer)', () => {
+      vi.setSystemTime(new Date('2026-06-30T23:30:00.000Z'))
+      render(<PilotStatistics flights={[flight({ date: '2026-07-01' })]} />)
+
+      screen.getByRole('img', { name: '2026: 1 flying day, 1 flight' })
+      screen.getByText('Flying days (1)')
+    })
+
+    // #525: 23:30Z on 31 Dec is 00:30 Oslo on 1 Jan (winter, +1 h, New Year).
+    it('treats a flight on the Oslo day that UTC has not reached yet as today (winter, New Year)', () => {
+      vi.setSystemTime(new Date('2026-12-31T23:30:00.000Z'))
+      render(<PilotStatistics flights={[flight({ date: '2027-01-01' })]} />)
+
+      screen.getByRole('img', { name: '2027: 1 flying day, 1 flight' })
+      screen.getByText('Flying days (1)')
+    })
+  })
+
   // Round 2 fix (finding D): yearsCoveredByDates used to emit only years containing a flight,
   // so the calendar jumped 2016 -> 2014 with no visible sign 2015 was ever skipped. A fully
   // fallow year in between now gets a compact one-line marker, not a full absent-cell grid

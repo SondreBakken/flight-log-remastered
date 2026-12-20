@@ -57,4 +57,30 @@ describe('FlyingDaysCalendar server render', () => {
     const yearRow = container.querySelector('[aria-label^="2026:"]')
     expect(yearRow?.children.length).toBe(74)
   })
+
+  // #523: a future-dated year must not render a phantom row that uses up an expand slot.
+  it('draws no row for a future year and keeps the oldest real year within the expand budget', () => {
+    const flightsByDate = new Map([2027, 2026, 2025, 2024, 2023, 2022].map((year) => [`${year}-01-10`, 1]))
+
+    const markup = renderToStaticMarkup(<FlyingDaysCalendar flightsByDate={flightsByDate} today="2026-08-03" />)
+    const container = document.createElement('div')
+    container.innerHTML = markup
+
+    expect(container.textContent).not.toContain('2027:')
+    expect(container.querySelector('[aria-label^="2022:"]')).not.toBeNull()
+  })
+
+  it('draws no gap rows toward a far-future typo year', () => {
+    const flightsByDate = new Map([
+      ['2026-01-10', 1],
+      ['2062-01-10', 1],
+    ])
+
+    const markup = renderToStaticMarkup(<FlyingDaysCalendar flightsByDate={flightsByDate} today="2026-08-03" />)
+    const container = document.createElement('div')
+    container.innerHTML = markup
+
+    expect(container.textContent).not.toContain('no flights')
+    expect(container.textContent).not.toContain('2062:')
+  })
 })

@@ -6,6 +6,7 @@ import {
   calendarYearLabel,
   datesInYear,
   defaultExpandedCalendarYears,
+  flyingDaysUpTo,
   pluralize,
   summarizeCalendarYear,
   summarizeCollapsedYear,
@@ -30,7 +31,10 @@ type FlyingDaysCalendarProps = {
 // No useMemo on the derived values below (reactCompiler: true in next.config.ts memoizes them
 // automatically) — and `flightsByDate` itself is a fresh Map identity from index.tsx on every
 // render regardless, so a hand-written dependency array here would never have skipped work.
-export function FlyingDaysCalendar({ flightsByDate, today }: FlyingDaysCalendarProps) {
+export function FlyingDaysCalendar({ flightsByDate: allFlightsByDate, today }: FlyingDaysCalendarProps) {
+  // Clipped once so a future-dated row cannot stretch the heat scale, add a phantom year or
+  // fill the span up to it with "no flights" gap rows.
+  const flightsByDate = flyingDaysUpTo(allFlightsByDate, today)
   const max = [...flightsByDate.values()].reduce((highest, count) => Math.max(highest, count), 0)
   const yearsWithData = yearsWithFlyingDays(flightsByDate.keys())
   const orderedYears = yearsInRange(yearsWithData)
