@@ -37,6 +37,16 @@ describe('redactQueryError', () => {
     expect(inspect(redacted, { depth: null })).not.toContain('secret-2')
   })
 
+  it('takes the message of the innermost cause in a deeper chain', () => {
+    const chain = new Error('outer params: secret-4', { cause: new Error('middle params: secret-4', { cause: new Error('inner') }) })
+
+    expect(redactQueryError(chain).message).toBe('inner')
+  })
+
+  it.each([null, undefined])('uses a fixed message for a thrown %s', (thrown) => {
+    expect(redactQueryError(thrown).message).toBe('database query failed')
+  })
+
   it('uses a fixed message for a non-Error value', () => {
     const redacted = redactQueryError('params: secret-3')
 
