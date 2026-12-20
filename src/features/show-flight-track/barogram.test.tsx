@@ -41,22 +41,11 @@ function pressKeys(hoveredIndex: number, keys: string[], points = HUNDRED_POINTS
 
 describe('Barogram keyboard (WAI-ARIA slider)', () => {
   it('increases with ArrowUp and PageUp', () => {
-    const spy = vi.fn()
-    render(<Barogram points={HUNDRED_POINTS} hoveredIndex={5} onHoverIndex={spy} />)
-    const slider = screen.getByRole('slider')
-    fireEvent.keyDown(slider, { key: 'ArrowUp' })
-    fireEvent.keyDown(slider, { key: 'PageUp' })
-
-    expect(spy.mock.calls).toEqual([[6], [25]])
+    expect(pressKeys(5, ['ArrowUp', 'PageUp'])).toEqual([[6], [25]])
   })
 
   it('decreases with ArrowDown, ArrowLeft and PageDown, and ArrowRight increases', () => {
-    const spy = vi.fn()
-    render(<Barogram points={HUNDRED_POINTS} hoveredIndex={50} onHoverIndex={spy} />)
-    const slider = screen.getByRole('slider')
-    for (const key of ['ArrowDown', 'ArrowLeft', 'PageDown', 'ArrowRight']) fireEvent.keyDown(slider, { key })
-
-    expect(spy.mock.calls).toEqual([[49], [49], [30], [51]])
+    expect(pressKeys(50, ['ArrowDown', 'ArrowLeft', 'PageDown', 'ArrowRight'])).toEqual([[49], [49], [30], [51]])
   })
 
   it('clamps the coarse step at both ends', () => {
@@ -116,8 +105,8 @@ describe('Barogram hovered point dropped by downsampling', () => {
     expect(dropped).toBeGreaterThan(-1)
 
     render(<Barogram points={longTrack} hoveredIndex={dropped} onHoverIndex={NO_HOVER} />)
-    const drawnSeconds = Number(screen.getByTestId('barogram-hover-indicator').getAttribute('data-seconds'))
-    expect(Math.abs(drawnSeconds - longTrack[dropped].secondsFromStart)).toBeLessThanOrEqual(100)
+    expect(dropped).toBe(1)
+    expect(screen.getByTestId('barogram-hover-indicator').getAttribute('data-index')).toBe('0')
   })
 })
 
