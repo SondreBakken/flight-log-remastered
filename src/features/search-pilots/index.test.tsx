@@ -8,7 +8,19 @@ describe('SearchPilots', () => {
 
     expect(screen.queryByText(/type at least/i)).toBeNull()
     expect(screen.queryByText(/no pilots match/i)).toBeNull()
+    expect(screen.queryByText(/shorten your search/i)).toBeNull()
     expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it.each([
+    ['over MAX_QUERY_LENGTH', 'x'.repeat(101)],
+    ['too short and too long at once (too long wins)', '%'.repeat(101)],
+    ['padded with whitespace around an over-long query', `  ${'x'.repeat(101)}  `],
+  ])('shows the too-long message, not the min-length prompt, for a query %s', (_label, query) => {
+    render(<SearchPilots query={query} minLength={3} results={null} isSignedIn={false} followedPilotIds={[]} />)
+
+    expect(screen.queryByText(/type at least/i)).toBeNull()
+    expect(screen.getByText(/shorten your search/i).textContent).toBe('Shorten your search to at most 100 characters.')
   })
 
   // #241: an exact textContent match, not just a regex substring — a regex still passes even if

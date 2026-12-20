@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
 
 // pilot-search.ts imports 'server-only' directly, which throws on plain import outside a
 // react-server bundling context — mock it so importActual below (needed to keep the real
-// isValidSearchQuery/MIN_SIGNIFICANT_QUERY_LENGTH, only stubbing searchPilots itself) doesn't
+// isValidSearchQuery/findSearchQueryRejection/MIN_SIGNIFICANT_QUERY_LENGTH, only stubbing searchPilots itself) doesn't
 // trip that guard. Same shape as countries/[countryId]/page.test.tsx's mocking of
 // getClubs/getCountries, one level deeper because this route also exercises the real guard.
 vi.mock('server-only', () => ({}))
@@ -63,5 +64,23 @@ describe('Search route guard', () => {
     await expect(Search({ searchParams: Promise.resolve({ q: 'viljar' }) })).rejects.toMatchObject({
       digest: 'NEXT_REDIRECT;replace;/pilots/11348;307;',
     })
+  })
+})
+
+describe('Search route rejection messages', () => {
+  it('shows the too-long message for a query over 100 characters, without calling searchPilots', async () => {
+    mockedSearchPilots.mockClear()
+    render(await Search({ searchParams: Promise.resolve({ q: 'x'.repeat(101) }) }))
+
+    expect(mockedSearchPilots).not.toHaveBeenCalled()
+    screen.getByText('Shorten your search to at most 100 characters.')
+    expect(screen.queryByText(/type at least/i)).toBeNull()
+  })
+
+  it('still shows the min-length prompt for a too-short query', async () => {
+    render(await Search({ searchParams: Promise.resolve({ q: 'ab' }) }))
+
+    screen.getByText(/type at least/i)
+    expect(screen.queryByText(/shorten your search/i)).toBeNull()
   })
 })

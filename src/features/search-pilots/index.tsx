@@ -1,12 +1,13 @@
 import Link from 'next/link'
 import { FollowButton } from '@/components/follow-button'
 import { EmptyState } from '@/components/empty-state'
+import { findSearchQueryRejection, MAX_QUERY_LENGTH } from '@/lib/flightlog/pilot-search'
 import type { PilotId, PilotSearchResult } from '@/lib/flightlog/types'
 
 type SearchPilotsProps = {
   query: string
   minLength: number
-  // null means "not searched" — either no query yet, or one still below minLength — distinct
+  // null means "not searched" — no query yet, one still below minLength, or one over MAX_QUERY_LENGTH — distinct
   // from a real zero-match search, which is `[]`. The page decides which this is (see
   // pilots/search/page.tsx) by checking isValidSearchQuery before ever calling searchPilots.
   results: PilotSearchResult[] | null
@@ -77,6 +78,14 @@ function SearchStatus({
   if (query.trim() === '') return null
 
   if (results === null) {
+    if (findSearchQueryRejection(query) === 'too-long') {
+      return (
+        <p className="text-sm opacity-70">
+          Shorten your search to at most {MAX_QUERY_LENGTH}{' '}characters.
+        </p>
+      )
+    }
+
     // #241: an explicit {' '} between {minLength} and "letters" below — SWC's JSX transform (the
     // live app's own bundler) drops the plain space that sat there in source, even though it was
     // on the same line as both neighbours; esbuild (vitest's bundler) does not, which is why that

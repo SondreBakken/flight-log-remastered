@@ -29,7 +29,7 @@ export async function Search({ searchParams }: { searchParams: SearchPageParams 
 
   // isValidSearchQuery gates the call itself, not just what searchPilots does with a bad
   // query internally (it also guards itself — see its own doc comment) — that's what lets
-  // `results` stay `null` here for "too short to search", distinct from `[]` for "searched,
+  // `results` stay `null` here for "rejected (too short or too long)", distinct from `[]` for "searched,
   // zero matches", which SearchPilots renders as two different messages.
   if (!isValidSearchQuery(query)) {
     const { isSignedIn, followedPilotIds } = await resolveFollowButtonState([])

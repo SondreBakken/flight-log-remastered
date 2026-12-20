@@ -14,6 +14,7 @@ vi.mock('./parse-pilot-search', () => ({ parsePilotSearch: vi.fn() }))
 import { postFlightlogText } from './http'
 import { parsePilotSearch } from './parse-pilot-search'
 import {
+  findSearchQueryRejection,
   isValidSearchQuery,
   MAX_QUERY_LENGTH,
   MIN_SIGNIFICANT_QUERY_LENGTH,
@@ -22,6 +23,22 @@ import {
 
 const mockedPost = vi.mocked(postFlightlogText)
 const mockedParse = vi.mocked(parsePilotSearch)
+
+describe('findSearchQueryRejection', () => {
+  it.each([
+    ['', 'too-short'],
+    ['ab', 'too-short'],
+    ['n%d%e', 'too-short'],
+    ['%%%', 'too-short'],
+    ['abc', null],
+    ['H_nden', null],
+    ['a'.repeat(MAX_QUERY_LENGTH), null],
+    ['a'.repeat(MAX_QUERY_LENGTH + 1), 'too-long'],
+    ['%'.repeat(MAX_QUERY_LENGTH + 1), 'too-long'], // too short as well, too long wins
+  ])('gives the rejection reason for %j: %s', (query, expected) => {
+    expect(findSearchQueryRejection(query)).toBe(expected)
+  })
+})
 
 describe('isValidSearchQuery', () => {
   it.each([

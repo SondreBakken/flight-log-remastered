@@ -63,9 +63,19 @@ function significantLength(query: string): number {
   return Math.max(...runs)
 }
 
-export function isValidSearchQuery(query: string): boolean {
+export type SearchQueryRejection = 'too-short' | 'too-long'
+
+// Length is checked first: a query that is both over-long and all wildcards is told to shorten,
+// since that is the first problem the user has to fix.
+export function findSearchQueryRejection(query: string): SearchQueryRejection | null {
   const trimmed = query.trim()
-  return trimmed.length <= MAX_QUERY_LENGTH && significantLength(trimmed) >= MIN_SIGNIFICANT_QUERY_LENGTH
+  if (trimmed.length > MAX_QUERY_LENGTH) return 'too-long'
+  if (significantLength(trimmed) < MIN_SIGNIFICANT_QUERY_LENGTH) return 'too-short'
+  return null
+}
+
+export function isValidSearchQuery(query: string): boolean {
+  return findSearchQueryRejection(query) === null
 }
 
 function buildSearchBody(query: string): string {
@@ -104,7 +114,7 @@ export async function searchPilots(query: string): Promise<PilotSearchOutcome> {
 
   // The hard gate against a full-table-scan query — see MIN_SIGNIFICANT_QUERY_LENGTH's doc
   // comment. The page also checks isValidSearchQuery before calling this at all (so it can
-  // show a distinct "type more" message instead of a silent empty state), but the check that
+  // show a reason-specific message instead of a silent empty state), but the check that
   // actually matters is this one: it is the last thing standing between a caller and the
   // network call below.
   if (!isValidSearchQuery(trimmedQuery)) return { kind: 'results', results: [] }
