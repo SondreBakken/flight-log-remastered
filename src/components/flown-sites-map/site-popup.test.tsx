@@ -105,4 +105,12 @@ describe('FlownSitesMap site popup', () => {
 
     expect(popupContent().textContent).toBe('Bismo1 flight')
   })
+
+  it('opens no popup when no site is under the click', () => {
+    renderedFeatures = []
+
+    clickSiteAt(8.5)
+
+    expect(Popup).not.toHaveBeenCalled()
+  })
 })
