@@ -6,7 +6,6 @@ import { getClubs } from '@/lib/flightlog/clubs'
 import { countryNameFor, getCountries } from '@/lib/flightlog/countries'
 import { parseCanonicalCountryId } from '@/lib/flightlog/country-id'
 import { CURATED_CLUB_COUNTRY_IDS } from '@/lib/flightlog/curated-countries'
-import { deferToRequestOnFailure } from '@/lib/prerender/defer-to-request-on-failure'
 
 type CountryParams = Promise<{ countryId: string }>
 
@@ -62,9 +61,7 @@ export default function CountryPage({ params }: { params: CountryParams }) {
 export async function Clubs({ params }: { params: CountryParams }) {
   const id = await parseCountryParams(params)
 
-  const [countries, clubs] = await deferToRequestOnFailure(
-    Promise.all([getCountries(), getClubs(id)]),
-  )
+  const [countries, clubs] = await Promise.all([getCountries(), getClubs(id)])
   // country_id values that are syntactically valid but do not exist (or exist but have
   // no clubs) are not distinguishable from "real country, zero clubs" on this endpoint —
   // both return 200 with an empty results table (confirmed live against Bouvet Island).

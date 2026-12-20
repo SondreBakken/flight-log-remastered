@@ -111,17 +111,20 @@ The plainest response on the site — no page shell, no nav, no honeypot, no lin
 with no dynamic APIs in the tree above it, so `next build` prerenders it as fully static output
 (confirmed: `pnpm run build` marks the route `○ (Static)`). That means this specific `rqtid=9`
 request is made *at build time*, not at request time. A flightlog.org outage, timeout or WAF block
-during a build does not fail the build: the page wraps the call in `deferToRequestOnFailure`
-(`src/lib/prerender/defer-to-request-on-failure.ts`), which calls `connection()` and so postpones
-that Suspense boundary to request time. The route then renders at request time and surfaces any
-error there as it would for a user hitting it while the site is down.
+during a build does not fail the build. Next fails the export on any error thrown inside a
+`'use cache'` fill, so `getCountries`, `getCountryCounts`, `getClubs` and `getRegions` catch the
+failure inside the cache scope (`settleForCache`, `src/lib/flightlog/cached-outcome.ts`), cache
+it for seconds only, and rethrow it outside the cache. A short-lived entry is left out of the
+prerender, so the Suspense boundary becomes a request-time hole; at request time the rethrown
+error surfaces as it would for a user hitting the page while the site is down.
 
 `/countries/[countryId]` (`a=25`, clubs) is a Partial Prerender, but as of #40 its
 `generateStaticParams` fully resolves a curated set of ids (currently just `country_id=160`,
 Norway — see `CURATED_CLUB_COUNTRIES` in `src/lib/flightlog/curated-countries.ts`) at build time
 too. For each curated id, both the `a=25` clubs request and its own `rqtid=9` country-name lookup
 run during `next build`; a failure there defers to request time exactly as `/countries` above
-does (as does `/countries/[countryId]/takeoffs`, via `TakeoffsDirectoryLoader`). Only an
+does (as does `/countries/[countryId]/takeoffs`, whose fetch sits in `TakeoffsDirectoryLoader`
+under its own Suspense boundary). Only an
 *uncurated* id keeps the original per-request PPR hole, resolved on first request. Metadata
 (`generateMetadata`) cannot defer, so it falls back to the `Country <id>` name when the country
 list fails.

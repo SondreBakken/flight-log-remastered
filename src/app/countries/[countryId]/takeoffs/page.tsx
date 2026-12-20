@@ -5,7 +5,6 @@ import TakeoffDirectory from '@/features/browse-country-takeoffs'
 import { CURATED_TAKEOFF_COUNTRY_IDS, parseCuratedCountryId } from '@/lib/flightlog/curated-countries'
 import { countryNameFor, getCountries } from '@/lib/flightlog/countries'
 import { getRegions } from '@/lib/flightlog/regions'
-import { deferToRequestOnFailure } from '@/lib/prerender/defer-to-request-on-failure'
 
 type TakeoffsParams = Promise<{ countryId: string }>
 
@@ -60,8 +59,8 @@ async function parseTakeoffsParams(params: TakeoffsParams): Promise<number> {
 // client-side, on first render (see its own readWindFilterFromUrl).
 //
 // The Suspense boundary below exists for a different reason: when the build-time flightlog.org
-// fetch fails, TakeoffsDirectoryLoader defers (see deferToRequestOnFailure) and only this
-// boundary becomes a request-time hole. With the fetch resolving, the page is still a plain,
+// fetch fails (getCountries/getRegions then cache the failure for seconds only, see
+// settleForCache), only this boundary becomes a request-time hole. With the fetch resolving, the page is still a plain,
 // build-time-prerenderable static route for the curated set above. The id parse and its
 // notFound() stay outside the boundary so an uncurated id still answers 404.
 export default async function TakeoffsPage({ params }: { params: TakeoffsParams }) {
@@ -76,9 +75,7 @@ export default async function TakeoffsPage({ params }: { params: TakeoffsParams 
 
 // Exported so the fetch and its deferral can be exercised directly in page.test.tsx.
 export async function TakeoffsDirectoryLoader({ countryId }: { countryId: number }) {
-  const [countries, regions] = await deferToRequestOnFailure(
-    Promise.all([getCountries(), getRegions(countryId)]),
-  )
+  const [countries, regions] = await Promise.all([getCountries(), getRegions(countryId)])
   const countryName = countryNameFor(countries, countryId)
   const regionOptions = regions.map((region) => ({ regionId: region.regionId, name: region.name }))
 

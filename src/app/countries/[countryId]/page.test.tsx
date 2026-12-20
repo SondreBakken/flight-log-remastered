@@ -1,10 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 // The real fetchers import 'server-only', which throws on plain import outside a
 // react-server bundling context — mocking the whole module (hoisted above these imports
 // by Vitest) means that code never runs, so this test never touches the network.
-const mockConnection = vi.hoisted(() => vi.fn())
-vi.mock('next/server', () => ({ connection: mockConnection }))
 vi.mock('@/lib/flightlog/clubs', () => ({ getClubs: vi.fn() }))
 vi.mock('@/lib/flightlog/countries', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/flightlog/countries')>()),
@@ -33,20 +31,6 @@ import { Clubs, generateMetadata, generateStaticParams } from './page'
 
 const mockedGetClubs = vi.mocked(getClubs)
 const mockedGetCountries = vi.mocked(getCountries)
-
-const NORWAY_AND_SWEDEN = [
-  { countryId: 160, name: 'Norway' },
-  { countryId: 203, name: 'Sweden' },
-]
-const CLUB = { clubId: 32, name: 'Jetta Luftsportsklubb', memberCount: 18 }
-const NEVER = () => new Promise<never>(() => {})
-const STILL_PENDING = Symbol('still pending')
-const settleWithin = (promise: Promise<unknown>) =>
-  Promise.race([promise.catch((error: unknown) => error), new Promise((resolve) => setTimeout(() => resolve(STILL_PENDING), 0))])
-
-beforeEach(() => {
-  mockConnection.mockReset()
-})
 
 describe('generateStaticParams', () => {
   it('returns exactly the curated CLUB country ids, as canonical decimal strings — not CURATED_TAKEOFF_COUNTRY_IDS, which this mock deliberately leaves undefined', async () => {
@@ -103,51 +87,6 @@ describe('Clubs route guard', () => {
       expect(element.props.clubs).toEqual([{ clubId: 32, name: 'Jetta Luftsportsklubb', memberCount: 18 }])
     },
   )
-})
-
-describe('Clubs upstream failure', () => {
-  const params = Promise.resolve({ countryId: '160' })
-  const failures = [
-    ['getClubs', () => {
-      mockedGetCountries.mockResolvedValue(NORWAY_AND_SWEDEN)
-      const error = new RequestGateTimeoutError(8000)
-      mockedGetClubs.mockRejectedValue(error)
-      return error
-    }],
-    ['getCountries', () => {
-      mockedGetClubs.mockResolvedValue([CLUB])
-      const error = new RequestGateTimeoutError(8000)
-      mockedGetCountries.mockRejectedValue(error)
-      return error
-    }],
-  ] as const
-
-  it.each(failures)('stays pending and defers to request time while prerendering when %s times out', async (_name, fail) => {
-    fail()
-    mockConnection.mockImplementation(NEVER)
-
-    expect(await settleWithin(Clubs({ params }))).toBe(STILL_PENDING)
-    expect(mockConnection).toHaveBeenCalledTimes(1)
-  })
-
-  it.each(failures)('rejects with the same error at request time when %s times out', async (_name, fail) => {
-    const error = fail()
-    mockConnection.mockResolvedValue(undefined)
-
-    await expect(Clubs({ params })).rejects.toBe(error)
-  })
-
-  it('serves data at request time once the fetchers resolve again', async () => {
-    mockedGetCountries.mockResolvedValue(NORWAY_AND_SWEDEN)
-    mockedGetClubs.mockResolvedValue([CLUB])
-    mockConnection.mockResolvedValue(undefined)
-
-    const element = await Clubs({ params })
-
-    expect(element.props.countryName).toBe('Norway')
-    expect(element.props.clubs).toEqual([CLUB])
-    expect(mockConnection).not.toHaveBeenCalled()
-  })
 })
 
 describe('generateMetadata', () => {
