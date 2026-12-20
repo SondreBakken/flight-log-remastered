@@ -1,5 +1,5 @@
 import { Activity } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MapLibreMap } from 'maplibre-gl'
 import type { ScoringGeometryKind, Track, TrackPoint } from '@/lib/flightlog/types'
@@ -21,6 +21,7 @@ vi.mock('maplibre-gl', async (importOriginal) => {
       Object.assign(this, {
         setLngLat: vi.fn().mockReturnThis(),
         addTo: vi.fn().mockReturnThis(),
+        remove: vi.fn(),
         getElement: vi.fn(() => document.createElement('div')),
       })
     }),
@@ -152,5 +153,94 @@ describe('TrackHoverView when the data is refreshed', () => {
 
     rerender(inActivity('visible'))
     expect(vi.mocked(MapLibreMap)).toHaveBeenCalledTimes(2)
+  })
+})
+
+// A map whose source and layer calls are stateful, so a removal is observable, and whose
+// `isStyleLoaded` answers false forever: the state MapLibre reports while tiles are loading.
+function makeLoadableMapConstruction(): void {
+  vi.mocked(MapLibreMap).mockImplementation(function LoadableMap(this: object) {
+    const sources = new Set<string>()
+    const layers = new Set<string>()
+    Object.assign(this, {
+      addControl: vi.fn(),
+      on: vi.fn(),
+      once: vi.fn(),
+      off: vi.fn(),
+      remove: vi.fn(),
+      isStyleLoaded: vi.fn(() => false),
+      project: vi.fn(() => ({ x: 0, y: 0 })),
+      getCanvas: vi.fn(() => ({ style: {} })),
+      addSource: vi.fn((id: string) => void sources.add(id)),
+      removeSource: vi.fn((id: string) => void sources.delete(id)),
+      getSource: vi.fn((id: string) => (sources.has(id) ? {} : undefined)),
+      addLayer: vi.fn((layer: { id: string }) => void layers.add(layer.id)),
+      removeLayer: vi.fn((id: string) => void layers.delete(id)),
+      getLayer: vi.fn((id: string) => (layers.has(id) ? {} : undefined)),
+    })
+  } as unknown as typeof MapLibreMap)
+}
+
+type LoadableMap = { once: Mock; addSource: Mock; removeSource: Mock; removeLayer: Mock }
+
+function loadableMaps(): LoadableMap[] {
+  return vi.mocked(MapLibreMap).mock.instances as unknown as LoadableMap[]
+}
+
+function fireStyleLoad(map: LoadableMap): void {
+  for (const [event, handler] of map.once.mock.calls) {
+    if (event === 'style.load') handler()
+  }
+}
+
+function scoringAddSourceCalls(map: LoadableMap) {
+  return map.addSource.mock.calls.filter(([id]) => id === 'scoring-overlay')
+}
+
+describe('TrackHoverView scoring overlay and the map style', () => {
+  const OPEN_DISTANCE: Track['scoring'] = {
+    ...NO_SCORING,
+    distance_open: { shape: 'line', kind: 'distance_open', name: 'Open distance', distanceKm: 12, turnpointIndices: [0, 1, 2] },
+  }
+
+  it('switches the overlay while sources are still loading', () => {
+    makeLoadableMapConstruction()
+    const scoring: Track['scoring'] = {
+      ...OPEN_DISTANCE,
+      distance_out_and_return: {
+        shape: 'line',
+        kind: 'distance_out_and_return',
+        name: 'Out and return',
+        distanceKm: 5,
+        turnpointIndices: [0, 2],
+      },
+    }
+    render(<TrackHoverView points={POINTS} scoring={scoring} />)
+    const map = loadableMaps()[0]!
+    fireStyleLoad(map)
+
+    fireEvent.change(screen.getByLabelText('Scoring overlay'), { target: { value: 'distance_out_and_return' } })
+
+    const calls = scoringAddSourceCalls(map)
+    expect(calls).toHaveLength(2)
+    expect(calls[1]![1].data).toEqual({
+      type: 'FeatureCollection',
+      features: [{ type: 'Feature', geometry: { type: 'LineString', coordinates: [[8, 46], [8, 46.12]] }, properties: {} }],
+    })
+    expect(map.removeLayer.mock.calls.filter(([id]) => id === 'scoring-overlay-line')).toHaveLength(1)
+    expect(map.removeSource.mock.calls.filter(([id]) => id === 'scoring-overlay')).toHaveLength(1)
+  })
+
+  it("waits for the rebuilt map's style before drawing the overlay", () => {
+    makeLoadableMapConstruction()
+    const { rerender } = render(<TrackHoverView points={POINTS} scoring={OPEN_DISTANCE} />)
+    fireStyleLoad(loadableMaps()[0]!)
+
+    rerender(<TrackHoverView points={[...POINTS, point(180, 1700)]} scoring={OPEN_DISTANCE} />)
+
+    const rebuilt = loadableMaps()[1]!
+    expect(scoringAddSourceCalls(rebuilt)).toHaveLength(0)
+    fireStyleLoad(rebuilt)
+    expect(scoringAddSourceCalls(rebuilt)).toHaveLength(1)
   })
 })

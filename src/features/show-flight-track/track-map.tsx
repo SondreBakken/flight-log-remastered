@@ -130,6 +130,7 @@ export function TrackMap({
   const mapRef = useRef<MapLibreMap | null>(null)
   const hoverMarkerRef = useRef<Marker | null>(null)
   const turnpointMarkersRef = useRef<Marker[]>([])
+  const styleLoadedRef = useRef(false)
   // A server refresh (a posted comment) delivers equal data in new references. Keyed on those,
   // the effects below would rebuild the map and lose the user's zoom.
   const points = useContentStable(pointsProp)
@@ -216,8 +217,12 @@ export function TrackMap({
 
     // An inline style needs no fetch, so it can finish loading before this effect
     // subscribes. Waiting only on the event would silently never add the track.
-    if (map.isStyleLoaded()) addTrackLayer()
-    else map.once('style.load', addTrackLayer)
+    const onStyleLoaded = () => {
+      styleLoadedRef.current = true
+      addTrackLayer()
+    }
+    if (map.isStyleLoaded()) onStyleLoaded()
+    else map.once('style.load', onStyleLoaded)
 
     new Marker({ color: '#16a34a' }).setLngLat(toLngLat(points[0])).addTo(map)
     new Marker({ color: '#dc2626' }).setLngLat(toLngLat(points[points.length - 1])).addTo(map)
@@ -233,6 +238,7 @@ export function TrackMap({
     return () => {
       map.remove()
       mapRef.current = null
+      styleLoadedRef.current = false
       hoverMarkerRef.current = null
       if (window.__flightTrackMap === map) {
         window.__flightTrackMap = undefined
@@ -336,7 +342,11 @@ export function TrackMap({
       syncTurnpointGroups()
     }
 
-    if (map.isStyleLoaded()) syncScoringOverlay()
+    // Not map.isStyleLoaded(): that is false whenever any source or tile is still loading, and a
+    // re-run on an already-loaded style would then wait for a `style.load` that never fires again.
+    // The creation effect's `style.load` listener registers first, so it sets the flag before this
+    // run's listener fires.
+    if (styleLoadedRef.current) syncScoringOverlay()
     else map.once('style.load', syncScoringOverlay)
 
     // Pixel distance between two fixed geo points is NOT pan-invariant once pitch is in play:
