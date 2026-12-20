@@ -65,7 +65,7 @@ function altitudesOf(points: TrackPoint[]): number[] {
   const flight = syntheticFlight(REAL_FIXTURE_POINT_COUNT)
   const sampled = downsampleByMinMax(flight, 400)
   assert.ok(sampled.length < flight.length, 'downsampled series must be smaller than the input')
-  // bucketCount = floor(maxPoints / 2) buckets, at most 2 points each: the real
+  // bucketCount = floor((maxPoints - 2) / 2) buckets, at most 2 points each, plus the 2 pinned end points: the real
   // contract is `<= maxPoints`, not some looser multiple of it. A budget-doubling bug
   // (e.g. using maxPoints directly as the bucket count) must fail this.
   assert.ok(
@@ -124,8 +124,10 @@ function altitudesOf(points: TrackPoint[]): number[] {
 {
   // Strictly increasing altitude makes every bucket's min its first point and its max
   // its last, so the extremes selected per bucket are pinned to specific indices. With
-  // pointCount=25 and maxPoints=21, bucketCount is 10 and bucketSize is 2.5, which
-  // splits into a mix of size-2 and size-3 buckets. A bucket-end off-by-one
+  // pointCount=25 and maxPoints=21, bucketCount is 9 (two slots go to the pinned
+  // end points) and bucketSize is 25/9, which splits into buckets of sizes
+  // 2,3,3,3,2,3,3,3,3. Indices 0 and 24 are already bucket extremes, so the pins add
+  // no duplicates. A bucket-end off-by-one
   // (`Math.floor((i+1)*bucketSize) - 1`) shrinks every non-final bucket by one index,
   // collapsing the size-2 buckets from a min/max pair down to a single point and
   // silently losing the dropped index from every bucket entirely. A range assertion on
@@ -137,9 +139,19 @@ function altitudesOf(points: TrackPoint[]): number[] {
   const sampled = downsampleByMinMax(flight, maxPoints)
   assert.equal(
     sampled.length,
-    20,
+    18,
     'every bucket must contribute its full min/max pair; a dropped last index changes this count',
   )
+}
+
+// --- end points are pinned: neither extreme of its bucket, both still survive ---
+{
+  const flight = Array.from({ length: 1000 }, (_, i) => point(i, [1000, 990, 1010][i % 3]))
+  const sampled = downsampleByMinMax(flight, 400)
+  assert.equal(sampled[0], flight[0], 'the first point must survive as the first sample')
+  assert.equal(sampled[sampled.length - 1], flight[999], 'the last point must survive as the last sample')
+  assert.ok(sampled.length <= 400, 'pinning the end points must stay within the maxPoints budget')
+  assert.equal(new Set(sampled).size, sampled.length, 'no point may be sampled twice')
 }
 
 // --- y axis is pinned: higher altitude must map to a smaller y (SVG y grows downward) ---

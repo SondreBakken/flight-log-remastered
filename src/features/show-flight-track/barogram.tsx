@@ -14,6 +14,7 @@ import {
   downsampleByMinMax,
   evenlySpacedValues,
   formatElapsed,
+  formatTimeTickLabels,
   xToSecondsFromStart,
 } from './barogram-math'
 import { formatAltitude } from './format-altitude'
@@ -262,9 +263,10 @@ function AltitudeLabels({ ticks, scale }: { ticks: number[]; scale: AltitudeScal
 }
 
 function TimeLabels({ ticks, scale }: { ticks: number[]; scale: AltitudeScale }) {
+  const labels = formatTimeTickLabels(ticks)
   return (
     <>
-      {ticks.map((seconds) => (
+      {ticks.map((seconds, index) => (
         <span
           key={seconds}
           className="absolute -translate-x-1/2 text-[11px] tabular-nums opacity-70"
@@ -273,7 +275,7 @@ function TimeLabels({ ticks, scale }: { ticks: number[]; scale: AltitudeScale })
             left: `${(scale.x(seconds) / scale.bounds.width) * 100}%`,
           }}
         >
-          {formatElapsed(seconds)}
+          {labels[index]}
         </span>
       ))}
     </>

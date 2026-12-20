@@ -54,20 +54,26 @@ function minMaxInRange(points: TrackPoint[], [start, end]: [number, number]): Tr
 
 /**
  * Min/max-per-bucket downsampling: split the series into evenly sized buckets and keep
- * only the highest and lowest point of each. Chosen over naive every-Nth-point sampling
+ * the highest and lowest point of each, plus the first and last point of the series
+ * (two of the maxPoints slots). Chosen over naive every-Nth-point sampling
  * because a bucket's max/min is exactly the series max/min wherever that extreme falls,
  * so climbs and the flight ceiling always survive, and it needs no per-point scoring
  * pass (unlike largest-triangle-three-buckets), which fits a single altitude trace fine.
  *
  * This guarantee is why the chart's y-axis extremes can be read straight off the
  * downsampled array (see createAltitudeScale below) instead of the original points:
- * the series max/min is always one of the surviving points.
+ * the series max/min is always one of the surviving points. The pinned end points give
+ * the same guarantee for the time extent: a logger that keeps recording at one altitude
+ * after landing would otherwise lose the landing point to a flat bucket's single sample.
  */
 export function downsampleByMinMax(points: TrackPoint[], maxPoints: number): TrackPoint[] {
   if (points.length <= maxPoints) return points
 
-  const bucketCount = Math.max(1, Math.floor(maxPoints / 2))
-  return bucketRanges(points.length, bucketCount).flatMap((range) => minMaxInRange(points, range))
+  const bucketCount = Math.max(1, Math.floor((maxPoints - 2) / 2))
+  const sampled = bucketRanges(points.length, bucketCount).flatMap((range) => minMaxInRange(points, range))
+  const first = points[0]
+  const last = points[points.length - 1]
+  return [...(sampled.includes(first) ? [] : [first]), ...sampled, ...(sampled.includes(last) ? [] : [last])]
 }
 
 export function altitudeExtent(points: TrackPoint[]): { min: number; max: number } {
@@ -147,6 +153,19 @@ export function formatElapsed(seconds: number): string {
   const hours = Math.floor(totalMinutes / 60)
   const minutes = totalMinutes % 60
   return hours > 0 ? `${hours}h${String(minutes).padStart(2, '0')}` : `${minutes}m`
+}
+
+const SECONDS_PER_MINUTE = 60
+
+// Labels for evenly spaced time ticks. Minute rounding makes ticks under a minute apart
+// collide (0m, 1m, 1m, 2m), so a short flight switches to seconds resolution.
+export function formatTimeTickLabels(ticks: number[]): string[] {
+  const step = ticks.length > 1 ? ticks[1] - ticks[0] : SECONDS_PER_MINUTE
+  if (step >= SECONDS_PER_MINUTE) return ticks.map(formatElapsed)
+  return ticks.map((tick) => {
+    const seconds = Math.round(tick)
+    return `${Math.floor(seconds / SECONDS_PER_MINUTE)}m${String(seconds % SECONDS_PER_MINUTE).padStart(2, '0')}s`
+  })
 }
 
 // Folds the figures a sighted user reads off the axes into the chart's accessible name,
