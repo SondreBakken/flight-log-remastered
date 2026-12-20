@@ -1,6 +1,7 @@
 import { totalFlightCount } from '@/lib/flightlog/flight-count'
 import { formatHours } from '@/lib/flightlog/format-flight'
 import type { Flight } from '@/lib/flightlog/types'
+import { todayInFlightlogTimezone } from '@/lib/flightlog/flightlog-today'
 import { EmptyState } from '@/components/empty-state'
 import { FlyingDaysCalendar } from './flying-days-calendar'
 import { LongestFlightsList } from './longest-flights'
@@ -8,6 +9,7 @@ import {
   breakdownByGlider,
   breakdownBySite,
   flyingDaysByDate,
+  flyingDaysUpTo,
   longestFlightByDistance,
   longestFlightByDuration,
   minutesByYear,
@@ -160,13 +162,13 @@ function LongestFlights({ flights }: { flights: Flight[] }) {
 // component (#81: an 18-year logbook otherwise streams ~6060 day-cell divs on every view). This
 // stays a server component: it only computes the two serializable inputs that component needs —
 // the compact date→count map, and "today" as a plain string so both sides agree on it without
-// either calling `new Date()` (see datesInYear's own comment for why that matters).
+// either calling `new Date()` (see datesInYear's own comment for why that matters). "Today" is the
+// Oslo date, the zone flightlog.org's dates are written in.
 function FlyingDaysHeatmap({ flights }: { flights: Flight[] }) {
-  const flightsByDate = flyingDaysByDate(flights)
+  const today = todayInFlightlogTimezone()
+  const flightsByDate = flyingDaysUpTo(flyingDaysByDate(flights), today)
 
   if (flightsByDate.size === 0) return null
-
-  const today = new Date().toISOString().slice(0, 10)
 
   return (
     <div className="flex flex-col gap-3">

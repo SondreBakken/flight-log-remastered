@@ -214,12 +214,19 @@ export function summarizeCalendarYear(
   return { flyingDays, flights }
 }
 
+// Drops every date after `todayIso`. Compares the plain ISO strings: 'YYYY-MM-DD' sorts the
+// same lexicographically as chronologically. The calendar applies this once, up front, so the
+// heading, the heat max and the year list never see a not-yet-happened day.
+export function flyingDaysUpTo(
+  flightsByDate: ReadonlyMap<string, number>,
+  todayIso: string,
+): Map<string, number> {
+  return new Map([...flightsByDate].filter(([date]) => date <= todayIso))
+}
+
 // Same result as summarizeCalendarYear, without ever materializing the year's ~365 date
-// strings — a collapsed year only needs its two totals, not a day-by-day walk. Same clip as
-// datesInYear, without materializing the dates: every year is toggleable, including the
-// current one, so a not-yet-happened date under this prefix must still be excluded here.
-// `date > todayIso` works on the plain ISO strings because 'YYYY-MM-DD' sorts the same
-// lexicographically as chronologically.
+// strings — a collapsed year only needs its two totals, not a day-by-day walk. The calendar
+// already clips via flyingDaysUpTo; the `date > todayIso` check stays for direct callers.
 export function summarizeCollapsedYear(
   year: number,
   flightsByDate: ReadonlyMap<string, number>,
