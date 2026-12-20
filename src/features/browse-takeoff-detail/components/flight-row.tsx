@@ -20,9 +20,10 @@ type TakeoffFlightRowProps = {
 // `/flights/[tripId]`'s `getTrack` takes that bare number directly, so this row always has
 // somewhere to go. This row has TWO nested interactive elements in the pilot cell (the pilot
 // Link and FollowButton, which itself renders either a Link or a button) — unlike
-// feed-entry-row.tsx's single nested Link, FollowButton has no onClick prop to hook
-// stopPropagation into individually, so propagation is stopped on the wrapping div around both
-// instead. The target check in handleKeyDown generalizes the same way feed-entry-row.tsx's does.
+// feed-entry-row.tsx's single nested Link, FollowButton has no onClick prop to hook into
+// individually, so handleClick skips any click whose target sits inside an anchor or a button
+// and the blank part of the Pilot cell still navigates. The target check in handleKeyDown
+// generalizes the same way feed-entry-row.tsx's does.
 // No role="button" here (#231, same fix as #221 on feed-entry-row.tsx): ARIA prohibits
 // interactive content nested inside a button-role element, which the nested pilot link and
 // FollowButton would violate. aria-label gives screen-reader users the same "this row is
@@ -42,15 +43,16 @@ export function TakeoffFlightRow({ flight, isFollowed, isSignedIn }: TakeoffFlig
     navigateToFlight()
   }
 
-  function stopRowNavigation(event: MouseEvent<HTMLDivElement>) {
-    event.stopPropagation()
+  function handleClick(event: MouseEvent<HTMLTableRowElement>) {
+    if (isFromInteractiveElement(event.target)) return
+    navigateToFlight()
   }
 
   return (
     <tr
       aria-label="View flight details"
       className="cursor-pointer max-sm:block max-sm:py-2 border-b border-rule hover:bg-rule/30"
-      onClick={navigateToFlight}
+      onClick={handleClick}
       onKeyDown={handleKeyDown}
       tabIndex={0}
     >
@@ -59,7 +61,7 @@ export function TakeoffFlightRow({ flight, isFollowed, isSignedIn }: TakeoffFlig
       </td>
       <td className={`py-2 pr-4 text-right whitespace-nowrap tabular-nums ${STACKED_CELL}`} data-label="Time">{flight.timeOfDay ?? '—'}</td>
       <td className={`py-2 pr-4 ${STACKED_CELL}`} data-label="Pilot">
-        <div className="flex min-w-0 items-center gap-2 max-sm:flex-wrap max-sm:justify-end" onClick={stopRowNavigation}>
+        <div className="flex min-w-0 items-center gap-2 max-sm:flex-wrap max-sm:justify-end">
           <Link className="underline underline-offset-2" href={`/pilots/${flight.userId}`}>
             {flight.pilotName}
           </Link>
@@ -80,4 +82,8 @@ export function TakeoffFlightRow({ flight, isFollowed, isSignedIn }: TakeoffFlig
       </td>
     </tr>
   )
+}
+
+function isFromInteractiveElement(target: EventTarget) {
+  return target instanceof Element && target.closest('a, button') !== null
 }
