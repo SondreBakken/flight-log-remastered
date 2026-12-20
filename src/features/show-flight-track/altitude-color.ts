@@ -112,7 +112,7 @@ function solidGradient(color: string): GradientStop[] {
  *
  * The geometry itself stays at full point resolution (see track-map.tsx); only the STOP
  * SET is decimated here, via the same min/max-per-bucket downsampler the barogram uses, so
- * the highest and lowest points on the track survive to get their colour even though most
+ * the highest and lowest points on the track survive the decimation even though most
  * points in between are dropped. Only a stalled GPS fix (zero distance from its neighbour)
  * can collapse two stops onto the same fraction, and `keepStrictlyIncreasing` then drops
  * the later one.

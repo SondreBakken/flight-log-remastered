@@ -12,7 +12,8 @@ import type { TakeoffRef } from '@/lib/flightlog/types'
 type TakeoffFollowButtonProps = TakeoffRef & {
   // Resolved server-side on the detail page (see toTakeoffFollowButtonState), read from the
   // list's shared followed set in the country list. isFollowed is the source of truth;
-  // useTakeoffFollowedState lays the newest confirmed toggle for this takeoff over it until the next prop arrives.
+  // useTakeoffFollowedState lays the newest confirmed toggle for this takeoff over it until the
+  // next prop arrives.
   isFollowed: boolean
   isSignedIn: boolean
   variant?: FollowButtonVariant
