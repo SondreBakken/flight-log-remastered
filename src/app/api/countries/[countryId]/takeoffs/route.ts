@@ -54,9 +54,9 @@ export async function GET(_request: Request, { params }: RouteParams): Promise<R
     // the pattern every route since has copied): error.message embeds the scraped-from
     // upstream path (see http.ts: "flightlog.org returned 500 for /fl.html?..."), which must
     // never reach the client. Lower exposure than recent-flights — a build-time failure here
-    // fails the deploy outright, which is already accepted — but this still runs at request
-    // time whenever `use cache`'s entry has expired and needs revalidating, so it is
-    // reachable, not merely theoretical.
+    // leaves the route request-time (not in the prerender manifest) and the deploy still passes —
+    // and this runs at request time (502 on failure) whenever `use cache`'s entry has expired and
+    // needs revalidating, so it is reachable, not merely theoretical.
     console.error(`takeoffs: country ${id} failed`, error)
     return Response.json({ error: `could not load takeoffs for country ${id}` }, { status: 502, headers: { 'Cache-Control': 'no-store' } })
   }

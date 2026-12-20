@@ -17,7 +17,8 @@ export async function generateStaticParams(): Promise<{ countryId: string }[]> {
 }
 
 // Same parse and getCountries call as TakeoffsDirectoryLoader (shared 'use cache' entry). A failed
-// fetch takes the `Country <id>` fallback name: metadata cannot defer to request time.
+// fetch takes the `Country <id>` fallback name, which keeps a request-time upstream failure from
+// erroring the metadata (a build-time failure defers it to request time like the page body).
 export async function generateMetadata({ params }: { params: TakeoffsParams }): Promise<Metadata> {
   const id = await parseTakeoffsParams(params)
   return { title: `Takeoffs in ${countryNameFor(await getCountries().catch(() => []), id)}` }
@@ -73,7 +74,7 @@ export default async function TakeoffsPage({ params }: { params: TakeoffsParams 
   )
 }
 
-// Exported so the fetch and its deferral can be exercised directly in page.test.tsx.
+// Exported so the fetch can be exercised directly in page.test.tsx.
 export async function TakeoffsDirectoryLoader({ countryId }: { countryId: number }) {
   const [countries, regions] = await Promise.all([getCountries(), getRegions(countryId)])
   const countryName = countryNameFor(countries, countryId)

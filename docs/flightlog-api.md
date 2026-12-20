@@ -114,7 +114,10 @@ request is made *at build time*, not at request time. A flightlog.org outage, ti
 during a build does not fail the build. Next fails the export on any error thrown inside a
 `'use cache'` fill, so `getCountries`, `getCountryCounts`, `getClubs` and `getRegions` catch the
 failure inside the cache scope (`settleForCache`, `src/lib/flightlog/cached-outcome.ts`), cache
-it for seconds only, and rethrow it outside the cache. A short-lived entry is left out of the
+it for seconds only, and rethrow it outside the cache. The failure crosses the cache boundary as
+a plain `{ name, message }` (production replaces a serialised `Error` with a redacted one), so the
+rethrown error keeps the upstream name and message, and the original is logged inside the cache
+scope. A short-lived entry is left out of the
 prerender, so the Suspense boundary becomes a request-time hole; at request time the rethrown
 error surfaces as it would for a user hitting the page while the site is down.
 
@@ -125,9 +128,10 @@ too. For each curated id, both the `a=25` clubs request and its own `rqtid=9` co
 run during `next build`; a failure there defers to request time exactly as `/countries` above
 does (as does `/countries/[countryId]/takeoffs`, whose fetch sits in `TakeoffsDirectoryLoader`
 under its own Suspense boundary). Only an
-*uncurated* id keeps the original per-request PPR hole, resolved on first request. Metadata
-(`generateMetadata`) cannot defer, so it falls back to the `Country <id>` name when the country
-list fails.
+*uncurated* id keeps the original per-request PPR hole, resolved on first request. In `generateMetadata`, a
+build-time failure defers the same way (a short-lived `'use cache'` entry hangs during prerender),
+so no `Country <id>` title is baked into the static head; the `Country <id>` fallback only keeps
+a request-time upstream failure from erroring the metadata.
 
 ### rqtid=10 (regions in a country) and rqtid=11 (takeoffs in a country)
 
