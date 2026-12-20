@@ -23,7 +23,8 @@ classDiagram
 
 - Follow: a user follows a pilot at most once (composite key, src/lib/db/domain-schema.ts:54); following again succeeds (src/lib/follows/follow-pilot.ts:20).
 - Follow: unfollow removes only the row of the session user and that pilot (src/lib/follows/unfollow-pilot.ts:18).
-- Follow: the follower is the session user, enforced by the callers, not by the follow functions (src/components/follow-button/actions.ts:35, src/lib/follows/follow-pilot.ts:18).
+- Follow: the follower is the session user, enforced by the callers, not by the follow functions (src/components/follow-button/actions.ts:39, src/lib/follows/follow-pilot.ts:18).
+- Follow: all four follow actions reject an invalid id before any lookup or write (pilot: `isValidPilotId`, takeoff: `isValidTakeoffRef`; src/components/follow-button/actions.ts, src/lib/flightlog/types.ts).
 - Follow: a pilot's followers are visible only to a viewer whose profile links that pilot id (src/lib/follows/get-followers-for-pilot.ts:23).
 - Follow: a failed query throws instead of reading as no follows (src/lib/follows/get-followed-pilot-ids.ts:28).
 - FollowedTakeoff: a user follows a takeoff, keyed by country and takeoff id (flightlog.org numbers takeoffs per country), at most once; following again succeeds, and unfollow removes only the session user's row (`followedTakeoffs` in src/lib/db/domain-schema.ts, `followTakeoff` and `unfollowTakeoff`).

@@ -46,6 +46,7 @@ vi.mock('@/lib/follows/unfollow-takeoff', () => ({
 }))
 
 import { NAME_LOOKUP_TIMEOUT_MS } from './lookup-follow-name'
+import type { PilotId, TakeoffRef } from '@/lib/flightlog/types'
 import { followPilotAction, followTakeoffAction, unfollowPilotAction, unfollowTakeoffAction } from './actions'
 
 beforeEach(() => {
@@ -305,5 +306,68 @@ describe.each([
     expect((await call()).status).toBe('error')
 
     expect(mockRefresh).not.toHaveBeenCalled()
+  })
+})
+
+const INVALID_PILOT_IDS = [-5, 0, 1.5, NaN, '900024', null, 2 ** 53]
+const INVALID_TAKEOFF_REFS = [
+  { countryId: -1, takeoffId: 0 },
+  { countryId: 160, takeoffId: 0 },
+  { countryId: 0, takeoffId: 133 },
+  { countryId: '1&a=99', takeoffId: 1 },
+  { countryId: 160, takeoffId: 1.5 },
+  { countryId: 160 },
+  null,
+  '160:133',
+]
+
+describe.each([
+  ['followPilotAction', followPilotAction, mockFollowPilot],
+  ['unfollowPilotAction', unfollowPilotAction, mockUnfollowPilot],
+])('%s id validation', (_name, action, mockLib) => {
+  it.each(INVALID_PILOT_IDS)('rejects pilot id %j before any lookup or write', async (id) => {
+    mockGetCurrentUserId.mockResolvedValue('user-abc')
+
+    expect(await action(id as unknown as PilotId)).toEqual({ status: 'error', message: 'That pilot id is not valid.' })
+    expect(mockGetPilotLogbook).not.toHaveBeenCalled()
+    expect(mockLib).not.toHaveBeenCalled()
+    expect(mockRefresh).not.toHaveBeenCalled()
+  })
+
+  it('checks the session before the id', async () => {
+    mockGetCurrentUserId.mockResolvedValue(null)
+
+    expect(await action(-5 as PilotId)).toEqual({ status: 'error', message: 'Sign in to follow pilots.' })
+  })
+})
+
+describe.each([
+  ['followTakeoffAction', followTakeoffAction, mockFollowTakeoff],
+  ['unfollowTakeoffAction', unfollowTakeoffAction, mockUnfollowTakeoff],
+])('%s ref validation', (_name, action, mockLib) => {
+  it.each(INVALID_TAKEOFF_REFS)('rejects takeoff ref %j before any lookup or write', async (ref) => {
+    mockGetCurrentUserId.mockResolvedValue('user-abc')
+
+    expect(await action(ref as unknown as TakeoffRef)).toEqual({ status: 'error', message: 'That takeoff is not valid.' })
+    expect(mockGetTakeoffDetail).not.toHaveBeenCalled()
+    expect(mockLib).not.toHaveBeenCalled()
+    expect(mockRefresh).not.toHaveBeenCalled()
+  })
+
+  it('checks the session before the ref', async () => {
+    mockGetCurrentUserId.mockResolvedValue(null)
+
+    expect(await action(null as unknown as TakeoffRef)).toEqual({ status: 'error', message: 'Sign in to follow takeoffs.' })
+  })
+})
+
+describe('smallest valid ids', () => {
+  it('follows pilot 1 and takeoff 1:1', async () => {
+    mockGetCurrentUserId.mockResolvedValue('user-abc')
+    mockFollowPilot.mockResolvedValue({ kind: 'followed' })
+    mockFollowTakeoff.mockResolvedValue({ kind: 'followed' })
+
+    expect(await followPilotAction(1)).toEqual({ status: 'success' })
+    expect(await followTakeoffAction({ countryId: 1, takeoffId: 1 })).toEqual({ status: 'success' })
   })
 })

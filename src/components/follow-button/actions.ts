@@ -8,14 +8,18 @@ import { unfollowPilot } from '@/lib/follows/unfollow-pilot'
 import { followTakeoff } from '@/lib/follows/follow-takeoff'
 import { unfollowTakeoff } from '@/lib/follows/unfollow-takeoff'
 import { lookupPilotName, lookupTakeoffName } from './lookup-follow-name'
-import type { PilotId, TakeoffRef } from '@/lib/flightlog/types'
+import { isValidPilotId, isValidTakeoffRef, type PilotId, type TakeoffRef } from '@/lib/flightlog/types'
 
 export type FollowActionResult = { status: 'success' } | { status: 'error'; message: string }
 
 const SIGN_IN_MESSAGE = 'Sign in to follow pilots.'
+const INVALID_PILOT_MESSAGE = 'That pilot id is not valid.'
 const FOLLOW_GENERIC_ERROR_MESSAGE = 'Something went wrong following this pilot. Try again.'
 const UNFOLLOW_GENERIC_ERROR_MESSAGE = 'Something went wrong unfollowing this pilot. Try again.'
 
+// Server actions are public POST endpoints: the PilotId/TakeoffRef types do not exist at runtime,
+// so each action re-validates its id after the session check, before any lookup or write.
+//
 // Called directly from index.tsx's button (a client-side transition, not a form — see
 // comment-item.tsx's own doc comment for the same pattern), so this takes a plain argument
 // rather than FormData. isSignedIn gating in index.tsx is display-only; getCurrentUserId() here is the
@@ -34,6 +38,7 @@ const UNFOLLOW_GENERIC_ERROR_MESSAGE = 'Something went wrong unfollowing this pi
 export async function followPilotAction(pilotId: PilotId): Promise<FollowActionResult> {
   const userId = await getCurrentUserId()
   if (!userId) return { status: 'error', message: SIGN_IN_MESSAGE }
+  if (!isValidPilotId(pilotId)) return { status: 'error', message: INVALID_PILOT_MESSAGE }
 
   const name = await lookupPilotName(pilotId)
   const result = await followPilot(getDb(), { userId, pilotId, name })
@@ -46,6 +51,7 @@ export async function followPilotAction(pilotId: PilotId): Promise<FollowActionR
 export async function unfollowPilotAction(pilotId: PilotId): Promise<FollowActionResult> {
   const userId = await getCurrentUserId()
   if (!userId) return { status: 'error', message: SIGN_IN_MESSAGE }
+  if (!isValidPilotId(pilotId)) return { status: 'error', message: INVALID_PILOT_MESSAGE }
 
   const result = await unfollowPilot(getDb(), { userId, pilotId })
   if (result.kind === 'db-error') return { status: 'error', message: UNFOLLOW_GENERIC_ERROR_MESSAGE }
@@ -55,6 +61,7 @@ export async function unfollowPilotAction(pilotId: PilotId): Promise<FollowActio
 }
 
 const TAKEOFF_SIGN_IN_MESSAGE = 'Sign in to follow takeoffs.'
+const INVALID_TAKEOFF_MESSAGE = 'That takeoff is not valid.'
 const FOLLOW_TAKEOFF_ERROR_MESSAGE = 'Something went wrong following this takeoff. Try again.'
 const UNFOLLOW_TAKEOFF_ERROR_MESSAGE = 'Something went wrong unfollowing this takeoff. Try again.'
 
@@ -64,6 +71,7 @@ const UNFOLLOW_TAKEOFF_ERROR_MESSAGE = 'Something went wrong unfollowing this ta
 export async function followTakeoffAction(takeoff: TakeoffRef): Promise<FollowActionResult> {
   const userId = await getCurrentUserId()
   if (!userId) return { status: 'error', message: TAKEOFF_SIGN_IN_MESSAGE }
+  if (!isValidTakeoffRef(takeoff)) return { status: 'error', message: INVALID_TAKEOFF_MESSAGE }
 
   const name = await lookupTakeoffName(takeoff)
   const result = await followTakeoff(getDb(), {
@@ -81,6 +89,7 @@ export async function followTakeoffAction(takeoff: TakeoffRef): Promise<FollowAc
 export async function unfollowTakeoffAction(takeoff: TakeoffRef): Promise<FollowActionResult> {
   const userId = await getCurrentUserId()
   if (!userId) return { status: 'error', message: TAKEOFF_SIGN_IN_MESSAGE }
+  if (!isValidTakeoffRef(takeoff)) return { status: 'error', message: INVALID_TAKEOFF_MESSAGE }
 
   const result = await unfollowTakeoff(getDb(), { userId, countryId: takeoff.countryId, takeoffId: takeoff.takeoffId })
   if (result.kind === 'db-error') return { status: 'error', message: UNFOLLOW_TAKEOFF_ERROR_MESSAGE }

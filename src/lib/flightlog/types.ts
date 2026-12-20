@@ -15,7 +15,7 @@ export type PilotId = Pilot['userId']
 // isSafeInteger, not isInteger: values past 2^53 (e.g. from `1e308` or an over-precision
 // literal in stored JSON) still pass isInteger after float coercion but are not real ids.
 export function isValidPilotId(value: unknown): value is PilotId {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
+  return isPositiveSafeInteger(value)
 }
 
 // The `country_id`/`start_id` pair carried in the logbook's own takeoff link (`a=42&country_id=
@@ -26,6 +26,18 @@ export function isValidPilotId(value: unknown): value is PilotId {
 // whose id isn't in a given takeoff dataset; either case is this app's business to render as a
 // visible unmatched omission (see browse-flown-sites-map/join-flown-sites.ts), never to drop.
 export type TakeoffRef = { countryId: number; takeoffId: number }
+
+function isPositiveSafeInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
+}
+
+// Same id rule as isValidPilotId, named for what it validates, like isValidTripId in
+// seen-trip-store/seen-trip-ids.ts.
+export function isValidTakeoffRef(value: unknown): value is TakeoffRef {
+  if (typeof value !== 'object' || value === null) return false
+  const { countryId, takeoffId } = value as Record<string, unknown>
+  return isPositiveSafeInteger(countryId) && isPositiveSafeInteger(takeoffId)
+}
 
 // A row from a=28's pilot logbook. flightlog.org aggregates same-day, same-glider flights
 // into a single row (rendered `"00:10/ 2"`) — when `flightCount > 1`, `duration` is the GROUP
