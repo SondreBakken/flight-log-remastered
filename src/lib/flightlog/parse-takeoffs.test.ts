@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { parseTakeoffs } from './parse-takeoffs'
 
 // Trimmed from the real `rqtid=11&country_id=160` response, with real quirks preserved: a
@@ -41,6 +41,12 @@ const REORDERED_HEADER_HTML =
 // sampling one country — readSignedInteger has to accept it, not just a bare `\d+`.
 const NEGATIVE_ALTITUDEDIFF_HTML =
   '<html><body><table border=1><th>id</th><th>name</th><th>lat</th><th>lon</th><th>wind</th><th>country_id</th><th>region_id</th><th>subregion_id</th><th>altitude</th><th>altitudediff</th><tr><td>6246</td><td>Jorde på Løten</td><td>60.79527778</td><td>11.34555556</td><td>56</td><td>160</td><td>6</td><td>0</td><td>180</td><td>-40</td></tr></table></body></html>'
+
+const HEAD = '<html><body><table border=1><th>id</th><th>name</th><th>lat</th><th>lon</th><th>wind</th><th>country_id</th><th>region_id</th><th>subregion_id</th><th>altitude</th><th>altitudediff</th>'
+function row(id: number, lat: string, lon: string, wind: string): string {
+  return `<tr><td>${id}</td><td>Site ${id}</td><td>${lat}</td><td>${lon}</td><td>${wind}</td><td>160</td><td>6</td><td>0</td><td>180</td><td>0</td></tr>`
+}
+const FOOT = '</table></body></html>'
 
 describe('parseTakeoffs', () => {
   it('finds the results table by its border="1" attribute, ignoring an unrelated table that precedes it', () => {
@@ -104,5 +110,41 @@ describe('parseTakeoffs', () => {
     const badWindHtml = `<html><body><table border=1><th>id</th><th>name</th><th>lat</th><th>lon</th><th>wind</th><th>country_id</th><th>region_id</th><th>subregion_id</th><th>altitude</th><th>altitudediff</th><tr><td>6246</td><td>Jorde på Løten</td><td>60.79527778</td><td>11.34555556</td><td>N</td><td>160</td><td>6</td><td>0</td><td>180</td><td>0</td></tr></table></body></html>`
 
     expect(() => parseTakeoffs(badWindHtml, 160)).toThrow()
+  })
+
+  describe('out-of-range rows (#423)', () => {
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    it('drops rows with out-of-range lat, lon or wind instead of throwing, and warns once naming the country and every dropped id', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const html = HEAD + row(6246, '60.79', '11.34', '56') + row(7001, '6073.5', '11', '56') + row(7002, '60', '200', '56') + row(7003, '60', '11', '300') + FOOT
+
+      const takeoffs = parseTakeoffs(html, 160)
+
+      expect(takeoffs.map((t) => t.takeoffId)).toEqual([6246])
+      expect(warn).toHaveBeenCalledTimes(1)
+      const message = String(warn.mock.calls[0][0])
+      expect(message).toContain('country 160')
+      for (const id of [7001, 7002, 7003]) expect(message).toContain(String(id))
+    })
+
+    it('does not warn when every row is in range', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+      parseTakeoffs(HEAD + row(6246, '90', '-180', '255') + FOOT, 160)
+
+      expect(warn).not.toHaveBeenCalled()
+    })
+
+    it('filters before deduping: the valid copy of a duplicate id survives when the first copy is out of range', () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const html = HEAD + row(6246, '100.5', '11', '56') + row(6246, '60.79', '11.34', '56') + FOOT
+
+      expect(parseTakeoffs(html, 160)).toEqual([
+        expect.objectContaining({ takeoffId: 6246, lat: 60.79, lon: 11.34 }),
+      ])
+    })
   })
 })

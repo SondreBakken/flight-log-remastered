@@ -1,4 +1,5 @@
 import { extractDataRows, type Nodes } from './parse-flightlog-table'
+import { hasTakeoffFieldsInRange } from './takeoff-field-ranges'
 import type { Takeoff } from './types'
 
 // Confirmed field order for rqtid=11 (Norway, country_id=160 — 6012 rows, and Bouvet Island,
@@ -97,6 +98,11 @@ function dedupeByTakeoffId(takeoffs: Takeoff[]): Takeoff[] {
   })
 }
 
+// An out-of-range lat, lon or wind is the one exception to "a row we failed to parse
+// throws": the row is dropped and warned about instead. A throw here fails getTakeoffs for the
+// country, and fetchFlownSites reads every curated country, so one bad upstream row would take
+// all of them down. The filter runs before dedupe so a valid copy of a repeated id survives.
+//
 // No honeypot exclusion here, unlike parse-clubs.ts/parse-pilot-search.ts — verified
 // empirically (see parse-flightlog-table.ts) that rqtid=11's response carries zero <a> tags
 // and zero hp-nav occurrences in both the full Norway capture and the empty Bouvet Island
@@ -116,5 +122,13 @@ export function parseTakeoffs(html: string, countryId: number): Takeoff[] {
     )
   }
 
-  return dedupeByTakeoffId(takeoffs)
+  const inRange = takeoffs.filter(hasTakeoffFieldsInRange)
+  if (inRange.length !== takeoffs.length) {
+    const droppedIds = takeoffs.filter((takeoff) => !hasTakeoffFieldsInRange(takeoff)).map((takeoff) => takeoff.takeoffId)
+    console.warn(
+      `[parseTakeoffs] country ${countryId}: dropped ${droppedIds.length} out-of-range rows: ${droppedIds.join(', ')}`,
+    )
+  }
+
+  return dedupeByTakeoffId(inRange)
 }
