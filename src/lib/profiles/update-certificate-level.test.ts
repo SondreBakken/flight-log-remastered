@@ -48,6 +48,27 @@ describe('updateCertificateLevel', () => {
     expect(await findTestProfile(testDatabase.db, otherUserId)).toMatchObject({ certificateLevel: 'PP5', certificateLevelSetAt: earlier })
   })
 
+  it('keeps when the level was set when the saved level is unchanged', async () => {
+    const userId = await createTestUser(testDatabase.client)
+    const earlier = new Date('2026-01-01T00:00:00Z')
+    await createTestProfile(testDatabase.db, { userId, certificateLevel: 'PP3', certificateLevelSetAt: earlier })
+
+    expect(await updateCertificateLevel(testDatabase.db, { userId, level: 'PP3' })).toEqual({ kind: 'saved' })
+
+    expect(await findTestProfile(testDatabase.db, userId)).toMatchObject({ certificateLevel: 'PP3', certificateLevelSetAt: earlier })
+  })
+
+  it('stamps when the level was set when the existing row has no level yet', async () => {
+    const userId = await createTestUser(testDatabase.client)
+    await createTestProfile(testDatabase.db, { userId, certificateLevel: null, certificateLevelSetAt: null })
+
+    await updateCertificateLevel(testDatabase.db, { userId, level: 'PP3' })
+
+    const profile = await findTestProfile(testDatabase.db, userId)
+    expect(profile?.certificateLevel).toBe('PP3')
+    expect(profile?.certificateLevelSetAt).toBeInstanceOf(Date)
+  })
+
   it('reports a db-error for a level the database does not accept', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const userId = await createTestUser(testDatabase.client)

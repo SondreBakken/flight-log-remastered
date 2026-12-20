@@ -25,6 +25,10 @@ export function CertificateLevelForm({ currentLevel }: CertificateLevelFormProps
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
     if (selected === '') return
+    if (selected === currentLevel) {
+      setIsEditing(false)
+      return
+    }
     const level = selected as CertificateLevel
     startTransition(async () => {
       const result = await catchActionRejection(saveCertificateLevelAction(level))

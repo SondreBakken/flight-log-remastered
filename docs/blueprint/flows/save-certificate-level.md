@@ -17,7 +17,7 @@ sequenceDiagram
         alt unknown level or save fails
             Profile-->>Viewer: refused, level not saved
         else level accepted
-            Profile->>Profile: record level and re-stamp when it was set
+            Profile->>Profile: record level and re-stamp when it was set only if the level changed
             Profile-->>Viewer: level saved
         end
     end
