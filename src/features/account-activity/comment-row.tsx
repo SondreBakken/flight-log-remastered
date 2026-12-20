@@ -41,7 +41,7 @@ export function CommentRow({ comment }: CommentRowProps) {
         <span className="opacity-70">
           {comment.displayName ?? 'Anonymous'} on flight {comment.tripId}
         </span>
-        <p>{comment.body}</p>
+        <p className="whitespace-pre-line">{comment.body}</p>
       </div>
     </li>
   )
