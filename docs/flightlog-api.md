@@ -110,17 +110,21 @@ The plainest response on the site — no page shell, no nav, no honeypot, no lin
 **Consequence for this app:** `/countries` (`src/app/countries/page.tsx`) calls `getCountries()`
 with no dynamic APIs in the tree above it, so `next build` prerenders it as fully static output
 (confirmed: `pnpm run build` marks the route `○ (Static)`). That means this specific `rqtid=9`
-request is made *at build time*, not at request time — a flightlog.org outage or a WAF block
-during a build fails the build itself, and therefore the deploy, not merely a page a user happens
-to hit while the site is down.
+request is made *at build time*, not at request time. A flightlog.org outage, timeout or WAF block
+during a build does not fail the build: the page wraps the call in `deferToRequestOnFailure`
+(`src/lib/prerender/defer-to-request-on-failure.ts`), which calls `connection()` and so postpones
+that Suspense boundary to request time. The route then renders at request time and surfaces any
+error there as it would for a user hitting it while the site is down.
 
 `/countries/[countryId]` (`a=25`, clubs) is a Partial Prerender, but as of #40 its
 `generateStaticParams` fully resolves a curated set of ids (currently just `country_id=160`,
 Norway — see `CURATED_CLUB_COUNTRIES` in `src/lib/flightlog/curated-countries.ts`) at build time
 too. For each curated id, both the `a=25` clubs request and its own `rqtid=9` country-name lookup
-run during `next build`, carrying the exact same build-fails-therefore-deploy-fails risk as
-`/countries` above. Only an *uncurated* id keeps the original per-request PPR hole, resolved on
-first request with no build-time risk.
+run during `next build`; a failure there defers to request time exactly as `/countries` above
+does (as does `/countries/[countryId]/takeoffs`, via `TakeoffsDirectoryLoader`). Only an
+*uncurated* id keeps the original per-request PPR hole, resolved on first request. Metadata
+(`generateMetadata`) cannot defer, so it falls back to the `Country <id>` name when the country
+list fails.
 
 ### rqtid=10 (regions in a country) and rqtid=11 (takeoffs in a country)
 

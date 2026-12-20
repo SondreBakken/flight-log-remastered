@@ -49,6 +49,10 @@ passing, if the build is missing or stale, or if one of the watched source roots
 `next.config.ts`, `tsconfig.json`, `package.json`, `pnpm-lock.yaml` or `postcss.config.mjs` (the
 `SOURCE_ROOTS` list), since your last build.
 
+A build that hit a flightlog.org failure still exits 0: the affected prerendered country page is
+left as a request-time (`postponed`) hole. `check:clubs-prerender` then fails until a rebuild
+against a healthy upstream.
+
 ## Frozen pins vs. live pins
 
 Several checks pin a number derived from `fixtures/takeoffs-160.html`
