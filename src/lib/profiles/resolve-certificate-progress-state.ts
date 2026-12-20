@@ -3,6 +3,7 @@ import { getCurrentUserId } from '@/lib/auth/current-user'
 import type { CertificateChecklist, CertificateLevel } from '@/lib/certificates/types'
 import type { PilotId } from '@/lib/flightlog/types'
 import { getCertificateProgressByPilotId } from './get-certificate-progress-by-pilot-id'
+import { getCertificateProgressByUserId } from './get-certificate-progress-by-user-id'
 import { getProfile } from './get-profile'
 import { ProfilesQueryError } from './profiles-query-error'
 
@@ -25,12 +26,12 @@ export async function resolveCertificateProgressState(pilotId: PilotId): Promise
   const viewerUserId = await getCurrentUserId()
 
   try {
-    const [progress, isOwner] = await Promise.all([
-      getCertificateProgressByPilotId(getDb(), pilotId),
-      isViewerLinkedToPilot(viewerUserId, pilotId),
-    ])
+    const linkedUserId = await findLinkedViewerUserId(viewerUserId, pilotId)
+    const progress = linkedUserId
+      ? await getCertificateProgressByUserId(getDb(), linkedUserId)
+      : await getCertificateProgressByPilotId(getDb(), pilotId)
     return {
-      isOwner,
+      isOwner: linkedUserId !== null,
       level: progress?.level ?? null,
       levelSetAt: progress?.levelSetAt ?? null,
       checklist: progress?.checklist ?? {},
@@ -42,8 +43,10 @@ export async function resolveCertificateProgressState(pilotId: PilotId): Promise
   }
 }
 
-async function isViewerLinkedToPilot(viewerUserId: string | null, pilotId: PilotId): Promise<boolean> {
-  if (!viewerUserId) return false
+// The owner card reads the row the edit controls write (keyed by the session user id), so
+// ownership and the displayed data come from the same row even when several profiles share a pilot id.
+async function findLinkedViewerUserId(viewerUserId: string | null, pilotId: PilotId): Promise<string | null> {
+  if (!viewerUserId) return null
   const viewerProfile = await getProfile(getDb(), viewerUserId)
-  return viewerProfile.flightlogPilotId === pilotId
+  return viewerProfile.flightlogPilotId === pilotId ? viewerUserId : null
 }
