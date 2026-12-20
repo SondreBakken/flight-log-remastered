@@ -11,6 +11,21 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+function renderInActivity() {
+  let mode: 'visible' | 'hidden' = 'visible'
+  // ActivityProps requires children in props, which createElement's overloads only accept there.
+  // eslint-disable-next-line react/no-children-prop
+  const wrapper = ({ children }: { children: ReactNode }) => createElement(Activity, { mode, children })
+  const rendered = renderHook(() => useFollowedTakeoffs(160), { wrapper })
+  return {
+    ...rendered,
+    setMode(next: 'visible' | 'hidden') {
+      mode = next
+      rendered.rerender()
+    },
+  }
+}
+
 describe('useFollowedTakeoffs', () => {
   it('starts loading before the request settles', () => {
     answerWith(200, { takeoffs: [] })
@@ -98,21 +113,6 @@ describe('useFollowedTakeoffs, a read that is overtaken by a toggle', () => {
     return answers
   }
 
-  function renderInActivity() {
-    let mode: 'visible' | 'hidden' = 'visible'
-    // ActivityProps requires children in props, which createElement's overloads only accept there.
-    // eslint-disable-next-line react/no-children-prop
-    const wrapper = ({ children }: { children: ReactNode }) => createElement(Activity, { mode, children })
-    const rendered = renderHook(() => useFollowedTakeoffs(160), { wrapper })
-    return {
-      ...rendered,
-      setMode(next: 'visible' | 'hidden') {
-        mode = next
-        rendered.rerender()
-      },
-    }
-  }
-
   it('keeps a toggle made while a later read was pending, and drops it once a newer read starts', async () => {
     const answers = stubReadsAnsweredByHand()
     const { result, setMode } = renderInActivity()
@@ -148,5 +148,57 @@ describe('useFollowedTakeoffs, a read that is overtaken by a toggle', () => {
     await act(async () => answers[1]([5]))
 
     expect(result.current.state).toEqual({ kind: 'signed-in', followedTakeoffIds: new Set() })
+  })
+})
+
+describe('useFollowedTakeoffs, a read that fails after the state is known', () => {
+  function stubReadsSettledByHand() {
+    const settlers: Array<{ answer: (status: number, body: unknown) => void; fail: () => void }> = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve, reject) => {
+            settlers.push({
+              answer: (status, body) => resolve(new Response(JSON.stringify(body), { status })),
+              fail: () => reject(new TypeError('offline')),
+            })
+          }),
+      ),
+    )
+    return settlers
+  }
+
+  async function revealAndFailRead(settlers: ReturnType<typeof stubReadsSettledByHand>, setMode: (mode: 'visible' | 'hidden') => void) {
+    setMode('hidden')
+    setMode('visible')
+    await waitFor(() => expect(settlers).toHaveLength(2))
+    await act(async () => {
+      settlers[1].fail()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+  }
+
+  it('keeps signed-in, with toggles made since, when the re-read fails', async () => {
+    const settlers = stubReadsSettledByHand()
+    const { result, setMode } = renderInActivity()
+    await act(async () => settlers[0].answer(200, { takeoffs: [{ countryId: 160, takeoffId: 5 }] }))
+    await waitFor(() => expect(result.current.state.kind).toBe('signed-in'))
+    act(() => result.current.markFollowed(9, true))
+
+    await revealAndFailRead(settlers, setMode)
+
+    expect(result.current.state).toEqual({ kind: 'signed-in', followedTakeoffIds: new Set([5, 9]) })
+  })
+
+  it('keeps signed-out when the re-read fails', async () => {
+    const settlers = stubReadsSettledByHand()
+    const { result, setMode } = renderInActivity()
+    await act(async () => settlers[0].answer(401, { error: 'signed-out' }))
+    await waitFor(() => expect(result.current.state.kind).toBe('signed-out'))
+
+    await revealAndFailRead(settlers, setMode)
+
+    expect(result.current.state).toEqual({ kind: 'signed-out' })
   })
 })

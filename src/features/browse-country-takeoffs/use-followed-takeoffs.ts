@@ -20,8 +20,9 @@ function setFollowed(followedTakeoffIds: Set<number>, takeoffId: number, followe
   else followedTakeoffIds.delete(takeoffId)
 }
 
-// One request per mount, for every row. Takeoff ids are numbered per country, so only the
-// entries for this countryId go into the set.
+// One read serves every row, repeated on each Activity reveal; a failed re-read keeps the
+// known state. Takeoff ids are numbered per country, so only the entries for this countryId
+// go into the set.
 export function useFollowedTakeoffs(countryId: number): FollowedTakeoffs {
   const [state, setState] = useState<FollowedTakeoffsState>({ kind: 'loading' })
   // Toggles made since the latest read started: that read may have been answered from before
@@ -47,7 +48,7 @@ export function useFollowedTakeoffs(countryId: number): FollowedTakeoffs {
         setState({ kind: 'signed-in', followedTakeoffIds })
       },
       () => {
-        if (!cancelled) setState({ kind: 'unavailable' })
+        if (!cancelled) setState((current) => (current.kind === 'loading' ? { kind: 'unavailable' } : current))
       },
     )
 

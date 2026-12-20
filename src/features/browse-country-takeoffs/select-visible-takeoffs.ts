@@ -43,8 +43,8 @@ export function parseWindFilterParam(value: string | undefined): WindFilter {
 export const MAX_RENDERED_RESULTS = 200
 
 // Pure — folds every name once, keyed by takeoffId. Exists so a caller can memoise this
-// separately from the query: `takeoffs` is stable for the component's whole lifetime (one
-// fetch, never refetched), but `query` changes on every keystroke, and folding is the
+// separately from the query: `takeoffs` is stable for the component's whole lifetime until a
+// re-read after an Activity reveal succeeds (a failed re-read keeps the array), but `query` changes on every keystroke, and folding is the
 // expensive half of a search (measured: ~8.3ms over 6012 real names, most of a keystroke's
 // ~11ms total). Keying selectVisibleTakeoffs's own memoisation on `[takeoffs, query,
 // regionFilter]` as one unit — the shape this file had before — recomputes this fold on every
