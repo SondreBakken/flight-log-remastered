@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasTakeoffFieldsInRange, isInCoordinateRange, isWindByte } from './takeoff-field-ranges'
+import { hasTakeoffFieldsInRange, isInCoordinateRange, isWindByte, WIND_BYTE_MAX, WIND_BYTE_MIN } from './takeoff-field-ranges'
 
 describe('isInCoordinateRange', () => {
   it.each([
@@ -13,6 +13,16 @@ describe('isInCoordinateRange', () => {
     [Number.NaN, 10], [60, Number.NaN],
   ])('rejects lat %d lon %d', (lat, lon) => {
     expect(isInCoordinateRange({ lat, lon })).toBe(false)
+  })
+})
+
+describe('wind byte bounds', () => {
+  it('exports the bounds isWindByte enforces', () => {
+    expect([WIND_BYTE_MIN, WIND_BYTE_MAX]).toEqual([0, 255])
+    expect(isWindByte(WIND_BYTE_MAX)).toBe(true)
+    expect(isWindByte(WIND_BYTE_MAX + 1)).toBe(false)
+    expect(isWindByte(WIND_BYTE_MIN)).toBe(true)
+    expect(isWindByte(WIND_BYTE_MIN - 1)).toBe(false)
   })
 })
 

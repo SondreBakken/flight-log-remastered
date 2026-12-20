@@ -10,8 +10,11 @@ export function isInCoordinateRange({ lat, lon }: GeoPoint): boolean {
 }
 
 // 0-255 is confirmed across all 6012 sampled Norway rows (see Takeoff.wind in types.ts).
+export const WIND_BYTE_MIN = 0
+export const WIND_BYTE_MAX = 255
+
 export function isWindByte(wind: number): boolean {
-  return Number.isInteger(wind) && wind >= 0 && wind <= 255
+  return Number.isInteger(wind) && wind >= WIND_BYTE_MIN && wind <= WIND_BYTE_MAX
 }
 
 export function hasTakeoffFieldsInRange({ lat, lon, wind }: GeoPoint & { wind: number }): boolean {
