@@ -20,11 +20,17 @@ export type FetchTakeoffsResult =
 // this component in "loading…" forever.
 const FETCH_TIMEOUT_MS = 15_000
 
+// Every error message starts with this, so a verify script can recognise any of them without
+// keeping its own copy of the message list.
+export function takeoffsErrorPrefix(countryId: number): string {
+  return `takeoffs for country ${countryId}: `
+}
+
 function browserFailureMessage(countryId: number, error: unknown): string {
   if (error instanceof DOMException && error.name === 'TimeoutError') {
-    return `takeoffs for country ${countryId}: timed out waiting for a response`
+    return `${takeoffsErrorPrefix(countryId)}timed out waiting for a response`
   }
-  return `takeoffs for country ${countryId}: request failed`
+  return `${takeoffsErrorPrefix(countryId)}request failed`
 }
 
 // TakeoffRow's field order (see contract.ts) is the wire contract, not this function's to
@@ -45,11 +51,11 @@ export async function fetchTakeoffs(countryId: number): Promise<FetchTakeoffsRes
     })
 
     if (!response.ok) {
-      return { status: 'error', message: `takeoffs for country ${countryId}: server returned ${response.status}` }
+      return { status: 'error', message: `${takeoffsErrorPrefix(countryId)}server returned ${response.status}` }
     }
     const body: unknown = await response.json()
     if (!isTakeoffRows(body)) {
-      return { status: 'error', message: `takeoffs for country ${countryId}: malformed response` }
+      return { status: 'error', message: `${takeoffsErrorPrefix(countryId)}malformed response` }
     }
     return { status: 'success', takeoffs: body.map(toDirectoryEntry) }
   } catch (error) {

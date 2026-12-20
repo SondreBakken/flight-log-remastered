@@ -16,7 +16,7 @@ import type { Page } from 'playwright'
 // verify-sites-map.mts, besides waitForMapSettled), which hides
 // Playwright's waitForFunction(fn, arg, options) three-arg contract behind a single
 // argument-free predicate, so its call sites can't drop the arg position and silently inherit
-// the page's default 30s timeout. Two of verify-takeoffs.mts's waits need a real arg rather than
+// the page's default 30s timeout. Three of verify-takeoffs.mts's waits need a real arg rather than
 // an argument-free predicate; they use waitForConditionWithArg below for that.
 
 type MapHandle = '__flightTrackMap' | '__takeoffsMap' | '__flownSitesMap'
