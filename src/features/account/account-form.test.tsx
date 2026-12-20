@@ -240,9 +240,9 @@ describe('AccountForm refresh race', () => {
     fireEvent.click(screen.getByRole('button', { name: EDIT_NAME }))
     fireEvent.change(screen.getByLabelText('Display name'), { target: { value: '   ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(mockSaveDisplayName).toHaveBeenCalled())
+    await screen.findByText('Saved.')
 
-    await waitFor(() => expect(screen.queryByRole('button', { name: EDIT_NAME })).toBeNull())
+    expect(screen.queryByRole('button', { name: EDIT_NAME })).toBeNull()
     expect(screen.getByLabelText('Display name')).toBeTruthy()
   })
 })
