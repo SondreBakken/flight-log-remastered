@@ -1,6 +1,6 @@
-import { Activity, createElement, type ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
+import { renderHookInActivity } from './render-hook-in-activity'
 import { useFollowedTakeoffs } from './use-followed-takeoffs'
 
 function answerWith(status: number, body: unknown) {
@@ -12,18 +12,7 @@ afterEach(() => {
 })
 
 function renderInActivity() {
-  let mode: 'visible' | 'hidden' = 'visible'
-  // ActivityProps requires children in props, which createElement's overloads only accept there.
-  // eslint-disable-next-line react/no-children-prop
-  const wrapper = ({ children }: { children: ReactNode }) => createElement(Activity, { mode, children })
-  const rendered = renderHook(() => useFollowedTakeoffs(160), { wrapper })
-  return {
-    ...rendered,
-    setMode(next: 'visible' | 'hidden') {
-      mode = next
-      rendered.rerender()
-    },
-  }
+  return renderHookInActivity(() => useFollowedTakeoffs(160))
 }
 
 describe('useFollowedTakeoffs', () => {
