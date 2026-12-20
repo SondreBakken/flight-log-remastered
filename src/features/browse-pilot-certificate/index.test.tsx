@@ -34,7 +34,7 @@ describe('PilotCertificateProgress', () => {
   })
 
   it.each([
-    ['PP2', 'PP3', null, 'PP4'],
+    ['PP2', 'PP3', 'PP2', 'PP4'],
     ['PP3', 'PP4', 'PP3', 'PP5'],
     ['PP4', 'PP5', 'PP4', null],
   ] as const)('declared %s: places "%s: shown above" between its neighbouring level headings', (declared, upcoming, before, after) => {
