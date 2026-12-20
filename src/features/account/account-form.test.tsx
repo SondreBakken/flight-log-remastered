@@ -146,6 +146,30 @@ describe('AccountForm focus', () => {
     expect(document.activeElement).toBe(document.body)
   })
 
+  it.each([null, '   '])('moves focus into the form when a refresh blanks the name to %j under the focused pencil', (blank) => {
+    const { rerender } = render(<AccountForm initialDisplayName="Alex" />)
+    screen.getByRole('button', { name: EDIT_NAME }).focus()
+
+    rerender(<AccountForm initialDisplayName={blank} />)
+
+    expect(document.activeElement).toBe(screen.getByLabelText('Display name'))
+  })
+
+  it('leaves focus on a sibling input when a refresh blanks the name', () => {
+    const view = (name: string | null) => (
+      <>
+        <AccountForm initialDisplayName={name} />
+        <input aria-label="other field" />
+      </>
+    )
+    const { rerender } = render(view('Alex'))
+    screen.getByLabelText('other field').focus()
+
+    rerender(view(null))
+
+    expect(document.activeElement).toBe(screen.getByLabelText('other field'))
+  })
+
   it('returns focus to the pencil when a first save closes a form that opened on mount', async () => {
     mockSaveDisplayName.mockResolvedValue({ status: 'success' })
     const { rerender } = render(<AccountForm initialDisplayName={null} />)

@@ -174,6 +174,15 @@ describe('PilotIdForm focus and note placement', () => {
     expect(document.activeElement).toBe(document.body)
   })
 
+  it('moves focus into the form when a refresh unlinks the pilot id under the focused pencil', () => {
+    const { rerender } = render(<PilotIdForm initialPilotId={LINKED_PILOT_ID} verification={NONE} />)
+    screen.getByRole('button', { name: EDIT_PILOT_ID }).focus()
+
+    rerender(<PilotIdForm initialPilotId={null} verification={NONE} />)
+
+    expect(document.activeElement).toBe(screen.getByLabelText('flightlog.org pilot id'))
+  })
+
   it('returns focus to the pencil when a first save closes a form that opened on mount', async () => {
     mockSaveFlightlogPilotId.mockResolvedValue({ status: 'success' })
     const { rerender } = render(<PilotIdForm initialPilotId={null} verification={NONE} />)
