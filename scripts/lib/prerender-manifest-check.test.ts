@@ -121,6 +121,11 @@ describe('requireFreshPrerenderManifest', () => {
     const root = makeFullFixture()
     utimesSync(join(root, path), NEWER_THAN_MANIFEST_SECONDS, NEWER_THAN_MANIFEST_SECONDS)
     expectStale()
+  })
+
+  it('names postcss.config.mjs among the watched sources in the failure message', () => {
+    const root = makeFullFixture()
+    utimesSync(join(root, 'postcss.config.mjs'), NEWER_THAN_MANIFEST_SECONDS, NEWER_THAN_MANIFEST_SECONDS)
     expect(() => requireFreshPrerenderManifest(failByThrowing)).toThrow('postcss.config.mjs')
   })
 
