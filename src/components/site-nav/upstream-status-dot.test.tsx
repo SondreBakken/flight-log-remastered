@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { UpstreamState } from '@/lib/flightlog/upstream-status'
 import UpstreamStatusDot from './upstream-status-dot'
 
 function answerWith(body: unknown, status = 200) {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status })))
+  vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(JSON.stringify(body), { status })))
 }
 
 afterEach(() => {
@@ -109,5 +109,54 @@ describe('UpstreamStatusDot', () => {
     fireEvent.mouseEnter(screen.getByRole('button'))
 
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+  })
+
+  it('ignores an older response that resolves after a newer one', async () => {
+    let resolveOlder: (response: Response) => void = () => undefined
+    const pending = new Promise<Response>((resolve) => {
+      resolveOlder = resolve
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockReturnValueOnce(pending)
+        .mockResolvedValueOnce(new Response(JSON.stringify({ state: 'up', lastCheckedAt: null }), { status: 200 })),
+    )
+    render(<UpstreamStatusDot />)
+    fireEvent.mouseEnter(screen.getByRole('button'))
+    await waitFor(() => expect(screen.getByTestId('upstream-status-dot').className).toContain('bg-green-500'))
+
+    await act(async () => {
+      resolveOlder(new Response(JSON.stringify({ state: 'down', lastCheckedAt: null }), { status: 200 }))
+      await new Promise((r) => setTimeout(r, 0))
+    })
+
+    expect(screen.getByTestId('upstream-status-dot').className).toContain('bg-green-500')
+  })
+
+  it('ignores an older failure that settles after a newer success', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    let rejectOlder: (error: Error) => void = () => undefined
+    const pending = new Promise<Response>((_resolve, reject) => {
+      rejectOlder = reject
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockReturnValueOnce(pending)
+        .mockResolvedValueOnce(new Response(JSON.stringify({ state: 'up', lastCheckedAt: null }), { status: 200 })),
+    )
+    render(<UpstreamStatusDot />)
+    fireEvent.mouseEnter(screen.getByRole('button'))
+    await waitFor(() => expect(screen.getByTestId('upstream-status-dot').className).toContain('bg-green-500'))
+
+    await act(async () => {
+      rejectOlder(new Error('late'))
+      await new Promise((r) => setTimeout(r, 0))
+    })
+
+    expect(screen.getByTestId('upstream-status-dot').className).toContain('bg-green-500')
   })
 })
