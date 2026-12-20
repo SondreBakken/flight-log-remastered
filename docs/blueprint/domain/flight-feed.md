@@ -34,7 +34,7 @@ classDiagram
     FeedEntry --> FlightNewness
     FeedEntry --> TrackState
     FlightNewness ..> Watermark : tracked flights
-    FlightNewness ..> SeenTrips : untracked flights
+    FlightNewness ..> SeenTrips : untracked flights, tracked flights at or below the watermark
 ```
 
 ## Code

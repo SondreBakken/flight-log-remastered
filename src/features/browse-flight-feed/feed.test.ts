@@ -135,6 +135,78 @@ describe('buildFeedEntries — classifying TRACKED flight newness against each p
   })
 })
 
+describe('buildFeedEntries — a tracked flight at or below the watermark consults the seen-trip set (#443)', () => {
+  it('a tracked flight cut by load 1 (older than the rendered one) is "new" on load 2, not hidden by the advanced watermark', () => {
+    const x = makeFlight({ userId: 1, date: '2026-06-10' })
+    const y = makeFlight({ userId: 1, date: '2026-06-01' })
+    const trackedTrips = [
+      { tripId: x.tripId, updatedAt: '20260610180000' },
+      { tripId: y.tripId, updatedAt: '20260601180000' },
+    ]
+    const load1 = buildFeedEntries(
+      [success({ pilotId: 1, flights: [x, y], trackedTrips })],
+      2,
+      [takeoffSuccess(SITE_A, [makeTakeoffFlight({ date: '2026-06-05' })])],
+    )
+    expect(load1.map((entry) => entry.flight.tripId)).not.toContain(y.tripId) // sanity: y was cut
+    const pilotEntries = load1.filter((entry) => !entry.viaTakeoff)
+    const load2 = buildFeedEntries(
+      [
+        success({
+          pilotId: 1,
+          flights: [x, y],
+          trackedTrips,
+          watermarkAtLoad: shownTrackedTsByPilot(pilotEntries).get(1) ?? null,
+          seenTripIdsAtLoad: shownTripIdsByPilot(pilotEntries).get(1) ?? null,
+        }),
+      ],
+      2,
+    )
+    const newnessByTripId = new Map(load2.map((entry) => [entry.flight.tripId, entry.newness]))
+    expect(newnessByTripId.get(y.tripId)).toBe('new')
+    expect(newnessByTripId.get(x.tripId)).toBe('not-new')
+  })
+
+  it.each([
+    ['below', '20250101000000'],
+    ['equal to', '20260601000000'],
+  ])('a tracked flight with ts %s the watermark and its id in the seen set is "not-new"', (_label, trackedAt) => {
+    const flight = makeFlight({ userId: 1 })
+    const result = success({
+      pilotId: 1,
+      flights: [flight],
+      trackedTrips: [{ tripId: flight.tripId, updatedAt: trackedAt }],
+      watermarkAtLoad: '20260601000000',
+      seenTripIdsAtLoad: new Set([flight.tripId]),
+    })
+    expect(buildFeedEntries([result], 10)[0]?.newness).toBe('not-new')
+  })
+
+  it('a tracked flight with ts strictly above the watermark is "new" even when its id is in the seen set (a re-uploaded track)', () => {
+    const flight = makeFlight({ userId: 1 })
+    const result = success({
+      pilotId: 1,
+      flights: [flight],
+      trackedTrips: [{ tripId: flight.tripId, updatedAt: '20260601000001' }],
+      watermarkAtLoad: '20260601000000',
+      seenTripIdsAtLoad: new Set([flight.tripId]),
+    })
+    expect(buildFeedEntries([result], 10)[0]?.newness).toBe('new')
+  })
+
+  it('a tracked flight at or below the watermark with its id missing from a non-null seen set is "new"', () => {
+    const flight = makeFlight({ userId: 1 })
+    const result = success({
+      pilotId: 1,
+      flights: [flight],
+      trackedTrips: [{ tripId: flight.tripId, updatedAt: '20250101000000' }],
+      watermarkAtLoad: '20260601000000',
+      seenTripIdsAtLoad: new Set([flight.tripId + 1]),
+    })
+    expect(buildFeedEntries([result], 10)[0]?.newness).toBe('new')
+  })
+})
+
 describe('buildFeedEntries — classifying UNTRACKED flight newness against the pilot\'s seen-trip set (#62)', () => {
   it('marks an untracked flight "new" when its tripId is NOT in the pilot\'s remembered set', () => {
     const flight = makeFlight({ userId: 1 })
@@ -253,7 +325,7 @@ describe('countNewEntries', () => {
         { tripId: notNewFlight.tripId, updatedAt: '20250101000000' },
       ],
       watermarkAtLoad: '20260101000000',
-      seenTripIdsAtLoad: new Set([notNewUntrackedFlight.tripId]),
+      seenTripIdsAtLoad: new Set([notNewFlight.tripId, notNewUntrackedFlight.tripId]),
     })
     const entries = buildFeedEntries([result], 10)
     expect(countNewEntries(entries)).toBe(2)

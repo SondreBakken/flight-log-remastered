@@ -33,9 +33,10 @@ function isTrackIndexEntry(value: unknown): value is TrackIndexEntry {
 // real `updatedAt`, so this maps it to `''` rather than fabricating one — but `''` is still a
 // STRING, not `null`: a flight read through it takes the ordinary tracked path
 // (classifyTrackedNewness), not an "untrackable for newness" one — there is no such path once a
-// track is known to exist at all. It classifies 'new' only against a null watermark (this
-// pilot's first ever load); against any real watermark it reads 'not-new', since a real
-// 14-digit timestamp always sorts strictly greater than `''`. Drop this once this deploy has
+// track is known to exist at all. It classifies 'new' against a null watermark (this
+// pilot's first ever load); against any real watermark it sorts at or below it (a real 14-digit
+// timestamp always sorts strictly greater than `''`), so the seen-trip set decides: 'not-new'
+// when this pilot's set lists the id or no set exists, 'new' when a set exists without it. Drop this once this deploy has
 // aged out of every browser and intermediary cache (bounded by the Cache-Control window above),
 // not on any fixed calendar date.
 function legacyTrackedTrips(candidate: Record<string, unknown>): TrackIndexEntry[] | null {
