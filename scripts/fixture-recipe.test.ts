@@ -27,3 +27,14 @@ describe('docs/testing.md fixture recipe', () => {
     expect(requiredFixtures.filter((f) => !recipeOutputs.includes(f))).toEqual([])
   })
 })
+
+describe('docs/testing.md check list', () => {
+  it('lists every check:* script in package.json', () => {
+    const doc = readFileSync(join(__dirname, '..', 'docs', 'testing.md'), 'utf8')
+    const { scripts } = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8'))
+    const checkScripts = Object.keys(scripts).filter((name) => name.startsWith('check:'))
+
+    expect(checkScripts.length).toBeGreaterThan(0)
+    expect(checkScripts.filter((name) => !new RegExp(`pnpm run ${name}\\s`).test(doc))).toEqual([])
+  })
+})
