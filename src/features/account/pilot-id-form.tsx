@@ -7,6 +7,7 @@ import { saveFlightlogPilotId } from './actions'
 import { submitWithoutReset } from '@/lib/server-actions/submit-without-reset'
 import type { PilotIdFormState } from './pilot-id-form-state'
 import type { OwnPilotVerificationState } from './pilot-verification'
+import { useLatestSavedValue } from './use-latest-saved-value'
 
 const initialState: PilotIdFormState = { status: 'idle' }
 
@@ -36,8 +37,9 @@ type PilotIdFormProps = {
 export function PilotIdForm({ initialPilotId, pilotIdLoadFailed = false, verification, onSaved }: PilotIdFormProps) {
   const [state, formAction, pending] = useActionState(saveAndClose, initialState)
   const [isEditing, setIsEditing] = useState(false)
-  const defaultPilotId = initialPilotId != null ? String(initialPilotId) : ''
-  const hasValue = initialPilotId != null && !pilotIdLoadFailed
+  const { value: pilotId, recordSave } = useLatestSavedValue(initialPilotId)
+  const defaultPilotId = pilotId != null ? String(pilotId) : ''
+  const hasValue = pilotId != null && !pilotIdLoadFailed
   const showForm = !hasValue || isEditing
 
   // Closes the form and notifies the parent in the submit path, once per save: an error result
@@ -45,6 +47,7 @@ export function PilotIdForm({ initialPilotId, pilotIdLoadFailed = false, verific
   async function saveAndClose(previous: PilotIdFormState, formData: FormData) {
     const next = await catchActionRejection(saveFlightlogPilotId(previous, formData))
     if (next.status === 'success') {
+      recordSave(Number(formData.get('flightlogPilotId')))
       setIsEditing(false)
       onSaved?.()
     }
@@ -76,14 +79,14 @@ export function PilotIdForm({ initialPilotId, pilotIdLoadFailed = false, verific
       note={showUnverifiedNote && <p className="text-sm opacity-70">Self-declared, unverified.</p>}
       onEdit={() => setIsEditing(true)}
       showForm={showForm}
-      value={initialPilotId}
+      value={pilotId}
     >
       <form action={formAction} className="flex flex-col gap-2" onSubmit={submitWithoutReset(formAction)}>
         <label className="flex flex-col gap-1 text-sm" htmlFor="flightlog-pilot-id">
           flightlog.org pilot id
           <input
-            // Keyed on the prefill for the same reason as account-form.tsx's display-name input.
-            key={defaultPilotId}
+            // No key: EditableValueRow mounts the form once per edit session, and a refresh landing
+            // mid-edit must not reset the typed text.
             className="rounded border border-frame px-3 py-1.5 text-sm disabled:opacity-50"
             defaultValue={defaultPilotId}
             disabled={pilotIdLoadFailed}
