@@ -15,6 +15,26 @@ describe('hasKnownLocation', () => {
     expect(hasKnownLocation({ lat: -1.02, lon: 1.02 })).toBe(false)
   })
 
+  it.each([
+    ['lat above 90', { lat: 100.5, lon: 13.7 }],
+    ['lat below -90', { lat: -90.0001, lon: 10 }],
+    ['lon above 180', { lat: 60, lon: 180.0001 }],
+    ['lon below -180', { lat: 60, lon: -180.0001 }],
+    ['NaN lat', { lat: Number.NaN, lon: 10 }],
+    ['NaN lon', { lat: 60, lon: Number.NaN }],
+  ])('rejects an out-of-range position (%s)', (_label, point) => {
+    expect(hasKnownLocation(point)).toBe(false)
+  })
+
+  it.each([
+    ['lat 90', { lat: 90, lon: 10 }],
+    ['lat -90', { lat: -90, lon: 10 }],
+    ['lon 180', { lat: 60, lon: 180 }],
+    ['lon -180', { lat: 60, lon: -180 }],
+  ])('accepts the inclusive range boundary (%s)', (_label, point) => {
+    expect(hasKnownLocation(point)).toBe(true)
+  })
+
   it('accepts a real, in-range position', () => {
     expect(hasKnownLocation({ lat: 59.76888889, lon: 10.04888889 })).toBe(true)
   })

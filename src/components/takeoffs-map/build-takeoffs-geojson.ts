@@ -69,8 +69,9 @@ export type TakeoffsMapData = {
   sites: TakeoffSitesGeoJSON
   rays: WindRaysGeoJSON
   // How many takeoffs carry a corrupt or placeholder coordinate (see hasKnownLocation for the
-  // three shapes that takes — the full lat=0/lon=0 placeholder, which accounts for the large
-  // majority, plus a handful more with one axis dropped or both corrupted near Null Island)
+  // shapes that takes — the full lat=0/lon=0 placeholder, which accounts for the large
+  // majority, plus a handful more with one axis dropped, both corrupted near Null Island, or
+  // an out-of-range coordinate)
   // and are therefore never plotted. Measured at curation time against Norway's fixture: 1948
   // of then-6012 rows placeholder-only, 7 more corrupted, 1955 excluded total — a live count,
   // not a frozen one (#55), so treat any exact figure in this comment as a curation-time

@@ -118,7 +118,7 @@ export type VisibleTakeoffs = {
   // specifically so the caller can surface it, distinct from the ordinary "0 matches" case.
   windUnknownCount: number
   // How many takeoffs that already passed the name/region/wind filters carry a corrupt or
-  // placeholder position (see hasKnownLocation for the three shapes that takes) and are
+  // placeholder position (see hasKnownLocation for the shapes that takes) and are
   // therefore shown WITHOUT a distance while nearby sort is active — 0 whenever userLocation
   // is null, since nothing is being sorted by distance at all in that case. Same decision as
   // windUnknownCount above, applied to the same shape of problem: measured at curation time

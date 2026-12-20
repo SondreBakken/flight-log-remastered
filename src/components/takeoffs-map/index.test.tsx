@@ -246,6 +246,19 @@ describe('TakeoffsMap', () => {
     consoleError.mockRestore()
   })
 
+  // #423: an out-of-range lat reaching siteBounds' LngLatBounds.extend threw "Invalid LngLat"
+  // inside an effect, outside useCreateMap's try/catch.
+  it('mounts without throwing when one takeoff has an out-of-range latitude, constructing the map once', () => {
+    makeMapConstructionSucceed()
+    const rows = [
+      { takeoffId: 1, name: 'Good', lat: 60, lon: 10, wind: 0 },
+      { takeoffId: 2, name: 'Swapped', lat: 100.5, lon: 13.7, wind: 0 },
+    ]
+
+    expect(() => render(<TakeoffsMap countryId={160} takeoffs={rows} />)).not.toThrow()
+    expect(vi.mocked(MapLibreMap)).toHaveBeenCalledTimes(1)
+  })
+
   it('shows the legend and no message when construction succeeds', () => {
     makeMapConstructionSucceed()
 

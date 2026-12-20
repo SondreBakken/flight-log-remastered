@@ -1,3 +1,5 @@
+import { isWindByte, WIND_BYTE_MAX, WIND_BYTE_MIN } from './takeoff-field-ranges'
+
 // Decodes the `wind` integer a takeoff carries (Takeoff.wind, rqtid=11) into the compass
 // octants it represents. #10 (map arrows) and #12 (wind filter) both need this and neither
 // should invent its own copy — see issue #43.
@@ -41,8 +43,8 @@ const BIT_FOR_OCTANT: Readonly<Record<CompassOctant, number>> = Object.fromEntri
 const VALID_OCTANTS: ReadonlySet<string> = new Set(OCTANTS_CLOCKWISE)
 
 function assertWindByte(wind: number): void {
-  if (!Number.isInteger(wind) || wind < 0 || wind > 255) {
-    throw new RangeError(`wind must be an integer in [0, 255], got ${wind}`)
+  if (!isWindByte(wind)) {
+    throw new RangeError(`wind must be an integer in [${WIND_BYTE_MIN}, ${WIND_BYTE_MAX}], got ${wind}`)
   }
 }
 

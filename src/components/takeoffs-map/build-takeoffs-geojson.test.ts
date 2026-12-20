@@ -29,6 +29,17 @@ describe('buildTakeoffsMapData — the placeholder-coordinate hazard', () => {
     expect(data.plottedCount).toBe(1)
   })
 
+  it('excludes a takeoff whose latitude is outside +-90 (a swapped lat/lon column) instead of plotting it', () => {
+    const data = buildTakeoffsMapData([
+      makeTakeoff({ takeoffId: 1, name: 'Good', lat: 60, lon: 10 }),
+      makeTakeoff({ takeoffId: 2, name: 'Swapped', lat: 100.5, lon: 13.7 }),
+    ])
+
+    expect(data.plottedCount).toBe(1)
+    expect(data.excludedCount).toBe(1)
+    expect(data.sites.features.map((f) => f.properties.name)).toEqual(['Good'])
+  })
+
   it('a takeoff with exactly one axis reset to 0 is corruption, not a real equator/meridian position — every real occurrence in the live fixture is a broken column, not a legitimate site', () => {
     const data = buildTakeoffsMapData([
       makeTakeoff({ takeoffId: 1, name: 'LatDroppedToZero', lat: 0, lon: 10 }),

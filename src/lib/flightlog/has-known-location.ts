@@ -1,4 +1,5 @@
 import type { GeoPoint } from '@/lib/geo/distance'
+import { isInCoordinateRange } from './takeoff-field-ranges'
 
 // flightlog.org's own coordinate-placeholder convention — not generic geo math (see
 // lib/geo/distance.ts for that), so this lives alongside the rest of this app's
@@ -13,7 +14,7 @@ import type { GeoPoint } from '@/lib/geo/distance'
 //
 // The full 0,0 placeholder isn't the only shape of coordinate corruption in the real
 // dataset, though (confirmed against fixtures/takeoffs-160.html, a local, untracked fixture). Two more, both still
-// inside the rows that pass the 0,0 check alone:
+// inside the rows that pass the 0,0 check alone, plus a fourth shape that needs no fixture row:
 //   - exactly ONE axis reset to 0 while the other still holds a real-looking value, e.g.
 //     takeoff 8478 "Veines (Kongsfjord)" carries lat=0, lon=70.73 — its real latitude
 //     (70.72N) landed in the longitude column, not a real position at 0N.
@@ -24,8 +25,10 @@ import type { GeoPoint } from '@/lib/geo/distance'
 //     0,0; the nearest legitimate low-latitude row is at 39.3N.
 // Both shapes plot inside the Gulf of Guinea / off the African coast exactly like the full
 // placeholder, and both feed the same two consequences the full placeholder does: a
-// fabricated "nearby" distance, and a blown-out map viewport. One predicate excludes all
-// three shapes rather than three separate, driftable checks.
+// fabricated "nearby" distance, and a blown-out map viewport.
+//   - a coordinate outside lat ±90 / lon ±180 (or NaN), e.g. a swapped lat/lon column. Not a
+//     position at all: maplibre's LngLat constructor throws on it.
+// One predicate excludes all four shapes rather than four separate, driftable checks.
 const NULL_ISLAND_RADIUS_DEGREES = 5
 
 // A plain GeoPoint (lat/lon), not a fuller takeoff/row type — this predicate only ever reads
@@ -34,6 +37,7 @@ const NULL_ISLAND_RADIUS_DEGREES = 5
 // just to satisfy this function's parameter. A server route in particular must not depend on a
 // client feature's wire type just to call this.
 export function hasKnownLocation(point: GeoPoint): boolean {
+  if (!isInCoordinateRange(point)) return false
   const { lat, lon } = point
   if (lat === 0 || lon === 0) return false
   return Math.abs(lat) > NULL_ISLAND_RADIUS_DEGREES || Math.abs(lon) > NULL_ISLAND_RADIUS_DEGREES
