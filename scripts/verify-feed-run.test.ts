@@ -19,6 +19,7 @@ type Options = {
   scenario4HasRows: boolean
   scenario4NeverSettles: boolean // keeps the scenario 4 content in the hidden container
   scenario4Responses: ResponseStub[] // emitted on the scenario 4 reload, besides the stubbed one
+  scenario4NoticePilotLabel: 'link' | 'omitted' | 'unlinked' | 'wrong-href' // how the notice shows the failing pilot
 }
 
 type RouteHandler = (route: { fulfill: (response: { status: number }) => Promise<void> }) => unknown
@@ -40,7 +41,13 @@ function rowsHtml(trackLabels: string[]): string {
 }
 
 function failedPilotsNoticeHtml(): string {
-  return `<div>Some followed pilots could not be loaded: Pilot ${FAILING_PILOT_ID} ${FAILING_PILOT_MESSAGE}</div>`
+  const labels = {
+    link: `<a href="/pilots/${FAILING_PILOT_ID}">Pilot ${FAILING_PILOT_ID}</a> — `,
+    unlinked: `<span>Pilot ${FAILING_PILOT_ID}</span> — `,
+    'wrong-href': `<a href="/pilots/search">Pilot ${FAILING_PILOT_ID}</a> — `,
+    omitted: '',
+  }
+  return `<div>Some followed pilots could not be loaded: ${labels[stand.options.scenario4NoticePilotLabel]}${FAILING_PILOT_MESSAGE}</div>`
 }
 
 function contentHtml(): string {
@@ -161,7 +168,7 @@ let logLines: string[]
 let exitCodes: (number | undefined)[]
 const originalArgv = process.argv
 
-const DEFAULT_OPTIONS: Options = { scenario4HasRows: true, scenario4NeverSettles: false, scenario4Responses: [] }
+const DEFAULT_OPTIONS: Options = { scenario4HasRows: true, scenario4NeverSettles: false, scenario4Responses: [], scenario4NoticePilotLabel: 'link' }
 
 async function runScript(options: Partial<Options> = {}) {
   stand.options = { ...DEFAULT_OPTIONS, ...options }
@@ -214,6 +221,7 @@ describe('verify-feed.mts when each page streams its content outside main before
     expect(logLines).toContain('ok - empty state links to /pilots/search')
     expect(logLines).toContain('ok - signed-out home: links to /pilots/search')
     expect(logLines).toContain('ok - signed-out home: links to /countries')
+    expect(logLines).toContain('ok - failure-surfacing: the failing pilot is identified by id in the notice')
     expect(logLines.filter((line) => line.startsWith('FAIL'))).toEqual([])
     expect(logLines.at(-1)).toBe('PASS - flight feed browser assertion passed')
     expect(exitCodes).toEqual([])
@@ -226,6 +234,20 @@ describe('verify-feed.mts when each page streams its content outside main before
       'ok - failure-surfacing: no unexpected 4xx/5xx responses or failed requests (saw: none)',
     ])
   })
+})
+
+describe('verify-feed.mts scenario 4 failing-pilot id check', () => {
+  const ID_CHECK_FAIL = 'FAIL - failure-surfacing: the failing pilot is identified by id in the notice'
+
+  it.each(['omitted', 'unlinked', 'wrong-href'] as const)(
+    'prints FAIL and exits 1 when the notice shows the message but the Pilot label is %s',
+    async (scenario4NoticePilotLabel) => {
+      await runScript({ scenario4NoticePilotLabel })
+
+      expect(logLines).toContain(ID_CHECK_FAIL)
+      expect(exitCodes).toEqual([1])
+    },
+  )
 })
 
 describe('verify-feed.mts scenario 4 failed-request report', () => {
