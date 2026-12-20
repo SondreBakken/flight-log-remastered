@@ -4,7 +4,7 @@ import { useActionState, useState } from 'react'
 import { EditableValueRow } from '@/components/editable-value-row'
 import { catchActionRejection } from '@/lib/server-actions/catch-action-rejection'
 import { saveDisplayName } from './actions'
-import { submitWithoutReset } from './submit-without-reset'
+import { submitWithoutReset } from '@/lib/server-actions/submit-without-reset'
 import type { AccountFormState } from './account-form-state'
 
 const initialState: AccountFormState = { status: 'idle' }
