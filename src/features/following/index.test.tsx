@@ -284,6 +284,7 @@ describe('Following', () => {
         { href: '/pilots/11', text: 'Ada' },
         { href: '/countries/160/takeoffs/3', text: 'Hamar · Country 160' },
       ])
+      expect(html).toContain('Norway')
       expect(html).not.toContain('Last flight')
     })
   })
