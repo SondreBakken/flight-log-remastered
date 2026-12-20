@@ -208,9 +208,37 @@ describe('PilotLogbook year groups', () => {
     const totals = [...details.querySelectorAll('tfoot tr')]
     for (const tr of totals) {
       expect(tr.className).toContain('max-sm:block')
-      expect([...tr.querySelectorAll('td')].map((td) => td.getAttribute('data-label'))).toEqual(['Flights', 'Time', 'Distance'])
+      expect([...tr.querySelectorAll('td')].map((td) => td.getAttribute('data-label'))).toEqual(['Flights', 'Time', 'Distance', null])
+      expect(tr.querySelector('td:last-child')?.className).toContain('max-sm:hidden')
     }
     expect(totals).toHaveLength(3)
+  })
+
+  it('places each footer total under its own header column', () => {
+    const { container } = renderLogbook([
+      flight({ tripId: 1, date: '2026-07-01', duration: '1:00', distanceKm: 10 }),
+      ...FLIGHTS,
+    ])
+    const sections = [...container.querySelectorAll('details')]
+    expect(sections.length).toBeGreaterThan(1)
+
+    for (const details of sections) {
+      const headers = [...details.querySelectorAll('thead th')].map((th) => th.textContent)
+      const footers = [...details.querySelectorAll('tfoot tr')]
+      expect(footers).toHaveLength(3)
+      for (const tr of footers) {
+        let column = 0
+        const headerAbove: Record<string, string | null> = {}
+        for (const cell of tr.cells) {
+          const label = cell.getAttribute('data-label')
+          if (label) headerAbove[label] = headers[column]
+          column += cell.colSpan
+        }
+        expect(tr.cells[0].tagName).toBe('TH')
+        expect(headerAbove).toEqual({ Flights: 'Glider', Time: 'Time', Distance: 'Distance' })
+        expect(column).toBe(headers.length)
+      }
+    }
   })
 
   it('styles the table with the form layer: rule header and footer borders, muted footer', () => {

@@ -164,15 +164,18 @@ function YearSection({
   )
 }
 
-// Below sm: the three value cells stack under the label row, so the colSpan={3} label cell
-// becomes a block of its own instead of spanning columns that no longer exist.
+// The colSpan={2} label cell and the Flights cell sit over Date, Takeoff and Glider, so Time and
+// Distance land under their own headers; the empty cell fills the Track column.
+// Below sm: the value cells stack under the label row, so the label cell becomes a block of its own
+// and the filler cell is hidden instead of rendering an empty line.
 function TotalsRow({ label, totals }: { label: string; totals: LogbookTotals }) {
   return (
     <tr className="border-t border-rule max-sm:block max-sm:py-2 tabular-nums text-muted">
-      <th className="py-2 pr-4 text-left max-sm:block max-sm:py-0.5 max-sm:pr-0" colSpan={3} scope="row">{label}</th>
+      <th className="py-2 pr-4 text-left max-sm:block max-sm:py-0.5 max-sm:pr-0" colSpan={2} scope="row">{label}</th>
       <td className={`py-2 pr-4 text-right whitespace-nowrap ${STACKED_CELL}`} data-label="Flights">{pluralize(totals.flightCount, 'flight')}</td>
       <td className={`py-2 pr-4 text-right whitespace-nowrap ${STACKED_CELL}`} data-label="Time">{formatHours(totals.minutes)}</td>
-      <td className={`py-2 text-right whitespace-nowrap ${STACKED_CELL}`} data-label="Distance">{totals.distanceKm.toFixed(1)} km</td>
+      <td className={`py-2 pr-4 text-right whitespace-nowrap ${STACKED_CELL}`} data-label="Distance">{totals.distanceKm.toFixed(1)} km</td>
+      <td className="py-2 max-sm:hidden" />
     </tr>
   )
 }
