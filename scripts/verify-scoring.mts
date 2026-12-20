@@ -3,6 +3,7 @@ import { chromium, type Page } from 'playwright'
 import { XMLParser } from 'fast-xml-parser'
 import type { GeoJSONSource } from 'maplibre-gl'
 import { ERROR_PAGE_HEADING } from '../src/app/error-heading'
+import { isClosedRingRotationOfOwnCoordinates, isRotationOfOwnCoordinates } from './lib/coordinate-rotation'
 import { hasErrorPageHeading } from './lib/error-page'
 import { createReporter } from './lib/verify-report'
 import { waitForCondition, waitForMapSettled, waitForPaintIdle } from './lib/verify-settle'
@@ -524,22 +525,6 @@ function ownTriangleCoordinates(
   return { loop: parseCoordinatePairs(loopRaw), connector: parseCoordinatePairs(connectorRaw) }
 }
 
-// Rotation-tolerant (a closed loop can legitimately be listed starting at any of its 3 distinct
-// vertices) and float-epsilon-tolerant (the rendered points and the placemark's own MultiGeometry
-// points are two separately recorded coordinate copies in the same KML) — mirrors
-// check-scoring.mts's own isRotationOfOwnCoordinates, not an exact-order/exact-value match.
-function isRotationOfOwnCoordinates(rendered: Array<[number, number]>, own: Array<[number, number]>): boolean {
-  if (rendered.length !== own.length) return false
-  const n = rendered.length
-  const EPSILON = 1e-6
-  const closeEnough = (a: [number, number], b: [number, number]) =>
-    Math.abs(a[0] - b[0]) < EPSILON && Math.abs(a[1] - b[1]) < EPSILON
-  for (let rotation = 0; rotation < n; rotation++) {
-    if (rendered.every((point, i) => closeEnough(point, own[(i + rotation) % n]))) return true
-  }
-  return false
-}
-
 await runScene({
   tripId: 233524,
   label: 'trip 233524',
@@ -611,7 +596,7 @@ await runScene({
     if (existsSync(triangleFixturePath)) {
       const ownFlatTriangle = ownTriangleCoordinates(readFileSync(triangleFixturePath, 'utf8'), 'distance_flat_triangle')
       report(
-        ownFlatTriangle !== null && loop !== undefined && isRotationOfOwnCoordinates(loop, ownFlatTriangle.loop),
+        ownFlatTriangle !== null && loop !== undefined && isClosedRingRotationOfOwnCoordinates(loop, ownFlatTriangle.loop),
         `trip 233524: the rendered loop feature's points match the flat triangle placemark's own MultiGeometry loop coordinates, not some other placemark's points (got ${JSON.stringify(loop)}, expected up to rotation ${JSON.stringify(ownFlatTriangle?.loop)})`,
       )
       report(

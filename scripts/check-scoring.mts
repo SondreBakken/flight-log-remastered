@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { XMLParser } from 'fast-xml-parser'
 import { parseTrack } from '../src/lib/flightlog/parse-track'
+import { isClosedRingRotationOfOwnCoordinates, isRotationOfOwnCoordinates } from './lib/coordinate-rotation'
 import type {
   ScoringGeometry,
   ScoringGeometryKind,
@@ -355,26 +356,6 @@ function ownTriangleCoordinates(
   return { loop: parseCoordinatePairs(loopRaw), connector: parseCoordinatePairs(connectorRaw) }
 }
 
-// Rotation-tolerant, not permutation-tolerant: track-233524's own distance_out_and_return
-// placemark lists its <coordinates> starting one turnpoint later than its own track_idx does
-// (confirmed against the description table's Pos. column and each row's DMS lat/lon —
-// track_idx is the correct order, the LineString is simply rotated relative to it) — a real,
-// benign KML shape on flightlog.org's own server, not a parser bug. Tolerating an arbitrary
-// permutation instead would also let a genuine off-by-one slip through if it happened to
-// reproduce the same SET of points; a rotation is far narrower than that, and the +1 mutation
-// below is what proves it still is.
-function isRotationOfOwnCoordinates(resolved: Array<[number, number]>, own: Array<[number, number]>): boolean {
-  if (resolved.length !== own.length) return false
-  const n = resolved.length
-  const EPSILON = 1e-6
-  const closeEnough = (a: [number, number], b: [number, number]) =>
-    Math.abs(a[0] - b[0]) < EPSILON && Math.abs(a[1] - b[1]) < EPSILON
-  for (let rotation = 0; rotation < n; rotation++) {
-    if (resolved.every((point, i) => closeEnough(point, own[(i + rotation) % n]))) return true
-  }
-  return false
-}
-
 for (const file of requiredFixtures) {
   const tripId = Number(file.match(/(\d+)/)?.[1])
   const kml = readFileSync(file, 'utf8')
@@ -413,7 +394,7 @@ for (const file of requiredFixtures) {
       track.points[index].lat,
     ])
     assert(
-      own !== null && isRotationOfOwnCoordinates(resolvedClosedLoop, own.loop),
+      own !== null && isClosedRingRotationOfOwnCoordinates(resolvedClosedLoop, own.loop),
       `${file}: ${kind}'s loop indices resolve (up to rotation) to the placemark's own loop coordinates`,
     )
     assert(
