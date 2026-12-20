@@ -32,6 +32,19 @@ describe('distinctSiteCount', () => {
     const flights = [flight({ takeoff: 'Voss' }), flight({ takeoff: 'Voss' }), flight({ takeoff: 'Sunnfjord' })]
     expect(distinctSiteCount(flights)).toBe(2)
   })
+
+  it('does not count a link-less (null) takeoff as a site', () => {
+    const flights = ['Voss', 'Sunnfjord', 'Loen', 'Hornindal'].map((takeoff) => flight({ takeoff }))
+    expect(distinctSiteCount([...flights, flight({ takeoff: null })])).toBe(4)
+  })
+
+  it('returns 0 for only null takeoffs', () => {
+    expect(distinctSiteCount([flight({ takeoff: null }), flight({ takeoff: null })])).toBe(0)
+  })
+
+  it('returns 0 for no flights', () => {
+    expect(distinctSiteCount([])).toBe(0)
+  })
 })
 
 describe('singleFlightsOverMinutes', () => {
