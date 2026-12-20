@@ -42,8 +42,8 @@ export type PilotFeedSuccess = {
   // resolved `ts` this load) above it is new; at or below it, seenTripIdsAtLoad decides (the
   // watermark alone cannot say whether a flight below it was ever rendered).
   watermarkAtLoad: string | null
-  // The same capture-before-write discipline as watermarkAtLoad, for flights with NO resolved
-  // `ts` this load: this pilot's remembered set of previously-RENDERED trip ids, as it stood the
+  // The same capture-before-write discipline as watermarkAtLoad: this pilot's remembered set of
+  // previously-RENDERED trip ids, as it stood the
   // instant their fetch settled, from seen-trip-store (@/lib/seen-trip-store/storage). Deliberately
   // not scoped to literally-untracked flights only — it also holds a TRACKED flight's id, so that
   // if a LATER load's MAX_YEARS_PER_PILOT window slides past that flight's year and its `ts` goes
@@ -52,7 +52,11 @@ export type PilotFeedSuccess = {
   // that flight would silently re-announce as new every time the window moves). `null` means no
   // entry has ever been recorded for this pilot — either a genuine first visit, or every
   // previously-remembered id has since aged out of this pilot's fetch window (see
-  // seen-trip-ids.ts's replaceSeenTripIds) — both read the same way, as "new".
+  // seen-trip-ids.ts's replaceSeenTripIds) — both read the same way, as "new" for a flight with
+  // no resolved `ts`. It decides two cases: a flight with NO resolved `ts` this load, and a
+  // TRACKED flight at or below watermarkAtLoad (classifyTrackedNewness: in the set is not-new,
+  // absent is new). A null set keeps such a tracked flight not-new, the opposite of the
+  // untracked null default.
   seenTripIdsAtLoad: ReadonlySet<number> | null
 }
 
@@ -74,7 +78,8 @@ export type FetchedPilotFeedResult = FetchedPilotFeedSuccess | PilotFeedFailure
 
 // A flight's "new since last visit" status. Only ever two states, not three: every flight either
 // has a resolved `ts` this load (compare against the watermark, then id memory for one at or
-// below it, classifyTrackedNewness) or it doesn't (id memory alone, classifyUntrackedNewness) — see toFeedEntries below. The
+// below it, classifyTrackedNewness) or it doesn't (id memory alone, classifyUntrackedNewness) —
+// see toFeedEntries below. The
 // 'unknown' state this type used to carry (a flight with genuinely no signal to check at all) is
 // deliberately removed, not kept as unreachable dead code: id memory now remembers EVERY rendered
 // flight's id, tracked or not (see PilotFeedSuccess's seenTripIdsAtLoad doc comment), so a flight

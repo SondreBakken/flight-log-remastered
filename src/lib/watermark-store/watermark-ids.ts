@@ -63,7 +63,8 @@ export function removeWatermark(watermarks: ReadonlyMap<PilotId, Timestamp>, pil
 // greater-than-or-equal: reusing the newest `ts` shown (see feed.ts's shownTrackedTsByPilot) as
 // the candidate is exactly the inclusive-boundary bug this store exists to avoid — flight
 // comparison against the watermark (also strict `>`, see feed.ts's classifyTrackedNewness) means
-// a flight whose `ts` equals the watermark is correctly "not new", but the watermark ITSELF must
+// a flight whose `ts` equals the watermark is "not new" only when its trip id is in the seen set
+// (or the set is null), but the watermark ITSELF must
 // still accept being set to that same value once; only a candidate that is not an improvement
 // over what's already stored is a no-op here. A candidate for a pilot with no prior watermark
 // always wins (`current === undefined`).

@@ -180,7 +180,8 @@ export function useFlightFeedResults(
         }
         const fetched = settled.result
         const pilotId = fetched.pilotId
-        // Read (capturePilotBaseline reads getWatermark / getSeenTripIds once per visit), not write: the write side — advancing this
+        // Read (capturePilotBaseline reads getWatermark / getSeenTripIds once per visit), not
+        // write: the write side — advancing this
         // pilot's stored watermark, and replacing their stored seen-trip set — happens once,
         // below, only after every task has settled AND only for flights that actually end up
         // rendered (see the .finally() block and blocking finding #1: advancing here, per
