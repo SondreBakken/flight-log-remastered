@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
 import type { Database } from '@/lib/db/client'
 import { postgresErrorCode } from '@/lib/db/postgres-error-code'
+import { redactQueryError } from '@/lib/db/redact-query-error'
 import { ProfilesQueryError } from './profiles-query-error'
 
 // confirm_pilot_verification (drizzle/0002_domain_functions.sql) raises AL001 once a pending
@@ -22,8 +23,9 @@ export async function confirmPilotVerification(db: Database, userId: string, sub
   } catch (error) {
     if (postgresErrorCode(error) === LOCKED_OUT) return { kind: 'locked-out' }
 
-    console.error('[profiles] failed to confirm pilot verification:', error)
-    throw new ProfilesQueryError(`Failed to confirm the pilot verification of user ${userId}`, { cause: error })
+    const redacted = redactQueryError(error)
+    console.error('[profiles] failed to confirm pilot verification:', redacted)
+    throw new ProfilesQueryError(`Failed to confirm the pilot verification of user ${userId}`, { cause: redacted })
   }
 }
 

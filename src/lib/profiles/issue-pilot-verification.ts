@@ -3,6 +3,7 @@ import 'server-only'
 import { sql } from 'drizzle-orm'
 import type { Database } from '@/lib/db/client'
 import { postgresErrorCode } from '@/lib/db/postgres-error-code'
+import { redactQueryError } from '@/lib/db/redact-query-error'
 import { generateOtpCode } from './generate-otp-code'
 import { ProfilesQueryError } from './profiles-query-error'
 
@@ -34,8 +35,9 @@ export async function issuePilotVerification(db: Database, userId: string, scrap
     if (errorCode === NO_LINKED_PILOT_ID) return { kind: 'no-linked-pilot-id' }
     if (errorCode === RATE_LIMITED) return { kind: 'rate-limited' }
 
-    console.error('[profiles] failed to issue pilot verification:', error)
-    throw new ProfilesQueryError(`Failed to issue a pilot verification code for user ${userId}`, { cause: error })
+    const redacted = redactQueryError(error)
+    console.error('[profiles] failed to issue pilot verification:', redacted)
+    throw new ProfilesQueryError(`Failed to issue a pilot verification code for user ${userId}`, { cause: redacted })
   }
 }
 
