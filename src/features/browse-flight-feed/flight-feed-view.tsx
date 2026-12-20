@@ -321,16 +321,16 @@ function NewSinceLastVisitNotice({
 }) {
   if (isLoading) return null
   if (!hasSeenBefore) {
-    // Every flight below genuinely reads 'new' right now (classifyTrackedNewness/
+    // Every pilot-sourced row reads 'new' right now (classifyTrackedNewness/
     // classifyUntrackedNewness's null-signal default, since no watermark or seen-trip entry
-    // exists for any followed pilot yet) — the "New" badges ARE showing. This caption used to
-    // claim the opposite ("nothing is marked new yet"), which was false the moment #62 gave
-    // untracked flights the same default (worst for an all-untracked pilot, previously the one
-    // case where that claim was actually true). Describe what's really on screen instead.
+    // exists for any followed pilot yet) — those "New" badges ARE showing. Takeoff rows never
+    // read 'new' (see toSiteFeedEntries), and they share this feed, so the text scopes its claim
+    // to the followed pilots instead of the whole table.
     return (
       <p className="text-sm opacity-70">
-        This is the first time your followed pilots&apos; flights have been checked, so everything
-        below is shown as new; a real &quot;since your last visit&quot; comparison starts from here.
+        This is the first time your followed pilots&apos; flights have been checked, so each of
+        their flights is shown as new; a real &quot;since your last visit&quot; comparison starts
+        from here.
       </p>
     )
   }
