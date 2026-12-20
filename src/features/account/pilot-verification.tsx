@@ -2,6 +2,7 @@
 
 import { useCallback, useState, useSyncExternalStore } from 'react'
 import { ShieldCheck } from 'lucide-react'
+import { LocalDateTime } from '@/components/local-date-time'
 import { startPilotVerificationAction } from './actions'
 import { ConfirmPilotVerificationForm } from './confirm-pilot-verification-form'
 import type { PilotId } from '@/lib/flightlog/types'
@@ -187,9 +188,14 @@ export function PilotVerification({ status, pilotId, onStatusChanged }: PilotVer
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <p className="text-sm opacity-70">
-          {isCodeExpired
-            ? `The code sent to ${status.email} has expired. Send a new code to get a fresh one.`
-            : `Check ${status.email} for your verification code. It expires at ${formatExpiry(status.otpExpiresAt)}.`}
+          {isCodeExpired ? (
+            `The code sent to ${status.email} has expired. Send a new code to get a fresh one.`
+          ) : (
+            <>
+              Check {status.email} for your verification code. It expires at{' '}
+              <LocalDateTime options={{ hour: '2-digit', minute: '2-digit' }} value={status.otpExpiresAt} />.
+            </>
+          )}
         </p>
         {/* Keyed on the issued code: its confirm result and typed input belong to that code, so a new
             otpExpiresAt remounts the form (#427). The same otpExpiresAt (a rate-limited resend) is
@@ -241,10 +247,6 @@ function useIsCodeExpired(otpExpiresAt: Date | null): boolean {
   const getSnapshot = () => expiresMs != null && Date.now() >= expiresMs
 
   return useSyncExternalStore(subscribe, getSnapshot, () => false)
-}
-
-function formatExpiry(otpExpiresAt: Date): string {
-  return otpExpiresAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
 
 // startPilotVerificationAction takes no arguments — like followPilotAction/unfollowPilotAction

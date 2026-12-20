@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { Trash2 } from 'lucide-react'
+import { LocalDateTime } from '@/components/local-date-time'
 import type { Comment } from '@/lib/comments/types'
 import { catchActionRejection } from '@/lib/server-actions/catch-action-rejection'
 import { deleteCommentAction } from './actions'
@@ -30,7 +31,7 @@ export function CommentItem({ comment, isOwnComment, tripId }: CommentItemProps)
       <p className="text-xs font-medium opacity-70">{comment.displayName ?? 'Anonymous'}</p>
       <p className="whitespace-pre-line">{comment.body}</p>
       <div className="mt-1 flex items-center justify-between gap-2">
-        <p className="text-xs opacity-60">{formatCommentDate(comment.createdAt)}</p>
+        <p className="text-xs opacity-60"><LocalDateTime options={{ dateStyle: 'medium', timeStyle: 'short' }} value={new Date(comment.createdAt)} /></p>
         {isOwnComment && (
           <button
             className="flex items-center gap-1 text-xs underline underline-offset-2 disabled:opacity-50"
@@ -46,8 +47,4 @@ export function CommentItem({ comment, isOwnComment, tripId }: CommentItemProps)
       {error && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>}
     </li>
   )
-}
-
-function formatCommentDate(createdAt: string): string {
-  return new Date(createdAt).toLocaleString()
 }
