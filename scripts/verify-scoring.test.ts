@@ -1,5 +1,6 @@
 import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SCORING_LAYER_ID, SCORING_LINE_COLOR } from '../src/features/show-flight-track/colors'
 
 // Runs scripts/verify-scoring.mts end to end against a stand-in browser and reads the colour
 // line of scene 1 (trip 1001428). The stand-in's screenshots are synthetic frames: a varied
@@ -11,9 +12,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 type Scenario = 'line-drawn' | 'empty-source' | 'layer-absent'
 type LayoutCall = [string, string, string]
 
-const SCORING_LAYER = 'scoring-overlay-line'
+function hexToRgb(hex: string): [number, number, number] {
+  const value = parseInt(hex.slice(1), 16)
+  return [(value >> 16) & 0xff, (value >> 8) & 0xff, value & 0xff]
+}
+
 const CANVAS = { width: 300, height: 200 }
-const AMBER: [number, number, number] = [0xf5, 0x9e, 0x0b]
+const AMBER = hexToRgb(SCORING_LINE_COLOR)
+const FLAT_BACKGROUND: [number, number, number] = [40, 140, 140]
 const BADGES = [
   { x: 50, y: 20 },
   { x: 200, y: 20 },
@@ -33,10 +39,13 @@ const window_ = window as unknown as Record<string, unknown>
 
 function currentFramePixel(): (x: number, y: number) => [number, number, number] {
   const scenario = stand.scenario
-  const lineVisible = scenario === 'line-drawn' && stand.visibility !== 'none'
+  const layerHidden = stand.visibility === 'none'
+  const lineVisible = scenario === 'line-drawn' && !layerHidden
   const inBadge = (x: number, y: number) => BADGES.some((badge) => x >= badge.x && x < badge.x + 20 && y >= badge.y && y < badge.y + 20)
   return (x, y) => {
     if (inBadge(x, y) || (lineVisible && y >= LINE_ROW.y0 && y <= LINE_ROW.y1)) return AMBER
+    // A hidden layer captures a flat frame, so the distinct-colours check only passes on the shown capture.
+    if (layerHidden) return FLAT_BACKGROUND
     return [(x * 7) % 100, 100 + ((y * 5) % 156), 100 + (((x + y) * 3) % 156)]
   }
 }
@@ -68,7 +77,7 @@ vi.mock('playwright', () => {
         getSource: () => ({ serialize: () => ({ data: { features: [] } }) }),
         isSourceLoaded: () => true,
         loaded: () => true,
-        getLayer: (id: string) => (id === SCORING_LAYER && stand.scenario !== 'layer-absent' ? {} : undefined),
+        getLayer: (id: string) => (id === SCORING_LAYER_ID && stand.scenario !== 'layer-absent' ? {} : undefined),
         setLayoutProperty: (...args: LayoutCall) => {
           stand.layoutCalls.push(args)
           stand.visibility = args[2]
@@ -193,8 +202,8 @@ describe('verify-scoring.mts colour check on trip 1001428', () => {
 
     expect(colourLine()).toMatch(/^ok - /)
     expect(stand.layoutCalls).toEqual([
-      [SCORING_LAYER, 'visibility', 'none'],
-      [SCORING_LAYER, 'visibility', 'visible'],
+      [SCORING_LAYER_ID, 'visibility', 'none'],
+      [SCORING_LAYER_ID, 'visibility', 'visible'],
     ])
   })
 

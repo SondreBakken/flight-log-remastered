@@ -7,3 +7,5 @@ export const TRACK_LINE_COLOR = '#2563eb'
 // altitude ramp's blue-to-red range and distinct from TRACK_LINE_COLOR, so an overlaid
 // scoring line never reads as just another altitude-coloured segment of the track itself.
 export const SCORING_LINE_COLOR = '#f59e0b'
+
+export const SCORING_LAYER_ID = 'scoring-overlay-line'
