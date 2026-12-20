@@ -72,10 +72,12 @@ async function ensureTestUser(email: string): Promise<string> {
 
 // Mirrors how Better Auth's magicLink plugin stores a token (src/lib/auth/options.ts keeps the
 // plugin's default plain storage): identifier `magic-link:<token>`, value naming the email.
+// expires_at is a timestamp without time zone that drizzle reads as UTC, so the expiry is written as
+// UTC wall-clock; plain now() would be stored in the session time zone.
 async function mintMagicLinkToken(email: string): Promise<string> {
   const token = randomBytes(24).toString('base64url')
   await appDb.query(
-    `insert into verification (id, identifier, value, expires_at) values ($1, $2, $3, now() + interval '5 minutes')`,
+    `insert into verification (id, identifier, value, expires_at) values ($1, $2, $3, (now() at time zone 'utc') + interval '5 minutes')`,
     [randomUUID(), `magic-link:${token}`, JSON.stringify({ type: 'magic-link', email })],
   )
   return token
@@ -351,10 +353,14 @@ if (failureScenarioReady) {
     bodyText.includes('could not be loaded'),
     'failure-surfacing: the failed-pilots notice actually renders (this is the path an empty [] prop, or a deleted try/catch, would silently skip)',
   )
-  report(
-    bodyText.includes(String(FAILING_PILOT_ID)),
-    'failure-surfacing: the failing pilot is identified by id in the notice',
+  // The message already spells out the id, so the id must be checked on the link built from
+  // failure.pilotId, not on the body text.
+  const noticeLinksFailingPilot = await page.evaluate(
+    (id) =>
+      [...document.querySelectorAll(`main a[href="/pilots/${id}"]`)].some((a) => a.textContent?.trim() === `Pilot ${id}`),
+    FAILING_PILOT_ID,
   )
+  report(noticeLinksFailingPilot, 'failure-surfacing: the failing pilot is identified by id in the notice')
   report(
     bodyText.includes(FAILING_PILOT_MESSAGE),
     'failure-surfacing: the client-facing message from the route is shown verbatim (proves the route sends a stable string, not upstream-leaking detail, all the way to the DOM)',
