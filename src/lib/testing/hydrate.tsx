@@ -39,13 +39,21 @@ export type HydratedTree = {
 // different state on the two sides, and that difference is what this harness exists to expose.
 export function renderThenHydrate(
   element: ReactElement,
-  options: { readonly atUrl?: string; readonly serverUrl?: string } = {},
+  options: {
+    readonly atUrl?: string
+    readonly serverUrl?: string
+    // Runs between the server render and hydration: the place to change the ambient environment
+    // (time zone, locale) the way a real browser differs from the server.
+    readonly beforeHydrate?: () => void
+    readonly onRecoverableError?: (error: unknown) => void
+  } = {},
 ): HydratedTree {
   const originalHref = window.location.href
   const restoreUrl = () => window.history.replaceState(null, '', originalHref)
 
   window.history.replaceState(null, '', options.serverUrl ?? '/')
   const serverMarkup = renderToString(element)
+  options.beforeHydrate?.()
 
   window.history.replaceState(null, '', options.atUrl ?? originalHref)
   const container = document.createElement('div')
@@ -57,7 +65,7 @@ export function renderThenHydrate(
 
   let root: Root | undefined
   act(() => {
-    root = hydrateRoot(container, element)
+    root = hydrateRoot(container, element, { onRecoverableError: options.onRecoverableError })
   })
 
   return {
