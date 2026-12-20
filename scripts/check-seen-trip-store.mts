@@ -240,6 +240,27 @@ assertEqual([...(seenTripStorage.getSeenTripIds(1) ?? [])], [500], 'a storage ev
   )
 }
 
+{
+  // An ABSENT key (another tab's clear() or removeItem) is not a corrupt payload: it resets the
+  // cache to empty, so the next write builds on nothing instead of resurrecting the removed data.
+  fakeLocalStorage.removeItem(SEEN_TRIP_KEY)
+  dispatchStorageEvent(null)
+  assert(seenTripStorage.getSeenTripIds(1) === null, 'a storage event with key === null after the key was removed resets the cache to empty')
+  seenTripStorage.recordSeenTripIds(2, { fetchedTripIds: new Set([800]), renderedTripIds: new Set([800]) })
+  assertEqual(
+    JSON.parse(fakeLocalStorage.raw(SEEN_TRIP_KEY) ?? '{}'),
+    { '2': [800] },
+    'a write after a cleared-key event persists only the new entry, not the data another tab removed',
+  )
+
+  fakeLocalStorage.setItem(SEEN_TRIP_KEY, JSON.stringify({ 1: [700] }))
+  dispatchStorageEvent(SEEN_TRIP_KEY)
+  assertEqual([...(seenTripStorage.getSeenTripIds(1) ?? [])], [700], 'baseline before the removeItem event is applied')
+  fakeLocalStorage.removeItem(SEEN_TRIP_KEY)
+  dispatchStorageEvent(SEEN_TRIP_KEY)
+  assert(seenTripStorage.getSeenTripIds(1) === null, 'a storage event for our own key after removeItem resets the cache to empty')
+}
+
 // Re-sync to a clean, known baseline before the boundary-guard sections below.
 fakeLocalStorage.setItem(SEEN_TRIP_KEY, JSON.stringify({ 900024: [200, 300], 12677: [1] }))
 dispatchStorageEvent(SEEN_TRIP_KEY)
