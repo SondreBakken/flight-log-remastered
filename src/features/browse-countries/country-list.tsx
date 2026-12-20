@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { NameFilterInput } from '@/components/name-filter-input'
 import { useState } from 'react'
+import { pluralize } from '@/lib/text/pluralize'
 import type { CountryListData } from './build-country-rows'
 
 type Entry = { countryId: number; name: string; counts?: { pilots: number; clubs: number } }
@@ -30,7 +31,7 @@ export default function CountryList({ data }: { data: CountryListData }) {
               <Link href={`/countries/${entry.countryId}`}>{entry.name}</Link>
               {entry.counts && (
                 <span className="text-xs opacity-60">
-                  {entry.counts.pilots} pilots, {entry.counts.clubs} clubs
+                  {pluralize(entry.counts.pilots, 'pilot')}, {pluralize(entry.counts.clubs, 'club')}
                 </span>
               )}
             </li>

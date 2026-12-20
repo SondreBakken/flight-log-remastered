@@ -94,7 +94,7 @@ function PilotHeader({
         {[pilot.club, pilot.country].filter(Boolean).join(' · ')}
       </p>
       <p className="text-sm opacity-70">
-        {flightCount} flights shown · {trackCount} GPS tracks
+        {pluralize(flightCount, 'flight')} shown · {pluralize(trackCount, 'GPS track')}
       </p>
     </header>
   )
