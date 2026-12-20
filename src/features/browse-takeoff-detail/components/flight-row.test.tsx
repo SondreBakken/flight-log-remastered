@@ -70,9 +70,9 @@ describe('TakeoffFlightRow', () => {
     expect(mockPush).not.toHaveBeenCalled()
   })
 
-  // The whole-row click handler and the nested pilot link both sit on the same row; without
-  // stopping propagation on the wrapping div around the pilot link and FollowButton, clicking
-  // the pilot name would ALSO push to the flight page.
+  // The whole-row click handler and the nested pilot link both sit on the same row; without the
+  // handler's target check for a nested anchor or button, clicking the pilot name would ALSO
+  // push to the flight page.
   it('does not navigate to the flight page when the nested pilot link is clicked', () => {
     remountRow(BASE_FLIGHT)
     const pilotLink = screen.getByRole('link', { name: 'Pilot Eighteen' })
@@ -101,14 +101,41 @@ describe('TakeoffFlightRow', () => {
     expect(spaceEvent.defaultPrevented).toBe(false)
   })
 
-  // FollowButton has no onClick prop of its own to hook stopPropagation into — propagation is
-  // stopped on the wrapping div instead (see flight-row.tsx's own doc comment), so this pins
-  // that the follow button itself is also protected, not just the pilot link beside it.
+  // FollowButton has no onClick prop of its own, so the row's click handler skips any click whose
+  // target sits inside a button (see flight-row.tsx's own doc comment); this pins that the follow
+  // button itself is also protected, not just the pilot link beside it.
   it('does not navigate to the flight page when the follow button is clicked', () => {
     remountRow(BASE_FLIGHT, false, true)
     const followButton = screen.getByRole('button', { name: 'Follow' })
 
     fireEvent.click(followButton)
+
+    expect(mockPush).not.toHaveBeenCalled()
+  })
+
+  it('navigates to the flight page when the blank part of the Pilot cell is clicked', () => {
+    const row = remountRow(BASE_FLIGHT)
+    const pilotWrapper = row.querySelector('td[data-label="Pilot"] > div') as HTMLDivElement
+
+    fireEvent.click(pilotWrapper)
+
+    expect(mockPush).toHaveBeenCalledTimes(1)
+    expect(mockPush).toHaveBeenCalledWith('/flights/9000006')
+  })
+
+  it('does not navigate to the flight page when the follow button icon is clicked', () => {
+    remountRow(BASE_FLIGHT, false, true)
+    const icon = screen.getByRole('button', { name: 'Follow' }).querySelector('svg') as SVGElement
+
+    fireEvent.click(icon)
+
+    expect(mockPush).not.toHaveBeenCalled()
+  })
+
+  it('does not navigate to the flight page when the signed-out sign-in link is clicked', () => {
+    remountRow(BASE_FLIGHT, false, false)
+
+    fireEvent.click(screen.getByRole('link', { name: 'Sign in to follow' }))
 
     expect(mockPush).not.toHaveBeenCalled()
   })
