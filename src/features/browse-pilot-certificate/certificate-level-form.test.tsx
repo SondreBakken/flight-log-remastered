@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { CertificateLevelForm } from './certificate-level-form'
 import { renderInErrorBoundary } from '@/lib/testing/error-boundary'
 
@@ -91,11 +91,24 @@ describe('CertificateLevelForm, saving', () => {
     mockSaveCertificateLevelAction.mockResolvedValue({ status: 'error', message: 'Something went wrong saving your certificate level. Try again.' })
     render(<CertificateLevelForm currentLevel="PP2" />)
     openEditor()
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'PP4' } })
 
     fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
 
     await screen.findByText('Something went wrong saving your certificate level. Try again.')
     screen.getByRole('combobox')
+    expect(mockRefresh).not.toHaveBeenCalled()
+  })
+
+  it('closes without saving when the level is unchanged', async () => {
+    render(<CertificateLevelForm currentLevel="PP3" />)
+    openEditor()
+
+    fireEvent.submit(screen.getByRole('combobox').closest('form')!)
+    await act(async () => {})
+
+    expect(mockSaveCertificateLevelAction).not.toHaveBeenCalled()
+    expect(screen.queryByRole('combobox')).toBeNull()
     expect(mockRefresh).not.toHaveBeenCalled()
   })
 
@@ -127,6 +140,7 @@ describe('CertificateLevelForm focus', () => {
     mockSaveCertificateLevelAction.mockResolvedValue({ status: 'success' })
     render(<CertificateLevelForm currentLevel="PP3" />)
     openEditor()
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'PP4' } })
 
     fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
 
