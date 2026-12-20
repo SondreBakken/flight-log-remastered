@@ -11,6 +11,8 @@ sequenceDiagram
     Viewer->>Session: follow a pilot, identity from the session
     alt viewer not signed in
         Session-->>Viewer: refused, sign in to follow pilots
+    else pilot id invalid
+        Session-->>Viewer: refused, not a valid pilot id
     else viewer signed in
         Session->>Flightlog: look up the pilot's name, giving up after 3 seconds
         Flightlog-->>Session: name, or nothing when the lookup fails or is slow
@@ -30,7 +32,7 @@ sequenceDiagram
 
 | Element | Path |
 |---|---|
-| Viewer | src/components/follow-button/actions.ts:34 |
+| Viewer | src/components/follow-button/actions.ts:38 |
 | Session | src/lib/auth/current-user.ts |
 | Flightlog | src/components/follow-button/lookup-follow-name.ts |
 | Follow | src/lib/follows/follow-pilot.ts |
