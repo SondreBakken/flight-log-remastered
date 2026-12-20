@@ -28,7 +28,7 @@ export type StoredRead<T> = { readonly ok: true; readonly value: T } | { readonl
 export type CachedStoreConfig<T> = {
   readonly storageKey: string
   readonly empty: T
-  readonly parse: (raw: string | null) => StoredRead<T>
+  readonly parse: (raw: string) => StoredRead<T>
   readonly serialize: (value: T) => string
   readonly equal: (a: T, b: T) => boolean
   readonly maxRawLength: number
@@ -54,7 +54,11 @@ export function createCachedStore<T>(config: CachedStoreConfig<T>): CachedStore<
   function read(): StoredRead<T> {
     if (typeof window === 'undefined') return { ok: false }
     try {
-      return config.parse(window.localStorage.getItem(config.storageKey))
+      const raw = window.localStorage.getItem(config.storageKey)
+      // An absent key is a real state (first visit, or another tab cleared it), not a corrupt
+      // payload, so it reads as empty rather than as a failure to keep the last value over.
+      if (raw === null) return { ok: true, value: config.empty }
+      return config.parse(raw)
     } catch {
       // Safari private mode and disabled storage throw on access.
       return { ok: false }
@@ -100,7 +104,8 @@ export function createCachedStore<T>(config: CachedStoreConfig<T>): CachedStore<
   // write that regression back. This refreshes the cache only; there is no subscriber list.
   //
   // `event.key === null` means another tab called localStorage.clear(), which clears our key
-  // too, so it must not be filtered out.
+  // too, so it must not be filtered out. That cleared key reads as `empty`, so the cache resets
+  // instead of writing the removed data back on the next commit.
   function handleStorageEvent(event: StorageEvent): void {
     if (event.key !== null && event.key !== config.storageKey) return
     const result = read()

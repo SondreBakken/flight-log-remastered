@@ -232,6 +232,27 @@ assertEqual(watermarkStorage.getWatermark(1), '20260101000000', 'a storage event
   )
 }
 
+{
+  // An ABSENT key (another tab's clear() or removeItem) is not a corrupt payload: it resets the
+  // cache to empty, so the next write builds on nothing instead of resurrecting the removed data.
+  fakeLocalStorage.removeItem(WATERMARK_KEY)
+  dispatchStorageEvent(null)
+  assert(watermarkStorage.getWatermark(1) === null, 'a storage event with key === null after the key was removed resets the cache to empty')
+  watermarkStorage.recordSeen(2, '20260101000000')
+  assertEqual(
+    JSON.parse(fakeLocalStorage.raw(WATERMARK_KEY) ?? '{}'),
+    { '2': '20260101000000' },
+    'a write after a cleared-key event persists only the new entry, not the data another tab removed',
+  )
+
+  fakeLocalStorage.setItem(WATERMARK_KEY, JSON.stringify({ 1: '20280101000000' }))
+  dispatchStorageEvent(WATERMARK_KEY)
+  assertEqual(watermarkStorage.getWatermark(1), '20280101000000', 'baseline before the removeItem event is applied')
+  fakeLocalStorage.removeItem(WATERMARK_KEY)
+  dispatchStorageEvent(WATERMARK_KEY)
+  assert(watermarkStorage.getWatermark(1) === null, 'a storage event for our own key after removeItem resets the cache to empty')
+}
+
 // Re-sync to a clean, known baseline before the boundary-guard sections below, independent of
 // whatever the assertions above left behind.
 fakeLocalStorage.setItem(WATERMARK_KEY, JSON.stringify({ 900024: '20260601000000', 12677: '20260101000000' }))
