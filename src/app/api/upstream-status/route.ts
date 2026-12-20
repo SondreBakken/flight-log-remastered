@@ -1,4 +1,5 @@
 import { connection } from 'next/server'
+import type { UpstreamStatusReading } from '@/lib/flightlog/upstream-status'
 import { readUpstreamStatus } from '@/lib/flightlog/upstream-status-store'
 
 // Reports what recent gated requests saw of flightlog.org. It reads the in-memory window only
@@ -6,5 +7,7 @@ import { readUpstreamStatus } from '@/lib/flightlog/upstream-status-store'
 // it: a build-time file would freeze the state at build.
 export async function GET(): Promise<Response> {
   await connection()
-  return Response.json(readUpstreamStatus(Date.now()), { headers: { 'Cache-Control': 'no-store' } })
+  const now = Date.now()
+  const reading: UpstreamStatusReading = { ...readUpstreamStatus(now), serverNowMs: now }
+  return Response.json(reading, { headers: { 'Cache-Control': 'no-store' } })
 }

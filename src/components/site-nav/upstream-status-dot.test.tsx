@@ -13,6 +13,8 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+const SERVER_NOW = 1_800_000_000_000
+
 const COLORS: ReadonlyArray<[UpstreamState, string, string]> = [
   ['up', 'bg-green-500', 'flightlog.org is up'],
   ['slow', 'bg-amber-500', 'flightlog.org is slow'],
@@ -22,7 +24,7 @@ const COLORS: ReadonlyArray<[UpstreamState, string, string]> = [
 
 describe('UpstreamStatusDot', () => {
   it.each(COLORS)('shows %s as %s with the state in words', async (state, colorClass, words) => {
-    answerWith({ state, lastCheckedAt: null })
+    answerWith({ state, lastCheckedAt: null, serverNowMs: SERVER_NOW })
     render(<UpstreamStatusDot />)
 
     await waitFor(() => expect(screen.getByTestId('upstream-status-dot').className).toContain(colorClass))
@@ -30,7 +32,7 @@ describe('UpstreamStatusDot', () => {
   })
 
   it('shows the state and last checked text on hover, and hides it on leave', async () => {
-    answerWith({ state: 'up', lastCheckedAt: Date.now() - 5 * 60_000 })
+    answerWith({ state: 'up', lastCheckedAt: SERVER_NOW - 5 * 60_000, serverNowMs: SERVER_NOW })
     render(<UpstreamStatusDot />)
     const button = screen.getByRole('button')
     expect(button.getAttribute('aria-expanded')).toBe('false')
@@ -43,8 +45,21 @@ describe('UpstreamStatusDot', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 
+  it.each([
+    ['ahead', 3_600_000, 30_000, 'less than 1 min'],
+    ['behind', -3_600_000, 300_000, '5 min'],
+  ])('measures the age on the server clock when the device clock is 1 h %s', async (_name, skewMs, ageMs, expectedAge) => {
+    vi.spyOn(Date, 'now').mockReturnValue(SERVER_NOW + skewMs)
+    answerWith({ state: 'up', lastCheckedAt: SERVER_NOW - ageMs, serverNowMs: SERVER_NOW })
+    render(<UpstreamStatusDot />)
+
+    fireEvent.mouseEnter(screen.getByRole('button'))
+
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe(`flightlog.org is up, last checked ${expectedAge} ago`))
+  })
+
   it('opens on focus', () => {
-    answerWith({ state: 'unknown', lastCheckedAt: null })
+    answerWith({ state: 'unknown', lastCheckedAt: null, serverNowMs: SERVER_NOW })
     render(<UpstreamStatusDot />)
     const button = screen.getByRole('button')
 
@@ -55,7 +70,7 @@ describe('UpstreamStatusDot', () => {
   })
 
   it('opens on a tap with no prior hover', () => {
-    answerWith({ state: 'unknown', lastCheckedAt: null })
+    answerWith({ state: 'unknown', lastCheckedAt: null, serverNowMs: SERVER_NOW })
     render(<UpstreamStatusDot />)
     const button = screen.getByRole('button')
 
@@ -65,7 +80,7 @@ describe('UpstreamStatusDot', () => {
   })
 
   it('stays open when a real click follows mouseenter and focus', () => {
-    answerWith({ state: 'unknown', lastCheckedAt: null })
+    answerWith({ state: 'unknown', lastCheckedAt: null, serverNowMs: SERVER_NOW })
     render(<UpstreamStatusDot />)
     const button = screen.getByRole('button')
 
@@ -77,7 +92,7 @@ describe('UpstreamStatusDot', () => {
   })
 
   it('says no recent requests for an unknown state with a null lastCheckedAt', async () => {
-    answerWith({ state: 'unknown', lastCheckedAt: null })
+    answerWith({ state: 'unknown', lastCheckedAt: null, serverNowMs: SERVER_NOW })
     render(<UpstreamStatusDot />)
     fireEvent.focus(screen.getByRole('button'))
 
@@ -90,7 +105,7 @@ describe('UpstreamStatusDot', () => {
       'fetch',
       vi
         .fn()
-        .mockResolvedValueOnce(new Response(JSON.stringify({ state: 'up', lastCheckedAt: null }), { status: 200 }))
+        .mockResolvedValueOnce(new Response(JSON.stringify({ state: 'up', lastCheckedAt: null, serverNowMs: SERVER_NOW }), { status: 200 }))
         .mockResolvedValue(new Response(JSON.stringify({ error: 'x' }), { status: 500 })),
     )
     render(<UpstreamStatusDot />)
@@ -103,7 +118,7 @@ describe('UpstreamStatusDot', () => {
   })
 
   it('refetches on hover', async () => {
-    answerWith({ state: 'up', lastCheckedAt: null })
+    answerWith({ state: 'up', lastCheckedAt: null, serverNowMs: SERVER_NOW })
     render(<UpstreamStatusDot />)
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
 
@@ -122,14 +137,14 @@ describe('UpstreamStatusDot', () => {
       vi
         .fn()
         .mockReturnValueOnce(pending)
-        .mockResolvedValueOnce(new Response(JSON.stringify({ state: 'up', lastCheckedAt: null }), { status: 200 })),
+        .mockResolvedValueOnce(new Response(JSON.stringify({ state: 'up', lastCheckedAt: null, serverNowMs: SERVER_NOW }), { status: 200 })),
     )
     render(<UpstreamStatusDot />)
     fireEvent.mouseEnter(screen.getByRole('button'))
     await waitFor(() => expect(screen.getByTestId('upstream-status-dot').className).toContain('bg-green-500'))
 
     await act(async () => {
-      resolveOlder(new Response(JSON.stringify({ state: 'down', lastCheckedAt: null }), { status: 200 }))
+      resolveOlder(new Response(JSON.stringify({ state: 'down', lastCheckedAt: null, serverNowMs: SERVER_NOW }), { status: 200 }))
       await new Promise((r) => setTimeout(r, 0))
     })
 
@@ -147,7 +162,7 @@ describe('UpstreamStatusDot', () => {
       vi
         .fn()
         .mockReturnValueOnce(pending)
-        .mockResolvedValueOnce(new Response(JSON.stringify({ state: 'up', lastCheckedAt: null }), { status: 200 })),
+        .mockResolvedValueOnce(new Response(JSON.stringify({ state: 'up', lastCheckedAt: null, serverNowMs: SERVER_NOW }), { status: 200 })),
     )
     render(<UpstreamStatusDot />)
     fireEvent.mouseEnter(screen.getByRole('button'))
