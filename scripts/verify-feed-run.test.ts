@@ -19,7 +19,7 @@ type Options = {
   scenario4HasRows: boolean
   scenario4NeverSettles: boolean // keeps the scenario 4 content in the hidden container
   scenario4Responses: ResponseStub[] // emitted on the scenario 4 reload, besides the stubbed one
-  scenario4NoticePilotLabel: 'link' | 'omitted' | 'unlinked' // how the notice shows the failing pilot
+  scenario4NoticePilotLabel: 'link' | 'omitted' | 'unlinked' | 'wrong-href' // how the notice shows the failing pilot
 }
 
 type RouteHandler = (route: { fulfill: (response: { status: number }) => Promise<void> }) => unknown
@@ -44,6 +44,7 @@ function failedPilotsNoticeHtml(): string {
   const labels = {
     link: `<a href="/pilots/${FAILING_PILOT_ID}">Pilot ${FAILING_PILOT_ID}</a> — `,
     unlinked: `<span>Pilot ${FAILING_PILOT_ID}</span> — `,
+    'wrong-href': `<a href="/pilots/search">Pilot ${FAILING_PILOT_ID}</a> — `,
     omitted: '',
   }
   return `<div>Some followed pilots could not be loaded: ${labels[stand.options.scenario4NoticePilotLabel]}${FAILING_PILOT_MESSAGE}</div>`
@@ -238,7 +239,7 @@ describe('verify-feed.mts when each page streams its content outside main before
 describe('verify-feed.mts scenario 4 failing-pilot id check', () => {
   const ID_CHECK_FAIL = 'FAIL - failure-surfacing: the failing pilot is identified by id in the notice'
 
-  it.each(['omitted', 'unlinked'] as const)(
+  it.each(['omitted', 'unlinked', 'wrong-href'] as const)(
     'prints FAIL and exits 1 when the notice shows the message but the Pilot label is %s',
     async (scenario4NoticePilotLabel) => {
       await runScript({ scenario4NoticePilotLabel })
