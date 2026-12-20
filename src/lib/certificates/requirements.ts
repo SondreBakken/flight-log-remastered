@@ -69,7 +69,7 @@ export const CERTIFICATE_REQUIREMENTS: Record<CertificateLevel, RequirementDefin
 
 // Takes unknown because server-action arguments arrive from the client unchecked. The level is
 // matched against the known list first so a key like '__proto__' never indexes the table.
-export function isManualRequirement(level: unknown, requirementId: unknown): level is CertificateLevel {
+export function isManualRequirement(level: unknown, requirementId: unknown): boolean {
   if (!(CERTIFICATE_LEVELS as readonly unknown[]).includes(level)) return false
   return CERTIFICATE_REQUIREMENTS[level as CertificateLevel].some((r) => r.kind === 'manual' && r.id === requirementId)
 }

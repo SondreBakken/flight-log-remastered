@@ -19,13 +19,13 @@ export type UpdateCertificateLevelResult = { kind: 'saved' } | { kind: 'db-error
 // downgrade on. Saving the same level keeps the date, since it measures how long that level was
 // held. The comparison runs in the upsert's own statement so two concurrent saves cannot race it.
 export async function updateCertificateLevel(db: Database, input: UpdateCertificateLevelInput): Promise<UpdateCertificateLevelResult> {
-  const levelChange = { certificateLevel: input.level, certificateLevelSetAt: sql`now()` }
+  const insertedLevel = { certificateLevel: input.level, certificateLevelSetAt: sql`now()` }
   const stampOnlyOnChange = sql`CASE WHEN ${profiles.certificateLevel} IS DISTINCT FROM excluded.certificate_level THEN now() ELSE ${profiles.certificateLevelSetAt} END`
 
   try {
     await db
       .insert(profiles)
-      .values({ userId: input.userId, ...levelChange })
+      .values({ userId: input.userId, ...insertedLevel })
       .onConflictDoUpdate({ target: profiles.userId, set: { certificateLevel: input.level, certificateLevelSetAt: stampOnlyOnChange } })
     return { kind: 'saved' }
   } catch (error) {
