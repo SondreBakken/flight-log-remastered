@@ -12,6 +12,10 @@ export type RecentFlightsSuccessBody = {
   pilot: Pilot
   flights: Flight[]
   trackedTrips: TrackIndexEntry[]
+  // The years whose track index this response looked up (the slice's years, capped to
+  // MAX_YEARS_PER_PILOT). A flight outside them has no `trackedTrips` entry because it was never
+  // checked, not because it has no track.
+  resolvedTrackYears: number[]
 }
 
 export type RecentFlightsErrorBody = {
@@ -46,6 +50,17 @@ function legacyTrackedTrips(candidate: Record<string, unknown>): TrackIndexEntry
   return candidate.trackedTripIds.map((tripId) => ({ tripId, updatedAt: '' }))
 }
 
+// Transitional, for the same cache window as legacyTrackedTrips: a body cached from BEFORE
+// `resolvedTrackYears` existed has no such field. Absent reads as "no year was looked up" (`[]`),
+// so such a body is still a success whose untracked rows show as unknown rather than a hard
+// failure. A field that is present but not an array of numbers is malformed.
+function parseResolvedTrackYears(candidate: Record<string, unknown>): number[] | null {
+  const years = candidate.resolvedTrackYears
+  if (years === undefined) return []
+  if (!Array.isArray(years) || !years.every((year): year is number => typeof year === 'number')) return null
+  return years
+}
+
 // Validated at the boundary, not cast — this crossed a network hop (our own route, but still
 // `unknown` on arrival), so a shape mismatch must be a handled failure for that pilot, not a
 // runtime crash reading `.pilot` off something else. Returns the normalized body (always the
@@ -63,5 +78,13 @@ export function parseRecentFlightsSuccessBody(value: unknown): RecentFlightsSucc
       : legacyTrackedTrips(candidate)
   if (trackedTrips === null) return null
 
-  return { pilot: candidate.pilot as Pilot, flights: candidate.flights as Flight[], trackedTrips }
+  const resolvedTrackYears = parseResolvedTrackYears(candidate)
+  if (resolvedTrackYears === null) return null
+
+  return {
+    pilot: candidate.pilot as Pilot,
+    flights: candidate.flights as Flight[],
+    trackedTrips,
+    resolvedTrackYears,
+  }
 }

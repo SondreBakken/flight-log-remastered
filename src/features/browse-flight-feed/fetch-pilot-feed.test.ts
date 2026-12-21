@@ -47,6 +47,19 @@ describe('fetchPilotFeed', () => {
 
   describe('success and browser-failure paths', () => {
     it('resolves a valid 200 to a success result', async () => {
+      stubFetchResolving(jsonResponse({ pilot: PILOT, flights: [], trackedTrips: [], resolvedTrackYears: [2026, 2025] }, 200))
+
+      expect(await fetchPilotFeed(PILOT_ID)).toEqual({
+        status: 'success',
+        pilotId: PILOT_ID,
+        pilot: PILOT,
+        flights: [],
+        trackedTrips: [],
+        resolvedTrackYears: [2026, 2025],
+      })
+    })
+
+    it('treats a body without resolvedTrackYears (cached before the field existed) as a success with no resolved years', async () => {
       stubFetchResolving(jsonResponse({ pilot: PILOT, flights: [], trackedTrips: [] }, 200))
 
       expect(await fetchPilotFeed(PILOT_ID)).toEqual({
@@ -55,6 +68,34 @@ describe('fetchPilotFeed', () => {
         pilot: PILOT,
         flights: [],
         trackedTrips: [],
+        resolvedTrackYears: [],
+      })
+    })
+
+    it('treats the legacy trackedTripIds body without resolvedTrackYears as a success with no resolved years', async () => {
+      stubFetchResolving(jsonResponse({ pilot: PILOT, flights: [], trackedTripIds: [7] }, 200))
+
+      expect(await fetchPilotFeed(PILOT_ID)).toEqual({
+        status: 'success',
+        pilotId: PILOT_ID,
+        pilot: PILOT,
+        flights: [],
+        trackedTrips: [{ tripId: 7, updatedAt: '' }],
+        resolvedTrackYears: [],
+      })
+    })
+
+    it.each([
+      ['null', null],
+      ['a string', '2026'],
+      ['an array with a non-number', [2026, 'x']],
+    ])('reports resolvedTrackYears as %s as malformed', async (_label, resolvedTrackYears) => {
+      stubFetchResolving(jsonResponse({ pilot: PILOT, flights: [], trackedTrips: [], resolvedTrackYears }, 200))
+
+      expect(await fetchPilotFeed(PILOT_ID)).toEqual({
+        status: 'error',
+        pilotId: PILOT_ID,
+        message: 'pilot 42: malformed response',
       })
     })
 

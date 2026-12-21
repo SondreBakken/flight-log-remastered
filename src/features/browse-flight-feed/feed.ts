@@ -33,6 +33,10 @@ export type PilotFeedSuccess = {
   pilot: Pilot
   flights: Flight[]
   trackedTrips: TrackIndexEntry[]
+  // The years whose track index was looked up for this load. A flight with no `trackedTrips`
+  // entry is only known to be untracked when its year is listed here; otherwise its track state
+  // was never checked (see trackStateOf).
+  resolvedTrackYears: number[]
   // This pilot's watermark AS IT STOOD the instant their own fetch settled, captured by the
   // caller (use-flight-feed.ts) BEFORE it ever advances that watermark for this load — carried
   // on the result itself, rather than in a second map the caller must keep in sync by hand, so
@@ -89,8 +93,8 @@ export type FetchedPilotFeedResult = FetchedPilotFeedSuccess | PilotFeedFailure
 // (blocking finding #1): both branches always resolve to 'new' or 'not-new'.
 export type FlightNewness = 'new' | 'not-new'
 
-// 'unknown' is a takeoff-sourced row: its track state was never looked up, which is not the same
-// as a looked-up 'untracked'.
+// 'unknown' is a row whose track state was never looked up (a takeoff-sourced row, or a pilot row
+// from a year outside the resolved track years), which is not the same as a looked-up 'untracked'.
 export type TrackState = 'tracked' | 'untracked' | 'unknown'
 
 // A followed takeoff as the feed shows it: its (countryId, takeoffId) identity plus the name the
@@ -159,7 +163,7 @@ function yearOf(flight: Flight): number {
  * span as many distinct years as the slice is deep (one flight a year for 30 years slices
  * to 30 years, not "one or two"). The explicit MAX_YEARS_PER_PILOT cap below is what
  * actually bounds it — flights outside the kept years still render, just without a track
- * link (see MAX_YEARS_PER_PILOT's doc comment).
+ * link and with an unknown track state, the muted dash (see MAX_YEARS_PER_PILOT's doc comment).
  */
 export function sliceRecentFlights(
   flights: Flight[],
@@ -187,10 +191,10 @@ export async function loadRecentFlightsForPilot(
   logbook: { pilot: Pilot; flights: Flight[] },
   resolveTrackedTrips: (pilotId: number, years: number[]) => Promise<TrackIndexEntry[]>,
   limit: number = RECENT_FLIGHTS_PER_PILOT,
-): Promise<{ pilot: Pilot; flights: Flight[]; trackedTrips: TrackIndexEntry[] }> {
+): Promise<{ pilot: Pilot; flights: Flight[]; trackedTrips: TrackIndexEntry[]; resolvedTrackYears: number[] }> {
   const recent = sliceRecentFlights(logbook.flights, limit)
   const trackedTrips = await resolveTrackedTrips(pilotId, recent.years)
-  return { pilot: logbook.pilot, flights: recent.flights, trackedTrips }
+  return { pilot: logbook.pilot, flights: recent.flights, trackedTrips, resolvedTrackYears: recent.years }
 }
 
 /**
@@ -245,14 +249,22 @@ function classifyUntrackedNewness(tripId: number, seenAtLoad: ReadonlySet<number
   return seenAtLoad.has(tripId) ? 'not-new' : 'new'
 }
 
+// No track entry only means "untracked" when the flight's year was looked up; a year outside
+// the resolved window was never checked, so the honest state is 'unknown'.
+function trackStateOf(trackedAt: string | null, flight: Flight, resolvedYears: ReadonlySet<number>): TrackState {
+  if (trackedAt !== null) return 'tracked'
+  return resolvedYears.has(yearOf(flight)) ? 'untracked' : 'unknown'
+}
+
 function toFeedEntries(result: PilotFeedSuccess): FeedEntry[] {
   const trackedAtByTripId = new Map(result.trackedTrips.map((entry) => [entry.tripId, entry.updatedAt]))
+  const resolvedYears = new Set(result.resolvedTrackYears)
   return result.flights.map((flight) => {
     const trackedAt = trackedAtByTripId.get(flight.tripId) ?? null
     return {
       pilot: result.pilot,
       flight,
-      track: trackedAt !== null ? 'tracked' : 'untracked',
+      track: trackStateOf(trackedAt, flight, resolvedYears),
       newness:
         trackedAt !== null
           ? classifyTrackedNewness(trackedAt, flight.tripId, result.watermarkAtLoad, result.seenTripIdsAtLoad)
