@@ -121,6 +121,7 @@ function installFakeGeolocation(behavior: 'granted' | 'denied' | 'timeout' | (()
 }
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   Object.defineProperty(window.navigator, 'geolocation', { value: undefined, configurable: true, writable: true })
   window.history.replaceState(null, '', '/')
@@ -629,7 +630,7 @@ describe('TakeoffDirectory — nearby', () => {
   // Mutation: formatDistanceKm reverted to `(distanceMetres / 1000).toFixed(1)`, which renders
   // 1150 m as 1.1 km because 1.15 stores just below the half.
   it('rounds a half-tenth distance up', async () => {
-    const haversineSpy = vi.spyOn(geoDistance, 'haversineDistanceMetres').mockReturnValue(1150)
+    vi.spyOn(geoDistance, 'haversineDistanceMetres').mockReturnValue(1150)
     installFakeGeolocation('granted')
     stubFetch([makeRow(1, 'HalfTenth', 1, { lat: 61.0, lon: 10.0 })])
 
@@ -639,7 +640,6 @@ describe('TakeoffDirectory — nearby', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /sort by distance/i }))
 
     await screen.findByText('1.2 km')
-    haversineSpy.mockRestore()
   })
 
   // D1: the nearby filter must never invent a distance for a takeoff with no recorded
@@ -749,7 +749,6 @@ describe('TakeoffDirectory — nearby', () => {
     await waitFor(() => expect(screen.queryByText('Beta')).toBeNull())
 
     expect(foldSpy.mock.calls.length).toBe(callsAfterMount)
-    foldSpy.mockRestore()
   })
 })
 

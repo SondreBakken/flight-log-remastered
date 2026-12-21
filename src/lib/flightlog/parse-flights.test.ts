@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseFlights, parsePilot, hasProfileCell, isPilotNotFoundPage } from './parse-flights'
+import { trap } from './test-trap'
 
 // Trimmed from a real row in fixtures/pilot-4549.html (trip 1001428): the date cell packs the
 // date text, a country link (a=47) and a takeoff link (a=42) together, told apart by action
@@ -108,17 +109,15 @@ describe('hasProfileCell / isPilotNotFoundPage (#173 follow-up)', () => {
 
 describe('parsePilot — honeypot club link', () => {
   it('reads the club from the real a=26 link, not a trap anchor placed before it', () => {
-    const html = `<html><body><table><tr><td width="s180">Pilot Name<br>Norway<br><a href='?l=1&a=26&club_id=1' class='hp-nav' rel='nofollow' data-trap='1'>Resources</a><a href='?l=1&a=26&country_id=160&club_id=51'>Voss HPK</a></td></tr></table></body></html>`
+    const html = `<html><body><table><tr><td width="s180">Pilot Name<br>Norway<br>${trap('?l=1&a=26&club_id=1')}<a href='?l=1&a=26&country_id=160&club_id=51'>Voss HPK</a></td></tr></table></body></html>`
 
     expect(parsePilot(html, 4549).club).toBe('Voss HPK')
   })
 })
 
-const TRAP = `<a href='/resources/ab12' class='hp-nav' rel='nofollow' data-trap='1'>Resources</a>`
-
 describe('parsePilot — honeypot in text lines', () => {
   it('reads name and country without trap text when a trap ends each line', () => {
-    const html = `<html><body><table><tr><td width="s180">Pilot Name${TRAP}<br>Norway${TRAP}<br></td></tr></table></body></html>`
+    const html = `<html><body><table><tr><td width="s180">Pilot Name${trap()}<br>Norway${trap()}<br></td></tr></table></body></html>`
 
     expect(parsePilot(html, 4549)).toMatchObject({ name: 'Pilot Name', country: 'Norway' })
   })
@@ -127,8 +126,8 @@ describe('parsePilot — honeypot in text lines', () => {
 describe('parseFlights — honeypot in cells', () => {
   it('reads glider and note without trap text when a trap is appended to each cell', () => {
     const html = flightRowHtml('')
-      .replace('<td>RX3</td>', `<td>RX3${TRAP}</td>`)
-      .replace('<td>Bøst :)</td>', `<td>Bøst :)${TRAP}</td>`)
+      .replace('<td>RX3</td>', `<td>RX3${trap()}</td>`)
+      .replace('<td>Bøst :)</td>', `<td>Bøst :)${trap()}</td>`)
 
     const [flight] = parseFlights(html, 4549)
 
@@ -139,7 +138,7 @@ describe('parseFlights — honeypot in cells', () => {
 
 describe('hasProfileCell / isPilotNotFoundPage — honeypot', () => {
   it('isPilotNotFoundPage is true when a trap sits inside the not-found div', () => {
-    const html = `<html><body><div style='padding:0px 10px'>not found${TRAP}</div></body></html>`
+    const html = `<html><body><div style='padding:0px 10px'>not found${trap()}</div></body></html>`
 
     expect(isPilotNotFoundPage(html)).toBe(true)
   })

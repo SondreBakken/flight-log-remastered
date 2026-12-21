@@ -203,7 +203,6 @@ describe('TakeoffFlightRow', () => {
       expect(cell(label).className).not.toContain('opacity-')
     }
   })
-
 })
 
 describe('TakeoffFlightRow distance cell', () => {

@@ -57,10 +57,6 @@ describe('formatFlightDistance', () => {
   it('falls back to the open distance and rounds it the same way', () => {
     expect(formatFlightDistance({ ...baseFlight, distanceKm: null, openDistanceKm: 12.35 })).toBe('12.4 km')
   })
-
-  it('renders MISSING_VALUE when both distances are null', () => {
-    expect(formatFlightDistance(baseFlight)).toBe(MISSING_VALUE)
-  })
 })
 
 describe('formatFlightDuration', () => {

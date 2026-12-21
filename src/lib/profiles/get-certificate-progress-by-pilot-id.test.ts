@@ -58,10 +58,13 @@ describe('getCertificateProgressByPilotId', () => {
   })
 
   describe('when several profiles link the same pilot id', () => {
-    // Returns [lower, higher] user ids, inserting the higher profile first so insert order cannot pass for the lowest id.
-    async function createLinkedProfiles(pilotId: number): Promise<[string, string]> {
+    // Returns [lower, higher] user ids, inserting the higher profile first by default so insert order cannot pass for the lowest id.
+    async function createLinkedProfiles(
+      pilotId: number,
+      order: 'higher first' | 'lower first' = 'higher first',
+    ): Promise<[string, string]> {
       const [lower, higher] = [await createTestUser(testDatabase.client), await createTestUser(testDatabase.client)].sort()
-      for (const userId of [higher, lower]) {
+      for (const userId of order === 'higher first' ? [higher, lower] : [lower, higher]) {
         await createTestProfile(testDatabase.db, { userId, flightlogPilotId: pilotId })
       }
       return [lower, higher]
@@ -72,10 +75,9 @@ describe('getCertificateProgressByPilotId', () => {
     }
 
     it('prefers the profile verified for the pilot id over a lower user id', async () => {
-      const [lower, higher] = await createLinkedProfiles(8010)
+      const [, higher] = await createLinkedProfiles(8010)
       await createTestVerification(testDatabase.db, { email: 'pilot@example.com', userId: higher, status: 'verified', flightlogPilotId: 8010 })
 
-      expect(lower < higher).toBe(true)
       expect(await readUserId(8010)).toBe(higher)
     })
 
@@ -96,20 +98,15 @@ describe('getCertificateProgressByPilotId', () => {
     it.each([
       { pilotId: 8013, order: 'higher first' },
       { pilotId: 8014, order: 'lower first' },
-    ])('picks the lowest user id when none is verified, inserted $order', async ({ pilotId, order }) => {
-      const [lower, higher] = [await createTestUser(testDatabase.client), await createTestUser(testDatabase.client)].sort()
-      for (const userId of order === 'higher first' ? [higher, lower] : [lower, higher]) {
-        await createTestProfile(testDatabase.db, { userId, flightlogPilotId: pilotId })
-      }
+    ] as const)('picks the lowest user id when none is verified, inserted $order', async ({ pilotId, order }) => {
+      const [lower] = await createLinkedProfiles(pilotId, order)
 
       expect(await readUserId(pilotId)).toBe(lower)
     })
 
     it('picks the lowest user id when several are verified', async () => {
-      const [a, b] = [await createTestUser(testDatabase.client), await createTestUser(testDatabase.client)]
-      const [lower, higher] = [a, b].sort()
+      const [lower, higher] = await createLinkedProfiles(8015)
       for (const userId of [higher, lower]) {
-        await createTestProfile(testDatabase.db, { userId, flightlogPilotId: 8015 })
         await createTestVerification(testDatabase.db, { email: 'pilot@example.com', userId, status: 'verified', flightlogPilotId: 8015 })
       }
 

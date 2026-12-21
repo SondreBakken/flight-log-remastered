@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseFlightDetail } from './parse-flight-detail'
+import { trap } from './test-trap'
 
 // Trimmed from the real `a=34&trip_id=803981` response (fixtures/a34-803981-detail.html): a
 // TRACKED flight — carries the `View trip` row, the malformed (no opening `<tr>`, real markup,
@@ -239,19 +240,17 @@ describe('parseFlightDetail', () => {
   it('resolves takeoffRef from the real takeoff anchor, not a honeypot anchor placed before it', () => {
     const html = POPULATED_HTML.replace(
       "<a href='https://flightlog.org/fl.html?l=1&a=22&country_id=160&start_id=179'>",
-      "<a href='fl.html?l=1&a=22&country_id=1&start_id=1' class='hp-nav' rel='nofollow' data-trap='1'>Resources</a><a href='https://flightlog.org/fl.html?l=1&a=22&country_id=160&start_id=179'>",
+      `${trap('fl.html?l=1&a=22&country_id=1&start_id=1')}<a href='https://flightlog.org/fl.html?l=1&a=22&country_id=160&start_id=179'>`,
     )
     expect(parseFlightDetail(html, 803981)?.takeoffRef).toEqual({ countryId: 160, takeoffId: 179 })
   })
 })
 
 describe('parseFlightDetail — honeypot in cells', () => {
-  const TRAP = `<a href='/resources/ab12' class='hp-nav' rel='nofollow' data-trap='1'>Resources</a>`
-
   it('reads description and glider without trap text', () => {
-    const html = POPULATED_HTML.replace('Advance Omega XAlps 4   ', `Advance Omega XAlps 4${TRAP}   `).replace(
+    const html = POPULATED_HTML.replace('Advance Omega XAlps 4   ', `Advance Omega XAlps 4${trap()}   `).replace(
       'Fløy hele turen sammen med Arne Kristian.',
-      `Fløy hele turen sammen med Arne Kristian.${TRAP}`,
+      `Fløy hele turen sammen med Arne Kristian.${trap()}`,
     )
 
     const detail = parseFlightDetail(html, 803981)

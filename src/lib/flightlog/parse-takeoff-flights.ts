@@ -99,8 +99,9 @@ function collectFlightRowCandidates(rows: Nodes[]): { cells: Nodes; date: string
   return candidates
 }
 
-// The shared a=42/a=47 row walk (`$` must come from `loadFlightlogHtml`, which strips honeypot nodes): every 6-cell row under its date-group header, strictly
-// extracted. `label` names the page in the error messages.
+// The shared a=42/a=47 row walk (`$` must come from `loadFlightlogHtml`, which strips
+// honeypot nodes): every 6-cell row under its date-group header, strictly extracted.
+// `label` names the page in the error messages.
 export function parseFlightRows($: ReturnType<typeof cheerio.load>, table: Nodes, label: string): TakeoffFlight[] {
   const rows = table.find('tr').toArray().map((row) => $(row))
   const candidates = collectFlightRowCandidates(rows)

@@ -1,6 +1,7 @@
 import * as cheerio from 'cheerio'
 import { describe, expect, it } from 'vitest'
 import { parseTakeoffDetail } from './parse-takeoff-detail'
+import { trap } from './test-trap'
 
 // Trimmed from the real `a=22&country_id=160&start_id=179` response (fixtures/a22-179-detail.html),
 // real quirks preserved: the description cell's leading wind-compass image and start-photo
@@ -152,23 +153,21 @@ describe('parseTakeoffDetail', () => {
   it('reads linkUrl from the real anchor, not a honeypot anchor placed before it', () => {
     const html = POPULATED_HTML.replace(
       "<a href='http://goo.gl/maps/eiVlQ'>",
-      "<a href='/resources/ab12' class='hp-nav' rel='nofollow' data-trap='1'>Resources</a><a href='http://goo.gl/maps/eiVlQ'>",
+      `${trap()}<a href='http://goo.gl/maps/eiVlQ'>`,
     )
     expect(parseTakeoffDetail(html, 179)?.linkUrl).toBe('http://goo.gl/maps/eiVlQ')
   })
 })
 
 describe('parseTakeoffDetail — honeypot in cells', () => {
-  const TRAP = `<a href='/resources/ab12' class='hp-nav' rel='nofollow' data-trap='1'>Resources</a>`
-
   it('reads description without trap text when a trap sits in the Description cell', () => {
-    const html = POPULATED_HTML.replace('Følg stien.<br />', `Følg stien.${TRAP}<br />`)
+    const html = POPULATED_HTML.replace('Følg stien.<br />', `Følg stien.${trap()}<br />`)
 
     expect(parseTakeoffDetail(html, 179)?.description).toBe('Pilottrinn PP3/SP3\nVeibeskrivelse:\nFølg stien.')
   })
 
   it('reads every site record when a trap sits right after a class label', () => {
-    const html = POPULATED_HTML.replace('PG: ', `PG: ${TRAP}`)
+    const html = POPULATED_HTML.replace('PG: ', `PG: ${trap()}`)
 
     expect(parseTakeoffDetail(html, 179)?.siteRecords).toEqual(parseTakeoffDetail(POPULATED_HTML, 179)?.siteRecords)
   })

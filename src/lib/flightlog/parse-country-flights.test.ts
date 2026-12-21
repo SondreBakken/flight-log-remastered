@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseCountryFlightDays, parseCountryFlights } from './parse-country-flights'
+import { trap } from './test-trap'
 
 // Trimmed from live GETs of `a=47&country_id=160` on 2026-11-10 (pilots, clubs and ids replaced with synthetic values): the bare page (only the newest
 // day, one flight) and its `tripdate=2026-11-09` day page (flights under 2-cell takeoff-name rows).
@@ -76,12 +77,10 @@ describe('parseCountryFlightDays', () => {
 })
 
 describe('parseCountryFlights — honeypot in cells', () => {
-  const TRAP = `<a href='/resources/ab12' class='hp-nav' rel='nofollow' data-trap='1'>Resources</a>`
-
   it('reads glider and note without trap text', () => {
     const html = `<html><body><table cellspacing='1' cellpadding='2' bgcolor='#22aa00'>
 <tr><td bgcolor='white' colspan='6'><b>2026-11-09</b></td></tr>
-<tr><td>10:00</td><td><a href='?l=1&a=34&user_id=900001&trip_id=9000001'>x</a></td><td><a href='?l=1&a=28&user_id=900001'>Pilot One</a><br>Ozone Alta${TRAP}</td><td>00:09</td><td></td><td>Nice${TRAP}</td></tr>
+<tr><td>10:00</td><td><a href='?l=1&a=34&user_id=900001&trip_id=9000001'>x</a></td><td><a href='?l=1&a=28&user_id=900001'>Pilot One</a><br>Ozone Alta${trap()}</td><td>00:09</td><td></td><td>Nice${trap()}</td></tr>
 </table></body></html>`
 
     const [flight] = parseCountryFlights(html, 160)
@@ -94,7 +93,7 @@ describe('parseCountryFlights — honeypot in cells', () => {
 describe('parseCountryFlightDays — honeypot', () => {
   it('leaves out a day only a trap anchor links to', () => {
     const html = `<html><body>2026-11-10 : <a href='x&year=2026&tripdate=2026-11-10'>1 flights</a><br>
-<a href='?tripdate=2026-01-01' class='hp-nav' rel='nofollow' data-trap='1'>Resources</a></body></html>`
+${trap('?tripdate=2026-01-01')}</body></html>`
 
     expect(parseCountryFlightDays(html)).toEqual(['2026-11-10'])
   })

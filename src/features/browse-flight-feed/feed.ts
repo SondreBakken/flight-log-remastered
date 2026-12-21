@@ -12,7 +12,8 @@ export const RECENT_FLIGHTS_PER_PILOT = FEED_SIZE
 // pilot can be far more than "one or two" — a pilot flying once a year spans as many years
 // as the slice is deep), only the MOST RECENT this-many years are ever resolved for a GPS
 // track. Flights whose year falls outside that window still render, just without a track
-// link — a visible, honest degradation for an inactive pilot, not a silent one.
+// link and with an unknown track state (the muted dash) — a visible, honest degradation for
+// an inactive pilot, not a silent one.
 export const MAX_YEARS_PER_PILOT = 2
 
 // Bounds how many followed pilots one feed load fetches at all, independent of the

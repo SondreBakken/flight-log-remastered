@@ -33,10 +33,10 @@ export function formatFlightDuration(flight: Flight): string {
 // binary-fraction boundary entirely instead of landing on it.
 function formatTenthsOfHour(minutes: number): string {
   const tenthsOfHour = Math.round(minutes / 6)
-  return (tenthsOfHour / 10).toFixed(1)
+  return formatTenths(tenthsOfHour)
 }
 
-function formatTenthsOfKm(tenths: number): string {
+function formatTenths(tenths: number): string {
   return (tenths / 10).toFixed(1)
 }
 
@@ -49,13 +49,13 @@ const SOURCE_KM_DECIMALS = 4
 // the caller carries the unit.
 export function formatKm(km: number): string {
   const sourceUnits = Math.round(km * 10 ** SOURCE_KM_DECIMALS)
-  return formatTenthsOfKm(Math.round(sourceUnits / 10 ** (SOURCE_KM_DECIMALS - 1)))
+  return formatTenths(Math.round(sourceUnits / 10 ** (SOURCE_KM_DECIMALS - 1)))
 }
 
 // Metres have no printed precision to recover; `metres / 100` of a whole-metre half-tenth
 // (1150 m) is an exact x.5 double, so rounding it goes up where `(metres / 1000).toFixed(1)` would not.
 export function formatMetresAsKm(metres: number): string {
-  return formatTenthsOfKm(Math.round(metres / 100))
+  return formatTenths(Math.round(metres / 100))
 }
 
 export function formatHours(minutes: number): string {
