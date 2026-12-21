@@ -5,6 +5,7 @@ import {
   createTestDatabase,
   createTestProfile,
   createTestUser,
+  createTestVerification,
   createUnmigratedTestDatabase,
   type TestDatabase,
 } from '@/lib/db/test-database'
@@ -54,6 +55,66 @@ describe('getCertificateProgressByPilotId', () => {
 
   it('returns null when no profile has linked the pilot id', async () => {
     expect(await getCertificateProgressByPilotId(testDatabase.db, 8003)).toBeNull()
+  })
+
+  describe('when several profiles link the same pilot id', () => {
+    // Returns [lower, higher] user ids, inserting the higher profile first so insert order cannot pass for the lowest id.
+    async function createLinkedProfiles(pilotId: number): Promise<[string, string]> {
+      const [lower, higher] = [await createTestUser(testDatabase.client), await createTestUser(testDatabase.client)].sort()
+      for (const userId of [higher, lower]) {
+        await createTestProfile(testDatabase.db, { userId, flightlogPilotId: pilotId })
+      }
+      return [lower, higher]
+    }
+
+    async function readUserId(pilotId: number): Promise<string | undefined> {
+      return (await getCertificateProgressByPilotId(testDatabase.db, pilotId))?.userId
+    }
+
+    it('prefers the profile verified for the pilot id over a lower user id', async () => {
+      const [lower, higher] = await createLinkedProfiles(8010)
+      await createTestVerification(testDatabase.db, { email: 'pilot@example.com', userId: higher, status: 'verified', flightlogPilotId: 8010 })
+
+      expect(lower < higher).toBe(true)
+      expect(await readUserId(8010)).toBe(higher)
+    })
+
+    it('ignores a pending verification', async () => {
+      const [lower, higher] = await createLinkedProfiles(8011)
+      await createTestVerification(testDatabase.db, { email: 'pilot@example.com', userId: higher, status: 'pending', flightlogPilotId: 8011 })
+
+      expect(await readUserId(8011)).toBe(lower)
+    })
+
+    it('ignores a verification bound to another pilot id', async () => {
+      const [lower, higher] = await createLinkedProfiles(8012)
+      await createTestVerification(testDatabase.db, { email: 'pilot@example.com', userId: higher, status: 'verified', flightlogPilotId: 8099 })
+
+      expect(await readUserId(8012)).toBe(lower)
+    })
+
+    it.each([
+      { pilotId: 8013, order: 'higher first' },
+      { pilotId: 8014, order: 'lower first' },
+    ])('picks the lowest user id when none is verified, inserted $order', async ({ pilotId, order }) => {
+      const [lower, higher] = [await createTestUser(testDatabase.client), await createTestUser(testDatabase.client)].sort()
+      for (const userId of order === 'higher first' ? [higher, lower] : [lower, higher]) {
+        await createTestProfile(testDatabase.db, { userId, flightlogPilotId: pilotId })
+      }
+
+      expect(await readUserId(pilotId)).toBe(lower)
+    })
+
+    it('picks the lowest user id when several are verified', async () => {
+      const [a, b] = [await createTestUser(testDatabase.client), await createTestUser(testDatabase.client)]
+      const [lower, higher] = [a, b].sort()
+      for (const userId of [higher, lower]) {
+        await createTestProfile(testDatabase.db, { userId, flightlogPilotId: 8015 })
+        await createTestVerification(testDatabase.db, { email: 'pilot@example.com', userId, status: 'verified', flightlogPilotId: 8015 })
+      }
+
+      expect(await readUserId(8015)).toBe(lower)
+    })
   })
 
   it('throws a ProfilesQueryError when the query fails', async () => {
