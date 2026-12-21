@@ -1,7 +1,7 @@
 import { Activity } from 'react'
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { MapLibreMap } from 'maplibre-gl'
+import { MapLibreMap, Marker } from 'maplibre-gl'
 import type { ScoringGeometryKind, Track, TrackPoint } from '@/lib/flightlog/types'
 import { constructedMaps, makeMapConstructionSucceed, makeMapConstructionThrow } from '@/lib/testing/map-construction'
 import { SCORING_KINDS } from './scoring-overlay'
@@ -242,5 +242,20 @@ describe('TrackHoverView scoring overlay and the map style', () => {
     expect(scoringAddSourceCalls(rebuilt)).toHaveLength(0)
     fireStyleLoad(rebuilt)
     expect(scoringAddSourceCalls(rebuilt)).toHaveLength(1)
+  })
+
+  it('sizes a merged turnpoint badge inline from the width model, so the rendered pill matches the grouping', () => {
+    makeLoadableMapConstruction()
+    vi.mocked(Marker).mockClear()
+    render(<TrackHoverView points={POINTS} scoring={OPEN_DISTANCE} />)
+
+    fireStyleLoad(loadableMaps()[0]!)
+
+    const badge = vi
+      .mocked(Marker)
+      .mock.calls.map(([options]) => options?.element)
+      .find((element) => element?.textContent === 'A/B/C')
+    expect(badge?.style.width).toBe('47px')
+    expect(badge?.style.height).toBe('20px')
   })
 })

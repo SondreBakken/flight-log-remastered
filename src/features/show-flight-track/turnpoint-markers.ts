@@ -29,6 +29,20 @@ export function turnpointGroupsSignature(groups: TurnpointMarkerGroup[]): string
 
 type Pixel = { x: number; y: number }
 
+export const TURNPOINT_BADGE_HEIGHT_PX = 20
+
+// Horizontal chrome of a badge: `px-1` padding (2 x 4px) plus `border-2` (2 x 2px).
+const BADGE_CHROME_WIDTH_PX = 12
+// Rendered width of one glyph of the 10px semibold badge font, slash included.
+const BADGE_GLYPH_WIDTH_PX = 7
+
+// The one place that owns a badge's rendered width: track-map.tsx sets it inline, and the
+// overlap test below reads the same number, so the model and the DOM cannot drift apart. The
+// 20px floor keeps a single letter the 20x20 circle it always was.
+export function turnpointBadgeWidthPx(label: string): number {
+  return Math.max(TURNPOINT_BADGE_HEIGHT_PX, BADGE_CHROME_WIDTH_PX + BADGE_GLYPH_WIDTH_PX * label.length)
+}
+
 function pixelDistance(a: Pixel, b: Pixel): number {
   return Math.hypot(a.x - b.x, a.y - b.y)
 }
@@ -38,16 +52,46 @@ function pixelDistance(a: Pixel, b: Pixel): number {
 // against all of them — the final return value below strips this back down to just the groups.
 type ClusterInProgress = { group: TurnpointMarkerGroup; pixels: Pixel[] }
 
-function hasMemberWithin(cluster: ClusterInProgress, pixel: Pixel, thresholdPx: number): boolean {
-  return cluster.pixels.some((existing) => pixelDistance(existing, pixel) <= thresholdPx)
+function hasMemberWithin(cluster: ClusterInProgress, pixel: Pixel): boolean {
+  return cluster.pixels.some((existing) => pixelDistance(existing, pixel) <= TURNPOINT_BADGE_HEIGHT_PX)
 }
 
-// The badge is a 20x20 circle (see track-map.tsx's own createTurnpointElement, `h-5`/`min-w-5`),
-// so two badge centers less than 20px apart on screen already overlap — that diameter is the
-// natural pixel-distance threshold for grouping two turnpoints into one badge (#83). Owned here,
-// not in track-map.tsx: this module is what actually applies it, and the unit tests need the
-// same number the production call site uses rather than a second copy of it.
-export const TURNPOINT_GROUPING_THRESHOLD_PX = 20
+// A badge is a pill: a horizontal segment (its width minus the two end caps) swept by a circle of
+// the badge's radius, centred on the group's anchor. Two pills overlap iff the distance between
+// their segments is at most one badge height. For two single letters both segments are a point,
+// so this reduces to centre distance <= 20, the same test pass 1 applies.
+function badgesOverlap(a: ClusterInProgress, b: ClusterInProgress): boolean {
+  const segmentOf = (cluster: ClusterInProgress) =>
+    turnpointBadgeWidthPx(turnpointGroupLabel(cluster.group)) - TURNPOINT_BADGE_HEIGHT_PX
+  const dx = Math.abs(a.pixels[0].x - b.pixels[0].x)
+  const dy = Math.abs(a.pixels[0].y - b.pixels[0].y)
+  return Math.hypot(Math.max(0, dx - (segmentOf(a) + segmentOf(b)) / 2), dy) <= TURNPOINT_BADGE_HEIGHT_PX
+}
+
+function letterOrder(a: string, b: string): number {
+  return a.charCodeAt(0) - b.charCodeAt(0)
+}
+
+// Folds `later` into `earlier`: the badge stays anchored at the earlier group's point.
+function absorbCluster(earlier: ClusterInProgress, later: ClusterInProgress): void {
+  earlier.group.letters.push(...later.group.letters)
+  earlier.group.letters.sort(letterOrder)
+  earlier.pixels.push(...later.pixels)
+}
+
+// Merging widens a badge, which can bring it into reach of a third group, so the scan restarts
+// after every merge. Each merge removes a group, so this ends after at most n-1 merges.
+function mergeOverlappingClusters(clusters: ClusterInProgress[]): void {
+  for (let i = 0; i < clusters.length; i++) {
+    for (let j = i + 1; j < clusters.length; j++) {
+      if (!badgesOverlap(clusters[i], clusters[j])) continue
+      absorbCluster(clusters[i], clusters[j])
+      clusters.splice(j, 1)
+      i = -1
+      break
+    }
+  }
+}
 
 // Grouped by projected screen distance, not by coordinate or index: track-984290's FAI triangle
 // collides through a repeated index (D and E are both track_idx 1215, the same array element),
@@ -60,28 +104,22 @@ export const TURNPOINT_GROUPING_THRESHOLD_PX = 20
 // grouping answer change with zoom the way the visual overlap it's modelling does: the same pair
 // of points is many screen pixels apart at a close zoom and a few pixels apart zoomed out.
 //
-// Clustering is a single greedy pass in turnpoint order, and it is ORDER-DEPENDENT, not
-// transitive across the whole set: a turnpoint joins the first existing group with ANY member
-// within thresholdPx (inclusive — <=, so an exact-coordinate pair with thresholdPx 0 still
-// merges), so a chain like A-near-B, B-near-C merges all three into one badge when visited in
-// that order, but the same three points visited as A-near-C, B (x = 0, 30, 15 at threshold 20)
-// yield ['A/C', 'B'] instead — A and C merge on sight, then B never gets a chance to test itself
-// against C because A's group already absorbed it. This never merges two groups that already
-// exist; it only ever tests a new point against groups formed so far. That is safe here because
-// turnpoint order is fixed per flight (flightlog.org's own A-E sequence), so the same flight
-// always produces the same grouping — the algorithm is deterministic, just not
-// order-independent the way true transitive clustering would be.
+// Two passes. Pass 1 is a greedy pass in turnpoint order, ORDER-DEPENDENT and not transitive: a
+// turnpoint joins the first existing group with ANY member within one badge height (inclusive,
+// so an exact-coordinate pair merges), else it starts a group anchored at its own point. Pass 2
+// (#469) then merges groups whose rendered pills overlap, because pass 1 treats every badge as a
+// 20px circle while a merged label renders wider (turnpointBadgeWidthPx), so a neighbour 21 to
+// 26px from a merged badge's anchor would still overlap it.
 //
-// The invariant this DOES guarantee, and the one verify-scoring.mts's rect-intersection oracle
-// actually relies on: a new group is only ever created when its point is more than thresholdPx
-// from every existing group's every member, so once clustering finishes, every group's anchor is
-// pairwise more than thresholdPx from every other group's anchor. No two rendered badges can
-// therefore ever sit close enough on screen to visually overlap.
+// The invariant this guarantees, and the one verify-scoring.mts's rect-intersection oracle relies
+// on: once both passes finish, no two rendered pills overlap. A group's anchor is never moved
+// (the badge always sits exactly on one of the flight's own real turnpoints, not on a computed
+// centroid), and a pass-2 merge keeps the earlier group's anchor and sorts letters back into
+// turnpoint order. Turnpoint order is fixed per flight, so the result is deterministic.
 export function groupTurnpointMarkersByPixelDistance(
   turnpointIndices: number[],
   points: TrackPoint[],
   projectToPixel: (point: TrackPoint) => Pixel,
-  thresholdPx: number,
 ): TurnpointMarkerGroup[] {
   const groups: ClusterInProgress[] = []
 
@@ -94,21 +132,17 @@ export function groupTurnpointMarkersByPixelDistance(
     const letter = turnpointLetter(position)
     const pixel = projectToPixel(point)
 
-    const nearbyCluster = groups.find((cluster) => hasMemberWithin(cluster, pixel, thresholdPx))
+    const nearbyCluster = groups.find((cluster) => hasMemberWithin(cluster, pixel))
     if (nearbyCluster) {
       nearbyCluster.group.letters.push(letter)
       nearbyCluster.pixels.push(pixel)
       return
     }
 
-    // Anchored at this, the group's first member, and never moved once later members join it
-    // (a merge only pushes onto `letters`/`pixels`, never touches `group.point`): the badge
-    // always sits exactly on one of the flight's own real turnpoints. The alternative, a
-    // centroid of the merged members, would place the badge on a computed position that sits on
-    // no real turnpoint at all — a worse anchor for a marker whose whole job is to mark a place
-    // the pilot actually flew over.
     groups.push({ group: { point, letters: [letter] }, pixels: [pixel] })
   })
+
+  mergeOverlappingClusters(groups)
 
   return groups.map(({ group }) => group)
 }
