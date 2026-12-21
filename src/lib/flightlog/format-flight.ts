@@ -7,7 +7,7 @@ export const MISSING_VALUE = '\u2014'
 // drift into showing the same flight differently.
 export function formatFlightDistance(flight: Flight): string {
   const distance = flight.distanceKm ?? flight.openDistanceKm
-  return distance === null ? MISSING_VALUE : `${distance.toFixed(1)} km`
+  return distance === null ? MISSING_VALUE : `${formatKm(distance)} km`
 }
 
 // `duration` on an aggregated row (`flightCount > 1`) is the GROUP TOTAL across those flights,
@@ -34,6 +34,28 @@ export function formatFlightDuration(flight: Flight): string {
 function formatTenthsOfHour(minutes: number): string {
   const tenthsOfHour = Math.round(minutes / 6)
   return (tenthsOfHour / 10).toFixed(1)
+}
+
+function formatTenthsOfKm(tenths: number): string {
+  return (tenths / 10).toFixed(1)
+}
+
+// The most decimals any source prints (rqtid=1 spells a distance `242.4000`).
+const SOURCE_KM_DECIMALS = 4
+
+// Rounds to the source's own precision before rounding to tenths, because `(1.15).toFixed(1)`
+// is "1.1": 1.15 stores as ~1.1499999999999999. Recovering the printed decimal as an integer
+// puts a half-tenth on an exact x.5 double that rounds up. Bare number: the column header or
+// the caller carries the unit.
+export function formatKm(km: number): string {
+  const sourceUnits = Math.round(km * 10 ** SOURCE_KM_DECIMALS)
+  return formatTenthsOfKm(Math.round(sourceUnits / 10 ** (SOURCE_KM_DECIMALS - 1)))
+}
+
+// Metres have no printed precision to recover; `metres / 100` of a whole-metre half-tenth
+// (1150 m) is an exact x.5 double, so rounding it goes up where `(metres / 1000).toFixed(1)` would not.
+export function formatMetresAsKm(metres: number): string {
+  return formatTenthsOfKm(Math.round(metres / 100))
 }
 
 export function formatHours(minutes: number): string {

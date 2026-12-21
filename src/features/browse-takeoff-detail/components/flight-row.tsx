@@ -7,6 +7,7 @@ import type { TakeoffFlight } from '@/lib/flightlog/types'
 import { CalendarDate } from '@/components/calendar-date'
 import { FollowButton } from '@/components/follow-button'
 import { STACKED_CELL } from '@/features/browse-pilot-logbook/stacked-cell'
+import { formatKm } from '@/lib/flightlog/format-flight'
 
 type TakeoffFlightRowProps = {
   flight: TakeoffFlight
@@ -72,7 +73,7 @@ export function TakeoffFlightRow({ flight, isFollowed, isSignedIn }: TakeoffFlig
       <td className={`py-2 pr-4 text-muted ${STACKED_CELL}`} data-label="Glider">{flight.glider ?? '—'}</td>
       <td className={`py-2 pr-4 text-right whitespace-nowrap tabular-nums ${STACKED_CELL}`} data-label="Duration">{flight.duration ?? '—'}</td>
       <td className={`py-2 pr-4 text-right whitespace-nowrap tabular-nums ${STACKED_CELL}`} data-label="Distance">
-        {flight.distanceKm === null ? '—' : `${flight.distanceKm.toFixed(1)} km`}
+        {flight.distanceKm === null ? '—' : `${formatKm(flight.distanceKm)} km`}
       </td>
       <td className={`py-2 pr-4 ${STACKED_CELL}`} data-label="Note">
         <span className="min-w-0 max-sm:wrap-anywhere">{flight.note ?? '—'}</span>

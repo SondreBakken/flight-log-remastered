@@ -203,4 +203,18 @@ describe('TakeoffFlightRow', () => {
       expect(cell(label).className).not.toContain('opacity-')
     }
   })
+
+})
+
+describe('TakeoffFlightRow distance cell', () => {
+  const distanceCell = (flight: TakeoffFlight) =>
+    remountRow(flight).querySelector('[data-label="Distance"]')?.textContent
+
+  it('rounds a half-tenth distance up', () => {
+    expect(distanceCell({ ...BASE_FLIGHT, distanceKm: 1.15 })).toBe('1.2 km')
+  })
+
+  it('shows an em dash when the flight has no distance', () => {
+    expect(distanceCell({ ...BASE_FLIGHT, distanceKm: null })).toBe('—')
+  })
 })

@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import TakeoffDirectory, { resolveUserLocation } from './index'
 import { MAX_RENDERED_RESULTS, type RegionOption } from './select-visible-takeoffs'
 import * as selectVisibleTakeoffsModule from './select-visible-takeoffs'
+import * as geoDistance from '@/lib/geo/distance'
 import type { TakeoffDirectoryEntry } from './fetch-takeoffs'
 
 const mockFollowTakeoffAction = vi.fn()
@@ -623,6 +624,22 @@ describe('TakeoffDirectory — nearby', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /sort by distance/i }))
 
     await screen.findByText('111.2 km')
+  })
+
+  // Mutation: formatDistanceKm reverted to `(distanceMetres / 1000).toFixed(1)`, which renders
+  // 1150 m as 1.1 km because 1.15 stores just below the half.
+  it('rounds a half-tenth distance up', async () => {
+    const haversineSpy = vi.spyOn(geoDistance, 'haversineDistanceMetres').mockReturnValue(1150)
+    installFakeGeolocation('granted')
+    stubFetch([makeRow(1, 'HalfTenth', 1, { lat: 61.0, lon: 10.0 })])
+
+    render(<TakeoffDirectory countryId={999} countryName="Norway" regions={REGIONS} />)
+    await screen.findByText('HalfTenth')
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /sort by distance/i }))
+
+    await screen.findByText('1.2 km')
+    haversineSpy.mockRestore()
   })
 
   // D1: the nearby filter must never invent a distance for a takeoff with no recorded

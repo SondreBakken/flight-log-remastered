@@ -7,6 +7,7 @@ import { TakeoffFollowButton } from '@/components/follow-button/takeoff-follow-b
 import { flightlogTakeoffUrl } from '@/lib/flightlog/config'
 import type { PilotId, SiteRecord, Takeoff, TakeoffDetail, TakeoffFlight } from '@/lib/flightlog/types'
 import { TakeoffFlightRow } from './components/flight-row'
+import { formatKm } from '@/lib/flightlog/format-flight'
 
 type TakeoffDetailViewProps = {
   countryId: number
@@ -139,7 +140,7 @@ function SiteRecords({ records }: { records: SiteRecord[] }) {
           <li key={record.tripId} className="flex items-center gap-2 max-sm:flex-wrap">
             <span className="w-10 shrink-0 font-medium opacity-70">{record.recordClass}</span>
             <span>
-              {record.pilotName} — {record.distanceKm.toFixed(1)} km
+              {record.pilotName} — {formatKm(record.distanceKm)} km
             </span>
             <Link className="text-muted" href={`/flights/${record.tripId}`}>
               View track

@@ -14,6 +14,7 @@ import { pluralize } from '@/lib/text/pluralize'
 import { buildTakeoffsMapData } from '@/components/takeoffs-map/build-takeoffs-geojson'
 import { OCTANTS_CLOCKWISE } from '@/lib/flightlog/wind'
 import type { GeoPoint } from '@/lib/geo/distance'
+import { formatMetresAsKm } from '@/lib/flightlog/format-flight'
 import { EmptyState } from '@/components/empty-state'
 import { CountryTabs } from '@/components/country-tabs'
 import { TakeoffFollowButton } from '@/components/follow-button/takeoff-follow-button'
@@ -42,7 +43,7 @@ type TakeoffDirectoryProps = {
 const NO_TAKEOFFS: TakeoffDirectoryEntry[] = []
 
 function formatDistanceKm(distanceMetres: number): string {
-  return `${(distanceMetres / 1000).toFixed(1)} km`
+  return `${formatMetresAsKm(distanceMetres)} km`
 }
 
 // Extracted so the "must respect the checkbox, not just a stale granted status" rule is

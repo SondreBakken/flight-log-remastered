@@ -1,7 +1,7 @@
 import { breakdownByGlider } from '@/features/browse-pilot-statistics/statistics'
 import { breakdownBySite, totalDistanceKm, totalDurationMinutes } from '@/lib/flightlog/flight-aggregates'
 import { totalFlightCount } from '@/lib/flightlog/flight-count'
-import { formatHours } from '@/lib/flightlog/format-flight'
+import { formatHours, formatKm } from '@/lib/flightlog/format-flight'
 import type { Flight } from '@/lib/flightlog/types'
 
 const TOP_LIST_SIZE = 5
@@ -16,7 +16,7 @@ export function LogbookSummary({ flights }: LogbookSummaryProps) {
       <dl className="grid grid-cols-3 gap-4 text-sm">
         <Figure label="Flights" value={String(totalFlightCount(flights))} />
         <Figure label="Hours" value={formatHours(totalDurationMinutes(flights))} />
-        <Figure label="Distance" value={`${totalDistanceKm(flights).toFixed(1)} km`} />
+        <Figure label="Distance" value={`${formatKm(totalDistanceKm(flights))} km`} />
       </dl>
       <div className="grid gap-6 text-sm sm:grid-cols-2">
         <TopList title="Top takeoffs" totals={breakdownBySite(flights)} />

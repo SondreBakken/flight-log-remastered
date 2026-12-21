@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import Link from 'next/link'
 import type { Flight, Pilot } from '@/lib/flightlog/types'
 import { totalFlightCount } from '@/lib/flightlog/flight-count'
-import { formatHours } from '@/lib/flightlog/format-flight'
+import { formatHours, formatKm } from '@/lib/flightlog/format-flight'
 import { pluralize } from '@/lib/text/pluralize'
 import { FollowButton } from '@/components/follow-button'
 import { EmptyState } from '@/components/empty-state'
@@ -174,7 +174,7 @@ function TotalsRow({ label, totals }: { label: string; totals: LogbookTotals }) 
       <th className="py-2 pr-4 text-left max-sm:block max-sm:py-0.5 max-sm:pr-0" colSpan={2} scope="row">{label}</th>
       <td className={`py-2 pr-4 text-right whitespace-nowrap ${STACKED_CELL}`} data-label="Flights">{pluralize(totals.flightCount, 'flight')}</td>
       <td className={`py-2 pr-4 text-right whitespace-nowrap ${STACKED_CELL}`} data-label="Time">{formatHours(totals.minutes)}</td>
-      <td className={`py-2 pr-4 text-right whitespace-nowrap ${STACKED_CELL}`} data-label="Distance">{totals.distanceKm.toFixed(1)} km</td>
+      <td className={`py-2 pr-4 text-right whitespace-nowrap ${STACKED_CELL}`} data-label="Distance">{formatKm(totals.distanceKm)} km</td>
       <td className="py-2 max-sm:hidden" />
     </tr>
   )

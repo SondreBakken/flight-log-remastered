@@ -302,4 +302,11 @@ describe('PilotLogbook year groups', () => {
     expect(screen.queryByTestId('map-slot')).toBeNull()
     expect(container.querySelector('details')).toBeNull()
   })
+
+  it('rounds a half-tenth year total distance up in the footer', () => {
+    const { container } = renderLogbook([flight({ tripId: 1, distanceKm: 1.15 })])
+
+    const thisYear = container.querySelector('tfoot tr') as HTMLTableRowElement
+    expect(thisYear.textContent?.endsWith('1.2 km')).toBe(true)
+  })
 })

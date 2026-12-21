@@ -171,4 +171,16 @@ describe('StatsLeaderboard', () => {
     expect(cell.childElementCount).toBe(0)
     expect(cell.className).toContain('max-sm:empty:hidden!')
   })
+
+  it('rounds a half-tenth distance up, with no unit suffix', () => {
+    const stats: ResolvedClubStats[] = [
+      { name: 'Quarter', flights: 1, distanceKm: 1.15, hours: 1, userId: 1 },
+      { name: 'Twelve', flights: 1, distanceKm: 12.35, hours: 1, userId: 2 },
+    ]
+    render(<StatsLeaderboard stats={stats} isSignedIn followedPilotIds={[]} />)
+
+    const distance = (name: string) => screen.getByText(name).closest('tr')?.querySelectorAll('td')[2].textContent
+    expect(distance('Quarter')).toBe('1.2')
+    expect(distance('Twelve')).toBe('12.4')
+  })
 })
