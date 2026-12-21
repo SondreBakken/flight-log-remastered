@@ -31,7 +31,8 @@ type Pixel = { x: number; y: number }
 
 export const TURNPOINT_BADGE_HEIGHT_PX = 20
 
-// Horizontal chrome of a badge: `px-1` padding (2 x 4px) plus `border-2` (2 x 2px).
+// Horizontal chrome of a badge: the breathing room the inline width reserves around the glyphs,
+// `border-2` (2 x 2px) plus 4px per side.
 const BADGE_CHROME_WIDTH_PX = 12
 // Rendered width of one glyph of the 10px semibold badge font, slash included.
 const BADGE_GLYPH_WIDTH_PX = 7
@@ -68,14 +69,10 @@ function badgesOverlap(a: ClusterInProgress, b: ClusterInProgress): boolean {
   return Math.hypot(Math.max(0, dx - (segmentOf(a) + segmentOf(b)) / 2), dy) <= TURNPOINT_BADGE_HEIGHT_PX
 }
 
-function letterOrder(a: string, b: string): number {
-  return a.charCodeAt(0) - b.charCodeAt(0)
-}
-
 // Folds `later` into `earlier`: the badge stays anchored at the earlier group's point.
 function absorbCluster(earlier: ClusterInProgress, later: ClusterInProgress): void {
   earlier.group.letters.push(...later.group.letters)
-  earlier.group.letters.sort(letterOrder)
+  earlier.group.letters.sort()
   earlier.pixels.push(...later.pixels)
 }
 
@@ -111,8 +108,8 @@ function mergeOverlappingClusters(clusters: ClusterInProgress[]): void {
 // 20px circle while a merged label renders wider (turnpointBadgeWidthPx), so a neighbour 21 to
 // 26px from a merged badge's anchor would still overlap it.
 //
-// The invariant this guarantees, and the one verify-scoring.mts's rect-intersection oracle relies
-// on: once both passes finish, no two rendered pills overlap. A group's anchor is never moved
+// The invariant this guarantees, and the one verify-scoring.mts's pill oracle (anyTwoPillsOverlap)
+// checks: once both passes finish, no two rendered pills overlap. A group's anchor is never moved
 // (the badge always sits exactly on one of the flight's own real turnpoints, not on a computed
 // centroid), and a pass-2 merge keeps the earlier group's anchor and sorts letters back into
 // turnpoint order. Turnpoint order is fixed per flight, so the result is deterministic.
