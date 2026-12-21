@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getPilotLogbook } from '@/lib/flightlog/flights'
 import { getTrackedTripEntries } from '@/lib/flightlog/tracks'
 import { loadRecentFlightsForPilot } from '@/features/browse-flight-feed/feed'
+import { isFallbackPilot, unreadableProfileMessage } from '@/lib/flightlog/is-fallback-pilot'
 import { isValidPilotId } from '@/lib/flightlog/types'
 import type { RecentFlightsErrorBody, RecentFlightsSuccessBody } from './contract'
 
@@ -37,6 +38,10 @@ export async function GET(_request: Request, { params }: RouteParams): Promise<R
     // the years passed to getTrackedTripEntries must come from the slice, never the full
     // history.
     const logbook = await getPilotLogbook(pilotId)
+    if (isFallbackPilot(pilotId, logbook.pilot)) {
+      const notFound: RecentFlightsErrorBody = { error: unreadableProfileMessage(pilotId) }
+      return NextResponse.json(notFound, { status: 404, headers: { 'Cache-Control': 'no-store' } })
+    }
     const body: RecentFlightsSuccessBody = await loadRecentFlightsForPilot(pilotId, logbook, getTrackedTripEntries)
     return NextResponse.json(body, { headers: { 'Cache-Control': CACHE_CONTROL } })
   } catch (error) {

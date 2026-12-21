@@ -9,7 +9,7 @@ import { ProfilesQueryError } from '@/lib/profiles/profiles-query-error'
 import { getFollowersForPilot } from '@/lib/follows/get-followers-for-pilot'
 import { getCommentsForTripIds } from '@/lib/comments/get-comments-for-trip-ids'
 import { getPilotLogbook } from '@/lib/flightlog/flights'
-import { isFallbackPilot } from '@/lib/flightlog/is-fallback-pilot'
+import { isFallbackPilot, unreadableProfileMessage } from '@/lib/flightlog/is-fallback-pilot'
 import { CommentRow } from './comment-row'
 import { SectionErrorBoundary } from './section-error-boundary'
 import { WHO_FOLLOWS_AND_COMMENTED } from './copy'
@@ -103,7 +103,7 @@ async function CommentsOnMyFlights({ pilotId }: { pilotId: PilotId }) {
   // A page with no profile cell parses to a synthetic pilot with no flights, which would read as
   // "No comments" instead of "couldn't load".
   if (isFallbackPilot(pilotId, pilot)) {
-    throw new Error(`flightlog.org has no readable profile for pilot ${pilotId}`)
+    throw new Error(unreadableProfileMessage(pilotId))
   }
   const comments = await getCommentsForTripIds(getDb(), flights.map((flight) => flight.tripId))
   return <CommentsSection comments={comments} />

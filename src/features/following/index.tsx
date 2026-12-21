@@ -6,6 +6,7 @@ import { getFollowedPilots, type FollowedPilot } from '@/lib/follows/get-followe
 import { getFollowedTakeoffRows, type FollowedTakeoffRow } from '@/lib/follows/get-followed-takeoff-rows'
 import { FollowsQueryError } from '@/lib/follows/follows-query-error'
 import { getPilotLogbook } from '@/lib/flightlog/flights'
+import { isFallbackPilot } from '@/lib/flightlog/is-fallback-pilot'
 import { pilotNameOrNull, takeoffNameOrNull } from '@/lib/flightlog/follow-name'
 import { getTakeoffDetail } from '@/lib/flightlog/takeoff-detail'
 import { getTakeoffFlights } from '@/lib/flightlog/takeoff-flights'
@@ -142,7 +143,10 @@ async function LookedUpTakeoffName({ takeoff }: { takeoff: TakeoffRef }) {
 }
 
 async function PilotActivityHint({ pilotId }: { pilotId: PilotId }) {
-  const dates = await loadDatesOrNone(async () => (await getPilotLogbook(pilotId)).flights.map((flight) => flight.date))
+  const dates = await loadDatesOrNone(async () => {
+    const { pilot, flights } = await getPilotLogbook(pilotId)
+    return isFallbackPilot(pilotId, pilot) ? [] : flights.map((flight) => flight.date)
+  })
   return <LastFlightHint dates={dates} />
 }
 

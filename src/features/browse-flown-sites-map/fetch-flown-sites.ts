@@ -3,6 +3,7 @@ import { cacheLife, cacheTag } from 'next/cache'
 import { unstable_rethrow } from 'next/navigation'
 import { CURATED_TAKEOFF_COUNTRY_IDS } from '@/lib/flightlog/curated-countries'
 import { getPilotLogbook } from '@/lib/flightlog/flights'
+import { isFallbackPilot, unreadableProfileMessage } from '@/lib/flightlog/is-fallback-pilot'
 import { getTakeoffs } from '@/lib/flightlog/takeoffs'
 import type { Takeoff } from '@/lib/flightlog/types'
 import { joinFlownSites, type FlownSite, type UnmatchedSite } from './join-flown-sites'
@@ -57,7 +58,8 @@ async function loadFlownSites(userId: number): Promise<FlownSitesResult> {
   cacheLife('hours')
   cacheTag(`pilot-${userId}`, ...CURATED_TAKEOFF_COUNTRY_IDS.map((countryId) => `country-${countryId}`))
 
-  const [{ flights }, curatedTakeoffs] = await Promise.all([getPilotLogbook(userId), fetchCuratedTakeoffs()])
+  const [{ pilot, flights }, curatedTakeoffs] = await Promise.all([getPilotLogbook(userId), fetchCuratedTakeoffs()])
+  if (isFallbackPilot(userId, pilot)) throw new Error(unreadableProfileMessage(userId))
   if (flights.length === 0) return { status: 'no-flights' }
 
   const { sites, unmatched } = joinFlownSites(flights, curatedTakeoffs, CURATED_TAKEOFF_COUNTRY_IDS)

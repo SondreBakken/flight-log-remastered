@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getPilotLogbook } from '@/lib/flightlog/flights'
 import { getTakeoffs } from '@/lib/flightlog/takeoffs'
 import { getFlownSites } from './fetch-flown-sites'
 
@@ -67,5 +68,38 @@ describe('getFlownSites error state', () => {
 
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith(LOG_PREFIX, reason)
+  })
+})
+
+describe('getFlownSites for a pilot with no readable profile', () => {
+  const NO_PROFILE = `flightlog.org has no readable profile for pilot ${PILOT_ID}`
+
+  beforeEach(() => {
+    vi.mocked(getTakeoffs).mockResolvedValue([])
+    vi.mocked(getPilotLogbook).mockResolvedValueOnce({
+      pilot: { userId: PILOT_ID, name: `Pilot ${PILOT_ID}`, country: null, club: null },
+      flights: [],
+    })
+  })
+
+  it('shows the cause in development', async () => {
+    vi.stubEnv('NODE_ENV', 'development')
+
+    expect(await getFlownSites(PILOT_ID)).toEqual({ status: 'error', message: NO_PROFILE })
+  })
+
+  it('shows the visitor text in production', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+
+    expect(await getFlownSites(PILOT_ID)).toEqual({ status: 'error', message: VISITOR_TEXT })
+  })
+
+  it('logs the failure once', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+
+    await getFlownSites(PILOT_ID)
+
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(consoleError).toHaveBeenCalledWith(LOG_PREFIX, new Error(NO_PROFILE))
   })
 })

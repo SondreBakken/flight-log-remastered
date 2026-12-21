@@ -56,4 +56,21 @@ describe('GET recent-flights for a pilot', () => {
     expect(mockedGetTrackedTripEntries).toHaveBeenCalledWith(PILOT_ID, [2026, 2025])
     expect(body?.resolvedTrackYears).toEqual([2026, 2025])
   })
+
+  it.each([
+    ['no flights', []],
+    ['flights in 2026 and 2025', [flight(1, '2026-05-01'), flight(2, '2025-05-01')]],
+  ])('answers 404 no-store for a fallback pilot with %s, without resolving tracks', async (_label, flights) => {
+    mockedGetPilotLogbook.mockResolvedValue({
+      pilot: { userId: PILOT_ID, name: `Pilot ${PILOT_ID}`, country: null, club: null },
+      flights,
+    })
+
+    const response = await call(String(PILOT_ID))
+
+    expect(response.status).toBe(404)
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
+    expect(await response.json()).toEqual({ error: `flightlog.org has no readable profile for pilot ${PILOT_ID}` })
+    expect(mockedGetTrackedTripEntries).not.toHaveBeenCalled()
+  })
 })

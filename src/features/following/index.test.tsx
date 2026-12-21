@@ -265,6 +265,10 @@ describe('Following', () => {
     it.each([
       ['a rejecting loader', () => Promise.reject(new Error('flightlog.org down'))],
       ['an empty flight list', () => Promise.resolve({ pilot: { name: 'Ada' }, flights: [] })],
+      [
+        'a fallback pilot whose page still parses flights',
+        () => Promise.resolve({ pilot: { name: 'Pilot 11', country: null, club: null }, flights: [{ date: '2026-05-03' }] }),
+      ],
     ])('renders the pilot row without a hint on %s', async (_label, logbook) => {
       mockGetPilotLogbook.mockImplementation(logbook)
 
