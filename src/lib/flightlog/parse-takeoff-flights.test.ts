@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseTakeoffFlights } from './parse-takeoff-flights'
+import { trap } from './test-trap'
 
 // Trimmed from the real `a=42&country_id=160&start_id=179` response
 // (fixtures/a42-179-flights.html): two date groups, a row with a club and a distance, and a
@@ -124,7 +125,6 @@ describe('parseTakeoffFlights', () => {
     expect(() => parseTakeoffFlights(TABLE_NO_HEADING_HTML, 1)).toThrow(/not recognised/)
   })
   it('ignores honeypot anchors placed before the real trip, pilot and club links', () => {
-    const trap = (href: string) => `<a href='${href}' class='hp-nav' rel='nofollow' data-trap='1'>Resources</a>`
     const html = POPULATED_HTML.replace(
       "<a href='?l=1&a=34&user_id=900018&trip_id=9000006'>",
       `${trap('?l=1&a=34&user_id=1&trip_id=1')}<a href='?l=1&a=34&user_id=900018&trip_id=9000006'>`,
@@ -150,12 +150,10 @@ describe('parseTakeoffFlights', () => {
 })
 
 describe('parseTakeoffFlights — honeypot in cells', () => {
-  const TRAP = `<a href='/resources/ab12' class='hp-nav' rel='nofollow' data-trap='1'>Resources</a>`
-
   it('reads glider and note without trap text', () => {
-    const html = POPULATED_HTML.replace('Gin Camino M (white/red)</td>', `Gin Camino M (white/red)${TRAP}</td>`).replace(
+    const html = POPULATED_HTML.replace('Gin Camino M (white/red)</td>', `Gin Camino M (white/red)${trap()}</td>`).replace(
       'Første timen var det ikk</td>',
-      `Første timen var det ikk${TRAP}</td>`,
+      `Første timen var det ikk${trap()}</td>`,
     )
 
     const [flight] = parseTakeoffFlights(html, 179) ?? []

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseFlightDetail } from './parse-flight-detail'
+import { trap } from './test-trap'
 
 // Trimmed from the real `a=34&trip_id=803981` response (fixtures/a34-803981-detail.html): a
 // TRACKED flight — carries the `View trip` row, the malformed (no opening `<tr>`, real markup,
@@ -246,12 +247,10 @@ describe('parseFlightDetail', () => {
 })
 
 describe('parseFlightDetail — honeypot in cells', () => {
-  const TRAP = `<a href='/resources/ab12' class='hp-nav' rel='nofollow' data-trap='1'>Resources</a>`
-
   it('reads description and glider without trap text', () => {
-    const html = POPULATED_HTML.replace('Advance Omega XAlps 4   ', `Advance Omega XAlps 4${TRAP}   `).replace(
+    const html = POPULATED_HTML.replace('Advance Omega XAlps 4   ', `Advance Omega XAlps 4${trap()}   `).replace(
       'Fløy hele turen sammen med Arne Kristian.',
-      `Fløy hele turen sammen med Arne Kristian.${TRAP}`,
+      `Fløy hele turen sammen med Arne Kristian.${trap()}`,
     )
 
     const detail = parseFlightDetail(html, 803981)

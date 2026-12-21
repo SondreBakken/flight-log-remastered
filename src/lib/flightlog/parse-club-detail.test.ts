@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseClubDetail } from './parse-club-detail'
+import { trap } from './test-trap'
 
 // Trimmed from the real `a=26&country_id=160&club_id=51` (Voss) shape, with real quirks
 // preserved: a club-logo `<img>` inside the Description cell that must not leak into its
@@ -181,8 +182,6 @@ ${rows.join('\n')}
     expect(() => parseClubDetail(clubHtml({ selfLinkClubId: 33 }), 51)).toThrow(/identifies itself as club 33/)
   })
   describe('honeypot nodes anywhere in the document', () => {
-    const trap = (href = '/resources/ab12') =>
-      `<a href='${href}' class='hp-nav' rel='nofollow' data-trap='1'>Resources</a>`
     const cell = (label: string, value: string) => `<tr><td bgcolor='white'>${label}</td><td bgcolor='white'>${value}</td></tr>`
     const baseRows = {
       Description: 'Oslo club',
