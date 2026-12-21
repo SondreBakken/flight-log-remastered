@@ -19,7 +19,7 @@ const ITEMS: EvaluatedRequirement[] = [
     satisfied: false,
     caveat: 'Only counts rows flightlog.org recorded as a single flight.',
   },
-  { kind: 'tenure', id: 'held-pp3-12-months', label: 'Held PP3 for at least 12 months', daysHeld: 400, minDays: 365, satisfied: true },
+  { kind: 'tenure', id: 'held-pp3-12-months', label: 'Held PP3 for at least 12 months', monthsHeld: 13, minMonths: 12, satisfied: true },
   { kind: 'manual', id: 'safety-course', label: 'Completed the sikkerhetskurs', checked: false },
 ]
 
@@ -31,6 +31,19 @@ describe('CertificateChecklist', () => {
   it('shows an experience item as current / threshold', () => {
     render(<CertificateChecklist isOwner={false} items={ITEMS} level="PP4" />)
     screen.getByText('12.0 / 40.0 hours')
+  })
+
+  it('shows a tenure item as monthsHeld / minMonths months', () => {
+    render(<CertificateChecklist isOwner={false} items={ITEMS} level="PP4" />)
+    screen.getByText('13 / 12 months')
+  })
+
+  it('shows a tenure item with no months held as 0 / minMonths months', () => {
+    const items: EvaluatedRequirement[] = [
+      { kind: 'tenure', id: 'held-pp3-12-months', label: 'Held PP3 for at least 12 months', monthsHeld: null, minMonths: 12, satisfied: false },
+    ]
+    render(<CertificateChecklist isOwner={false} items={items} level="PP4" />)
+    screen.getByText('0 / 12 months')
   })
 
   it('rounds a non-integer hours value to tenths instead of rendering a raw float', () => {

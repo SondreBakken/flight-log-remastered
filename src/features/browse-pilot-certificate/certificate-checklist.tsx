@@ -50,8 +50,8 @@ function ComputedItemRow({ item }: { item: Extract<EvaluatedRequirement, { kind:
   const summary =
     item.kind === 'experience'
       ? `${formatProgressValue(item.current, item.unit)} / ${formatThresholdValue(item.threshold, item.unit)} ${item.unit}`
-      : `${item.daysHeld ?? 0} / ${item.minDays} days`
-  const progress = item.kind === 'experience' ? Math.min(item.current / item.threshold, 1) : Math.min((item.daysHeld ?? 0) / item.minDays, 1)
+      : `${item.monthsHeld ?? 0} / ${item.minMonths} months`
+  const progress = item.kind === 'experience' ? Math.min(item.current / item.threshold, 1) : Math.min((item.monthsHeld ?? 0) / item.minMonths, 1)
   const caveat = item.kind === 'experience' ? item.caveat : undefined
 
   return (

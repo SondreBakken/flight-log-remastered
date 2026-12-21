@@ -37,7 +37,7 @@ export type ExperienceRequirement = RequirementBase & {
 export type TenureRequirement = RequirementBase & {
   kind: 'tenure'
   sinceLevel: CertificateLevel
-  minDays: number
+  minMonths: number
 }
 
 // Self-check only — nothing in the flight data can verify this (a skill, a theory exam, a
@@ -59,8 +59,8 @@ export type ExperienceEvaluation = RequirementBase & {
 
 export type TenureEvaluation = RequirementBase & {
   kind: 'tenure'
-  daysHeld: number | null
-  minDays: number
+  monthsHeld: number | null
+  minMonths: number
   satisfied: boolean
 }
 

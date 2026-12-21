@@ -26,7 +26,7 @@ describe('CERTIFICATE_REQUIREMENTS', () => {
 
   it('encodes PP4\'s tenure gate on having held PP3 for 12 months', () => {
     const tenure = CERTIFICATE_REQUIREMENTS.PP4.find((r) => r.kind === 'tenure')
-    expect(tenure).toMatchObject({ sinceLevel: 'PP3', minDays: 365 })
+    expect(tenure).toMatchObject({ sinceLevel: 'PP3', minMonths: 12 })
   })
 
   it('encodes PP5\'s 80-hour and XC-flight-count experience thresholds', () => {
