@@ -30,8 +30,8 @@ const UNFOLLOW_GENERIC_ERROR_MESSAGE = 'Something went wrong unfollowing this pi
 // button is rendered on five independent pages with no single path to revalidate, and refresh()
 // re-renders whichever page the click came from without expiring any cache entry. That re-render
 // resolves the viewer's follow state again, so the page hands the button the row this just wrote
-// (see use-followed-state.ts for how the pilot and takeoff buttons show it meanwhile). Cost: on /pilots/search the re-render repeats the uncached search, once per
-// successful toggle.
+// (see use-followed-state.ts for how the pilot and takeoff buttons show it meanwhile). Cost: on
+// /pilots/search the re-render repeats the uncached search, once per successful toggle.
 //
 // The name stored on the row comes from a server-side flightlog.org lookup, never from the
 // client, and a failed or slow lookup stores null rather than failing the follow.

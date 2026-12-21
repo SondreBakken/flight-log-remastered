@@ -27,7 +27,7 @@ export async function resolveCertificateProgressState(pilotId: PilotId): Promise
 
   try {
     const linkedUserId = await findLinkedViewerUserId(viewerUserId, pilotId)
-    const progress = linkedUserId
+    const progress = linkedUserId !== null
       ? await getCertificateProgressByUserId(getDb(), linkedUserId)
       : await getCertificateProgressByPilotId(getDb(), pilotId)
     return {
