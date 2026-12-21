@@ -817,8 +817,7 @@ describe('PilotVerification, expired code (#431)', () => {
 
   it('arms one capped timer when the expiry is more than 2^31-1 ms ahead', () => {
     const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout')
-    vi.setSystemTime(new Date(FAR_CLOCK))
-    render(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={pendingStatus} />)
+    renderPendingAt(FAR_CLOCK)
     const callsAfterRender = setTimeoutSpy.mock.calls.length
 
     expect(setTimeoutSpy.mock.lastCall?.[1]).toBe(MAX_TIMEOUT_DELAY_MS)
