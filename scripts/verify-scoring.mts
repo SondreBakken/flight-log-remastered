@@ -144,10 +144,14 @@ function readTurnpointMarkerTextFits(page: Page): Promise<boolean[]> {
   )
 }
 
-// At the 23.25px target dx the old 20px-circle model overlaps the 'A/B' pill (half width 16.5)
-// only while hypot(23.25 - 6.5, dy) < 20, i.e. dy < ~10.9px. A neighbour farther off vertically
-// passes on the base code, so the scene could never go red.
-const MAX_OLD_MODEL_OVERLAP_DY_PX = 10.9
+// The base code (origin/main track-map.tsx createTurnpointElement) renders 'A/B' with CSS
+// `h-5 min-w-5 px-1 border-2`, so its width is the 10px semibold glyphs (about 16px) plus px-1's
+// 8px plus border-2's 4px: about 28px, a pill segment of about 8px. A single neighbour at the
+// 23.25px target dx then overlaps it only while hypot(23.25 - 4, dy) < 20, i.e. dy < ~5.4px.
+// 28px is the narrow end of that estimate, so the bound is the conservative one: a neighbour
+// farther off vertically passes on the base code and the scene could never go red. Derived from
+// the base CSS, not turnpointBadgeWidthPx (the fixed model's 33px would give a looser 10.9px).
+const MAX_OLD_MODEL_OVERLAP_DY_PX = 5.4
 
 type BoundaryZoom = { zoom: number; horizontalGapPx: number; verticalGapPx: number }
 

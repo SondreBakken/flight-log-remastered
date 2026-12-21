@@ -199,7 +199,7 @@ and never coordinate-equal, project close enough on screen (~3.6px at this fligh
 the 20px badge height) to merge too; five turnpoints render as 3 markers, 'A/B' and 'D/E', asserted with
 the same rect-intersection oracle 984290 uses — before #83's fix this exact fixture's D/E pair was
 two badges sitting close enough to visually intersect without ever merging, which is what that
-oracle now catches; a further boundary-zoom scene, #469, zooms out to where the merged 'A/B' badge's nearest neighbour sits horizontally 20 to 26.5px and under 10.9px vertically away, the range a 20px-circle model missed because a merged pill is wider, and asserts no two rendered badges overlap as pills and every label fits its badge width). That 233524 scene is the browser-level oracle for the triangle RENDER path
+oracle now catches; a further boundary-zoom scene, #469, zooms out to where the merged 'A/B' badge's nearest neighbour sits horizontally 20 to 26.5px and under 5.4px vertically away, the range a 20px-circle model missed because a merged pill is wider, and asserts no two rendered badges overlap as pills and every label fits its badge width). That 233524 scene is the browser-level oracle for the triangle RENDER path
 (`scoring-line.ts`'s scoringLineCoordinates): nothing else — not Vitest, not `check-scoring.mts` —
 ever looks at what the map's own GeoJSON source actually contains, so a render-path regression
 (e.g. drawing turnpointIndices as one naive zigzag instead of loop-plus-connector) previously left
