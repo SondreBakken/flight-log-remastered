@@ -38,7 +38,7 @@ classDiagram
 
 - Profile: one profile per user (src/lib/db/domain-schema.ts:61); a missing row reads as the empty profile (src/lib/profiles/get-profile.ts:23).
 - Profile: writes are keyed on the session user, never a user id from the form (src/lib/profiles/update-flightlog-pilot-id.ts:29, src/features/account/actions.ts:36).
-- Profile: a blank display name is stored as null (src/lib/profiles/update-display-name.ts:18).
+- Profile: a blank display name is stored as null (src/lib/profiles/normalize-display-name.ts).
 - Profile: a pilot id must be well formed (src/features/account/actions.ts:48) and exist on flightlog.org before it is linked (src/lib/profiles/update-flightlog-pilot-id.ts:25).
 - Profile: changing the linked pilot id deletes its verification (trigger in drizzle/0002_domain_functions.sql, pinned by src/lib/db/domain-functions.test.ts:181).
 - Profile: certificate level is one of PP2 to PP5 (check constraint, src/lib/db/domain-schema.ts:69), and the date it was set changes only when the level changes (src/lib/profiles/update-certificate-level.ts:23).
@@ -59,7 +59,7 @@ classDiagram
 
 | Element | Path |
 |---|---|
-| Profile | src/lib/db/domain-schema.ts, src/lib/profiles/get-profile.ts, src/lib/profiles/update-display-name.ts, src/lib/profiles/update-flightlog-pilot-id.ts, src/lib/profiles/update-certificate-level.ts, src/lib/profiles/get-certificate-progress-by-pilot-id.ts, src/lib/profiles/get-certificate-progress-by-user-id.ts |
+| Profile | src/lib/db/domain-schema.ts, src/lib/profiles/get-profile.ts, src/lib/profiles/update-display-name.ts, src/lib/profiles/normalize-display-name.ts, src/lib/profiles/update-flightlog-pilot-id.ts, src/lib/profiles/update-certificate-level.ts, src/lib/profiles/get-certificate-progress-by-pilot-id.ts, src/lib/profiles/get-certificate-progress-by-user-id.ts |
 | PilotVerification | src/lib/db/domain-schema.ts:76, src/lib/profiles/get-own-pilot-verification.ts, src/lib/profiles/issue-pilot-verification.ts, src/lib/profiles/confirm-pilot-verification.ts, src/features/account/actions.ts, drizzle/0002_domain_functions.sql, drizzle/0005_lock_profile_on_issue.sql |
 | VerificationIssuance | src/lib/db/domain-schema.ts |
 | OtpCode | src/lib/profiles/generate-otp-code.ts |

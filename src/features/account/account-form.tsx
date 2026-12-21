@@ -3,6 +3,7 @@
 import { useActionState, useState } from 'react'
 import { EditableValueRow } from '@/components/editable-value-row'
 import { catchActionRejection } from '@/lib/server-actions/catch-action-rejection'
+import { normalizeDisplayName } from '@/lib/profiles/normalize-display-name'
 import { saveDisplayName } from './actions'
 import { submitWithoutReset } from '@/lib/server-actions/submit-without-reset'
 import type { AccountFormState } from './account-form-state'
@@ -36,7 +37,7 @@ export function AccountForm({ initialDisplayName, displayNameLoadFailed = false,
   async function saveAndClose(previous: AccountFormState, formData: FormData) {
     const next = await catchActionRejection(saveDisplayName(previous, formData))
     if (next.status === 'success') {
-      recordSave(String(formData.get('displayName')))
+      recordSave(normalizeDisplayName(String(formData.get('displayName'))))
       setIsEditing(false)
       onSaved?.()
     }

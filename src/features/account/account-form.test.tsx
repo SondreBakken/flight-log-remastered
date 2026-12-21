@@ -257,6 +257,33 @@ describe('AccountForm refresh race', () => {
     expect(screen.queryByText('Sam')).toBeNull()
   })
 
+  it('reopens with the trimmed name once a padded save changes nothing on the server', async () => {
+    mockSaveDisplayName.mockResolvedValue({ status: 'success' })
+    const view = render(<AccountForm initialDisplayName="Alex" />)
+
+    fireEvent.click(screen.getByRole('button', { name: EDIT_NAME }))
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: '  Alex  ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('Saved.')
+    view.rerender(<AccountForm initialDisplayName="Alex" />)
+    fireEvent.click(screen.getByRole('button', { name: EDIT_NAME }))
+
+    expect(screen.getByLabelText('Display name')).toHaveProperty('value', 'Alex')
+  })
+
+  it('reopens with the trimmed name before the refresh lands, keeping inner spaces', async () => {
+    mockSaveDisplayName.mockResolvedValue({ status: 'success' })
+    render(<AccountForm initialDisplayName="Alex" />)
+
+    fireEvent.click(screen.getByRole('button', { name: EDIT_NAME }))
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: '  Sam Jones  ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('Saved.')
+    fireEvent.click(screen.getByRole('button', { name: EDIT_NAME }))
+
+    expect(screen.getByLabelText('Display name')).toHaveProperty('value', 'Sam Jones')
+  })
+
   it('keeps the form open after a blank save, before the refresh lands', async () => {
     mockSaveDisplayName.mockResolvedValue({ status: 'success' })
     render(<AccountForm initialDisplayName="Alex" />)
