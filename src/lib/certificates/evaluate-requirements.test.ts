@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Flight } from '@/lib/flightlog/types'
 import { evaluateRequirements } from './evaluate-requirements'
 
@@ -65,23 +65,61 @@ describe('evaluateRequirements', () => {
     expect(evaluated.find((r) => r.id === 'practical-skills')).toMatchObject({ kind: 'manual', checked: false })
   })
 
-  it('satisfies a tenure item once levelSetAt is old enough and currentLevel matches sinceLevel', () => {
-    const twoYearsAgo = new Date(Date.UTC(2024, 0, 1)).toISOString()
-    const evaluated = evaluateRequirements('PP4', [], 'PP3', twoYearsAgo, {})
-    const tenure = evaluated.find((r) => r.id === 'held-pp3-12-months')
-    expect(tenure).toMatchObject({ kind: 'tenure', satisfied: true, minDays: 365 })
-    expect((tenure as { daysHeld: number }).daysHeld).toBeGreaterThan(365)
-  })
+  describe('tenure', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
 
-  it('reports a tenure item as unsatisfied with a null daysHeld when currentLevel does not match sinceLevel', () => {
-    const evaluated = evaluateRequirements('PP4', [], 'PP2', null, {})
-    const tenure = evaluated.find((r) => r.id === 'held-pp3-12-months')
-    expect(tenure).toMatchObject({ satisfied: false, daysHeld: null })
-  })
+    function tenureAt(clock: string, levelSetAt: string | null, currentLevel: 'PP2' | 'PP3' = 'PP3') {
+      vi.setSystemTime(new Date(clock))
+      return evaluateRequirements('PP4', [], currentLevel, levelSetAt, {}).find((r) => r.id === 'held-pp3-12-months')
+    }
 
-  it('reports a tenure item as unsatisfied when currentLevel matches but not enough time has passed', () => {
-    const yesterday = new Date(Date.UTC(2026, 7, 26)).toISOString()
-    const evaluated = evaluateRequirements('PP4', [], 'PP3', yesterday, {})
-    expect(evaluated.find((r) => r.id === 'held-pp3-12-months')).toMatchObject({ satisfied: false })
+    it('satisfies a tenure item once levelSetAt is old enough and currentLevel matches sinceLevel', () => {
+      expect(tenureAt('2026-01-01T00:00:00.000Z', '2024-01-01T00:00:00.000Z')).toMatchObject({
+        kind: 'tenure',
+        satisfied: true,
+        minMonths: 12,
+        monthsHeld: 24,
+      })
+    })
+
+    it('reports a tenure item as unsatisfied with a null monthsHeld when currentLevel does not match sinceLevel', () => {
+      expect(tenureAt('2026-01-01T00:00:00.000Z', null, 'PP2')).toMatchObject({ satisfied: false, monthsHeld: null })
+    })
+
+    it('reports a null monthsHeld on another level even when levelSetAt is old', () => {
+      expect(tenureAt('2026-01-01T00:00:00.000Z', '2020-01-01T00:00:00.000Z', 'PP2')).toMatchObject({ satisfied: false, monthsHeld: null })
+    })
+
+    it('reports a null monthsHeld when levelSetAt is null on the matching level', () => {
+      expect(tenureAt('2026-01-01T00:00:00.000Z', null)).toMatchObject({ satisfied: false, monthsHeld: null })
+    })
+
+    it('reports a tenure item as unsatisfied when currentLevel matches but not enough time has passed', () => {
+      expect(tenureAt('2026-08-27T00:00:00.000Z', '2026-08-26T00:00:00.000Z')).toMatchObject({ monthsHeld: 0, satisfied: false })
+    })
+
+    it('never reports a negative monthsHeld when levelSetAt is ahead of the app clock', () => {
+      expect(tenureAt('2026-08-27T00:00:00.000Z', '2026-08-27T00:00:01.000Z')).toMatchObject({ monthsHeld: 0, satisfied: false })
+    })
+
+    it('needs 366 days across a leap day: 365 days is 11 months, 12 months is met on the anniversary', () => {
+      expect(tenureAt('2024-12-31T00:00:00.000Z', '2024-01-01T00:00:00.000Z')).toMatchObject({ satisfied: false, monthsHeld: 11, minMonths: 12 })
+      expect(tenureAt('2025-01-01T00:00:00.000Z', '2024-01-01T00:00:00.000Z')).toMatchObject({ satisfied: true, monthsHeld: 12 })
+    })
+
+    it('is not met one millisecond before the anniversary time of day', () => {
+      expect(tenureAt('2025-01-01T11:59:59.999Z', '2024-01-01T12:00:00.000Z')).toMatchObject({ satisfied: false, monthsHeld: 11 })
+      expect(tenureAt('2025-01-01T12:00:00.000Z', '2024-01-01T12:00:00.000Z')).toMatchObject({ satisfied: true, monthsHeld: 12 })
+    })
+
+    it('clamps a month-end start to the last day of the target month', () => {
+      expect(tenureAt('2025-02-28T00:00:00.000Z', '2024-02-29T00:00:00.000Z')).toMatchObject({ monthsHeld: 12, satisfied: true })
+      expect(tenureAt('2024-02-29T00:00:00.000Z', '2024-01-31T00:00:00.000Z')).toMatchObject({ monthsHeld: 1 })
+    })
   })
 })

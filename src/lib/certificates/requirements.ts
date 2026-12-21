@@ -44,7 +44,7 @@ export const CERTIFICATE_REQUIREMENTS: Record<CertificateLevel, RequirementDefin
       compute: (flights) => singleFlightsOverMinutes(flights, 60),
       caveat: 'Only counts rows flightlog.org recorded as a single flight — a day aggregated with others has no honest per-flight duration to compare.',
     },
-    { kind: 'tenure', id: 'held-pp3-12-months', label: 'Held PP3 for at least 12 months', sinceLevel: 'PP3', minDays: 365 },
+    { kind: 'tenure', id: 'held-pp3-12-months', label: 'Held PP3 for at least 12 months', sinceLevel: 'PP3', minMonths: 12 },
     { kind: 'manual', id: 'ridge-hours', label: 'At least 5 hours flown on ridge lift' },
     { kind: 'manual', id: 'reserve-throw', label: 'Practiced a reserve-parachute throw in a simulated situation' },
     { kind: 'manual', id: 'safety-course', label: 'Completed the sikkerhetskurs (collapses, spin entry, hard 360°/steep spiral)' },

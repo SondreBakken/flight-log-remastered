@@ -15,7 +15,7 @@ classDiagram
         +kind: string
         +threshold: number
         +sinceLevel: CertificateLevel
-        +minDays: number
+        +minMonths: number
     }
     class CertificateChecklist {
         <<ValueObject>>
