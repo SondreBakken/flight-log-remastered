@@ -11,7 +11,7 @@ type HydrationState = 'hydrates' | 'never-hydrates' | 'fetch-fails'
 type PageEvent =
   | { kind: 'response'; status: number; url: string }
   | { kind: 'console'; type: string; text: string; locationUrl: string }
-type Scenario = { negative: HydrationState; main: HydrationState; events?: PageEvent[] }
+type Scenario = { negative: HydrationState; main: HydrationState; events?: PageEvent[]; mapData?: unknown }
 type PageName = 'negative' | 'main'
 
 const COUNT_REASON = 'fetched "N takeoffs" count'
@@ -57,6 +57,7 @@ vi.mock('playwright', () => {
         stand.calls[name] = { clicks: 0, selectorWaits: [], functionWaits: 0 }
         hydrated = false
         delete window_.__takeoffsMap
+        delete window_.__takeoffsMapData
         document.body.innerHTML = '<h1>Norway takeoffs</h1><button>List</button><button>Map</button><p>Loading takeoffs…</p>'
         if (name === 'main') stand.scenario.events?.forEach(emit)
       },
@@ -68,11 +69,19 @@ vi.mock('playwright', () => {
           calls().clicks += 1
           if (!hydrated) return
           document.body.insertAdjacentHTML('beforeend', '<canvas class="maplibregl-canvas"></canvas>')
-          if (url.includes('__verifyMap')) window_.__takeoffsMap = {
-              style: {},
-              getSource: (id: string) => (id === 'takeoff-sites' ? {} : undefined),
-              isSourceLoaded: (id: string) => id === 'takeoff-sites',
-            }
+          if (!url.includes('__verifyMap')) return
+          if (stand.scenario.mapData) window_.__takeoffsMapData = stand.scenario.mapData
+          window_.__takeoffsMap = {
+            style: {},
+            getSource: (id: string) => (id === 'takeoff-sites' ? {} : undefined),
+            isSourceLoaded: (id: string) => id === 'takeoff-sites',
+            getBounds: () => ({ getSouth: () => 58 }),
+            getZoom: () => 4,
+            queryRenderedFeatures: () => [],
+            jumpTo: () => undefined,
+            project: () => ({ x: 0, y: 0 }),
+            loaded: () => true,
+          }
         },
       }),
       waitForSelector: async (selector: string) => {
@@ -133,6 +142,7 @@ beforeEach(() => {
   stand.calls = {}
   process.argv = ['node', 'script']
   delete window_.__takeoffsMap
+  delete window_.__takeoffsMapData
   vi.spyOn(console, 'log').mockImplementation((...args) => void logLines.push(args.join(' ')))
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
   vi.spyOn(process, 'exit').mockImplementation((code) => {
@@ -146,6 +156,7 @@ afterEach(() => {
   process.argv = originalArgv
   document.body.innerHTML = ''
   delete window_.__takeoffsMap
+  delete window_.__takeoffsMapData
 })
 
 describe('verify-sites-map.mts when Map clicks do nothing until hydration', () => {
@@ -159,7 +170,7 @@ describe('verify-sites-map.mts when Map clicks do nothing until hydration', () =
     expect(responseLine()).toBe('ok - no unexpected 4xx/5xx responses (saw: none)')
     expect(consoleLine()).toContain('(saw: none)')
     expect(consoleLine()).toMatch(/^ok - /)
-    // The stand-in leaves window.__takeoffsMapData unset, so this is the only expected failure.
+    // The stand-in leaves window.__takeoffsMapData unset, so, unless the scenario gives mapData, this is the only expected failure.
     expect(failLines()).toEqual([expect.stringContaining('window.__takeoffsMapData is present after settling')])
   })
 })
@@ -254,5 +265,44 @@ describe('verify-sites-map.mts and the signed-out follows request', () => {
 
     expect(responseLine()).toBe(`FAIL - no unexpected 4xx/5xx responses (saw: 401 ${APP_URL}/api/follows/takeoffs)`)
     expect(consoleLine()).toMatch(/^ok - /)
+  })
+})
+
+const siteAt = (takeoffId: number, windCategory: string, coordinates: [number, number]) => ({
+  geometry: { type: 'Point', coordinates },
+  properties: { takeoffId, windCategory },
+})
+const mapDataWith = (sites: ReturnType<typeof siteAt>[]) => ({
+  excludedCount: 0,
+  plottedCount: sites.length,
+  sites: { features: sites },
+  rays: { features: [] },
+})
+const lineContaining = (text: string) => logLines.find((line) => line.includes(text))
+
+describe('verify-sites-map.mts when the dataset has few "some" sites', () => {
+  it('fails by name, skips the ray section and still reaches finish when no "some" site exists', async () => {
+    await runScript({ negative: 'hydrates', main: 'hydrates', mapData: mapDataWith([siteAt(1, 'none', [10, 60])]) })
+
+    expect(lineContaining('at least one site classifies as "some"')).toMatch(/^FAIL - /)
+    expect(lineContaining('a "some" site with no other plotted site')).toMatch(/^FAIL - /)
+    expect(lineContaining('a ray renders at RAY_MIN_ZOOM')).toBeUndefined()
+    expect(responseLine()).toMatch(/^ok - /)
+    expect(logLines.filter((line) => line.includes('no uncaught page errors'))).toHaveLength(1)
+    expect(consoleLine()).toMatch(/^ok - /)
+    expect(exitCodes).toEqual([1])
+  })
+
+  it('still samples rays when "some" sites exist but none is isolated', async () => {
+    await runScript({
+      negative: 'hydrates',
+      main: 'hydrates',
+      mapData: mapDataWith([siteAt(1, 'some', [10, 60]), siteAt(2, 'some', [10.05, 60.05])]),
+    })
+
+    expect(lineContaining('a "some" site with no other plotted site')).toMatch(/^FAIL - /)
+    expect(lineContaining('a ray renders at RAY_MIN_ZOOM')).toMatch(/^FAIL - /)
+    expect(lineContaining('zoomed past the wind-ray minzoom')).toMatch(/^FAIL - /)
+    expect(exitCodes).toEqual([1])
   })
 })
