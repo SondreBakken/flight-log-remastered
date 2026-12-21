@@ -227,31 +227,61 @@ function wireClusterExpansion(map: MapLibreMap): void {
 export function wireSitePopups(map: MapLibreMap, countryId: number): void {
   const siteLayers = [UNCLUSTERED_NONE_LAYER_ID, UNCLUSTERED_ALL_LAYER_ID, UNCLUSTERED_SOME_LAYER_ID]
   // One listener over all three layers, so a click on overlapping markers of two wind categories
-  // opens one popup. MapLibre's delegated layer-array listener fires only when a feature was hit
-  // and sets event.features from queryRenderedFeatures, topmost layer first.
+  // opens one popup, listing every takeoff under the click (takeoffs can share exact coordinates).
+  // MapLibre's delegated layer-array listener fires only when a feature was hit and sets
+  // event.features from queryRenderedFeatures, topmost layer first.
   map.on('click', siteLayers, (event) => {
-    const feature = event.features?.[0]
-    if (!feature) return
+    const features = event.features ?? []
+    const sites = uniqueTakeoffSites(features, countryId)
+    if (sites.length === 0) return
+    new Popup()
+      .setLngLat(nearestWorldCopy(pointCoordinates(features[0]!), event.lngLat.lng))
+      .setDOMContent(buildSiteListPopupContent(sites))
+      .addTo(map)
+  })
+}
+
+interface PopupSite {
+  name: string
+  windSummary: string
+  detailHref: string | null
+}
+
+// The same takeoff can be returned more than once for one click (queryRenderedFeatures repeats a
+// feature across tiles), so rows are deduped by takeoffId; the map has a single countryId.
+function uniqueTakeoffSites(features: MapGeoJSONFeature[], countryId: number): PopupSite[] {
+  const sitesById = new Map<number, PopupSite>()
+  for (const feature of features) {
     const takeoffId = Number(feature.properties?.takeoffId)
     // A malformed or missing takeoffId (see #47's own review gap on unguarded numeric
-    // coercion) must never open a popup linking to /takeoffs/NaN — silently skip rather than
+    // coercion) must never reach a popup linking to /takeoffs/NaN — silently skip rather than
     // render a broken link.
     if (!Number.isFinite(takeoffId)) {
       console.error('[TakeoffsMap] site feature is missing a valid takeoffId', feature.properties)
-      return
+      continue
     }
-    const name = String(feature.properties?.name ?? '')
-    const windSummary = String(feature.properties?.windSummary ?? '')
+    if (sitesById.has(takeoffId)) continue
     const detailHref = `/countries/${countryId}/takeoffs/${takeoffId}`
     // The single-marker map on a takeoff's own detail page would otherwise link right back to
     // the page the visitor is already reading — not a mode flag on this function, just a
     // comparison against the real current URL, so it applies uniformly regardless of caller.
     const isCurrentPage = typeof window !== 'undefined' && window.location.pathname === detailHref
-    new Popup()
-      .setLngLat(nearestWorldCopy(pointCoordinates(feature), event.lngLat.lng))
-      .setDOMContent(buildSitePopupContent(name, windSummary, isCurrentPage ? null : detailHref))
-      .addTo(map)
-  })
+    sitesById.set(takeoffId, {
+      name: String(feature.properties?.name ?? ''),
+      windSummary: String(feature.properties?.windSummary ?? ''),
+      detailHref: isCurrentPage ? null : detailHref,
+    })
+  }
+  return [...sitesById.values()]
+}
+
+function buildSiteListPopupContent(sites: PopupSite[]): HTMLElement {
+  const container = document.createElement('div')
+  container.className = 'flex flex-col gap-2 text-sm'
+  for (const { name, windSummary, detailHref } of sites) {
+    container.appendChild(buildSitePopupContent(name, windSummary, detailHref))
+  }
+  return container
 }
 
 function wireHoverCursor(map: MapLibreMap): void {

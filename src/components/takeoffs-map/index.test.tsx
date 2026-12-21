@@ -146,7 +146,7 @@ describe('TakeoffsMapLegend', () => {
 // layer listener, `click()` puts the rendered features under the click on `event.features`
 // (topmost layer first) and fires the captured handlers only when there is at least one.
 function fakeMapWithFeatures(
-  featuresByLayer: Record<string, Record<string, unknown>>,
+  featuresByLayer: Record<string, Record<string, unknown> | Record<string, unknown>[]>,
   clickedLngLat = { lng: 10, lat: 60 },
 ): { map: MapLibreMap; click: () => void; on: Mock } {
   const handlers: Array<(event: MapMouseEvent) => void> = []
@@ -158,7 +158,8 @@ function fakeMapWithFeatures(
   const map = { on } as unknown as MapLibreMap
   const features = renderOrder
     .filter((id) => id in featuresByLayer)
-    .map((id) => ({ properties: featuresByLayer[id], geometry: { type: 'Point', coordinates: [10, 60] } }))
+    .flatMap((id) => [featuresByLayer[id]!].flat())
+    .map((properties) => ({ properties, geometry: { type: 'Point', coordinates: [10, 60] } }))
   return {
     map,
     on,
@@ -263,7 +264,16 @@ describe('wireSitePopups', () => {
     consoleError.mockRestore()
   })
 
-  it('opens one popup when site markers of different wind categories overlap', () => {
+  function popupContent(): HTMLElement {
+    const popupInstance = vi.mocked(Popup).mock.results[0]!.value
+    return popupInstance.setDOMContent.mock.calls[0][0] as HTMLElement
+  }
+
+  function linkHrefs(content: HTMLElement): (string | null)[] {
+    return [...content.querySelectorAll('a')].map((a) => a.getAttribute('href'))
+  }
+
+  it('opens one popup listing every site when markers of different wind categories overlap', () => {
     const { map, click } = fakeMapWithFeatures({
       [UNCLUSTERED_NONE_LAYER_ID]: { takeoffId: 1, name: 'A', windSummary: 'x' },
       [UNCLUSTERED_ALL_LAYER_ID]: { takeoffId: 2, name: 'B', windSummary: 'y' },
@@ -273,9 +283,76 @@ describe('wireSitePopups', () => {
     click()
 
     expect(Popup).toHaveBeenCalledTimes(1)
-    const popupInstance = vi.mocked(Popup).mock.results[0]!.value
-    const domContent = popupInstance.setDOMContent.mock.calls[0][0] as HTMLElement
-    expect(domContent.querySelector('a')?.getAttribute('href')).toBe('/countries/160/takeoffs/2')
+    expect(linkHrefs(popupContent())).toEqual(['/countries/160/takeoffs/2', '/countries/160/takeoffs/1'])
+  })
+
+  it('lists every takeoff that shares the clicked coordinates', () => {
+    const { map, click } = fakeMapWithFeatures({
+      [UNCLUSTERED_NONE_LAYER_ID]: [
+        { takeoffId: 2, name: 'Upper', windSummary: 'x' },
+        { takeoffId: 1, name: 'Lower', windSummary: 'y' },
+      ],
+    })
+
+    wireSitePopups(map, 160)
+    click()
+
+    expect(Popup).toHaveBeenCalledTimes(1)
+    const content = popupContent()
+    expect(content.textContent).toContain('Upper')
+    expect(content.textContent).toContain('Lower')
+    expect(linkHrefs(content)).toEqual(['/countries/160/takeoffs/2', '/countries/160/takeoffs/1'])
+  })
+
+  it('lists a takeoff once when it is returned several times', () => {
+    const { map, click } = fakeMapWithFeatures({
+      [UNCLUSTERED_NONE_LAYER_ID]: [
+        { takeoffId: 179, name: 'Løten', windSummary: 'x' },
+        { takeoffId: 179, name: 'Løten', windSummary: 'x' },
+      ],
+    })
+
+    wireSitePopups(map, 160)
+    click()
+
+    expect(linkHrefs(popupContent())).toEqual(['/countries/160/takeoffs/179'])
+  })
+
+  it('skips a site with no valid takeoffId but still lists the others', () => {
+    const { map, click } = fakeMapWithFeatures({
+      [UNCLUSTERED_NONE_LAYER_ID]: [
+        { name: 'Broken', windSummary: 'x' },
+        { takeoffId: 179, name: 'Løten', windSummary: 'y' },
+      ],
+    })
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    wireSitePopups(map, 160)
+    click()
+
+    expect(Popup).toHaveBeenCalledTimes(1)
+    expect(linkHrefs(popupContent())).toEqual(['/countries/160/takeoffs/179'])
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    consoleError.mockRestore()
+  })
+
+  it('suppresses the self-link only for the current-page takeoff in a stacked popup', () => {
+    window.history.pushState(null, '', '/countries/160/takeoffs/2')
+    const { map, click } = fakeMapWithFeatures({
+      [UNCLUSTERED_NONE_LAYER_ID]: [
+        { takeoffId: 1, name: 'Other', windSummary: 'x' },
+        { takeoffId: 2, name: 'Here', windSummary: 'y' },
+      ],
+    })
+
+    wireSitePopups(map, 160)
+    click()
+
+    const content = popupContent()
+    expect(linkHrefs(content)).toEqual(['/countries/160/takeoffs/1'])
+    expect(content.textContent).toContain('Here')
+
+    window.history.pushState(null, '', '/')
   })
 
   it('opens one popup when only one of the layers is hit', () => {
