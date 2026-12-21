@@ -11,6 +11,7 @@ import { useCreateMap } from '@/lib/maplibre/use-create-map'
 import { osmRasterStyle } from '@/lib/maplibre/osm-raster-style'
 import { pluralize } from '@/lib/text/pluralize'
 import { nearestWorldCopy } from '@/lib/maplibre/nearest-world-copy'
+import { pointCoordinates } from '@/lib/maplibre/point-coordinates'
 import { isMapDebugEnabled } from '@/lib/maplibre/map-debug'
 import { buildFlownSitesGeoJSON, type FlownSiteMarker, type FlownSiteProperties, type FlownSitesGeoJSON } from './build-flown-sites-geojson'
 import { FLOWN_SITES_SOURCE_ID, FLOWN_SITES_LAYER_ID } from './site-layer-ids'
@@ -59,11 +60,6 @@ function uniqueSites(features: MapGeoJSONFeature[]): FlownSiteProperties[] {
     })
   }
   return [...sitesByKey.values()]
-}
-
-function pointCoordinates(feature: MapGeoJSONFeature): [number, number] {
-  const geometry = feature.geometry as { type: 'Point'; coordinates: [number, number] }
-  return geometry.coordinates
 }
 
 // Same escape-via-real-DOM-nodes reasoning as takeoffs-map's buildSitePopupContent: a site

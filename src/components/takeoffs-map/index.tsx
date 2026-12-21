@@ -21,6 +21,7 @@ import { useCreateMap } from '@/lib/maplibre/use-create-map'
 import { osmRasterStyle } from '@/lib/maplibre/osm-raster-style'
 import { isMapDebugEnabled } from '@/lib/maplibre/map-debug'
 import { nearestWorldCopy } from '@/lib/maplibre/nearest-world-copy'
+import { pointCoordinates } from '@/lib/maplibre/point-coordinates'
 import {
   buildTakeoffsMapData,
   RAY_MIN_ZOOM,
@@ -102,15 +103,6 @@ function siteBounds(features: TakeoffSiteFeature[]): LngLatBounds | null {
 
 function siteFeatureAt(map: MapLibreMap, event: MapMouseEvent, layerIds: string[]): MapGeoJSONFeature | undefined {
   return map.queryRenderedFeatures(event.point, { layers: layerIds })[0]
-}
-
-// queryRenderedFeatures's geometry type is a broad GeoJSON union; every layer this reads from
-// (clusters and the three unclustered site layers) is built from the Point source above, so
-// this narrows what's already known to be true rather than performing a runtime geometry
-// check.
-function pointCoordinates(feature: MapGeoJSONFeature): [number, number] {
-  const geometry = feature.geometry as { type: 'Point'; coordinates: [number, number] }
-  return geometry.coordinates
 }
 
 // Escapes the popup content via real DOM nodes (textContent), not an HTML string — a takeoff
@@ -254,8 +246,8 @@ function uniqueTakeoffSites(features: MapGeoJSONFeature[], countryId: number): P
   for (const feature of features) {
     const takeoffId = Number(feature.properties?.takeoffId)
     // A malformed or missing takeoffId (see #47's own review gap on unguarded numeric
-    // coercion) must never reach a popup linking to /takeoffs/NaN — silently skip rather than
-    // render a broken link.
+    // coercion) must never reach a popup linking to /takeoffs/NaN — skip the feature (logged)
+    // rather than render a broken link.
     if (!Number.isFinite(takeoffId)) {
       console.error('[TakeoffsMap] site feature is missing a valid takeoffId', feature.properties)
       continue

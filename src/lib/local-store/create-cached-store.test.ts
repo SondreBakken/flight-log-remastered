@@ -7,7 +7,6 @@ const config: CachedStoreConfig<number[]> = {
   storageKey: KEY,
   empty: [],
   parse: (raw) => {
-    if (raw === null) return { ok: false }
     try {
       const parsed: unknown = JSON.parse(raw)
       return Array.isArray(parsed) ? { ok: true, value: parsed as number[] } : { ok: false }
@@ -64,10 +63,11 @@ describe('createCachedStore cross-tab storage events', () => {
 
   it('throwing getItem keeps last good', () => {
     const store = hydratedStoreHolding('[1]')
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('storage disabled')
     })
     dispatchStorageEvent(KEY)
+    expect(getItem).toHaveBeenCalled()
     expect(store.current()).toEqual([1])
   })
 })

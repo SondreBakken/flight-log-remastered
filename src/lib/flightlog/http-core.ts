@@ -81,7 +81,7 @@ function requestOnce(path: string, session: Session, referer: string, init: Flig
 
 // A 302 to the root means either a dead session or a request the site won't serve (docs/
 // flightlog-api.md: "Without [the session cookie] every fl.html request → 302 → /"). We cannot
-// tell those two apart from the response, so we re-mint once and retry. A 302 to anything else
+// tell those two apart from the response, so we retry once on a fresh session. A 302 to anything else
 // is not that — e.g. a=114 pilot search 302s straight to `a=28&user_id=<id>` when exactly one
 // pilot matches, a real answer the caller needs, not a gate to retry past. A missing Location
 // is treated as a gate too: the ambiguous case above already can't be told apart from a genuine
@@ -97,7 +97,7 @@ function isFlightlogRoot(location: string): boolean {
   return resolved.origin === new URL(FLIGHTLOG_ORIGIN).origin && resolved.pathname === '/'
 }
 
-async function retryAfterReminting(
+async function retryOnFreshSession(
   path: string,
   failedSession: Session,
   referer: string,
@@ -125,7 +125,7 @@ async function resolveGatedResult(
   referer: string,
   init?: FlightlogRequestInit,
 ): Promise<GatedFetchResult> {
-  return isSessionGate(firstAttempt) ? await retryAfterReminting(path, failedSession, referer, init) : firstAttempt
+  return isSessionGate(firstAttempt) ? await retryOnFreshSession(path, failedSession, referer, init) : firstAttempt
 }
 
 // fetchFlightlogText's own non-ok handling: every one of its callers (clubs.ts, tracks.ts,

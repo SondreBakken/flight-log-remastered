@@ -157,8 +157,8 @@ describe('TrackHoverView when the data is refreshed', () => {
 })
 
 // A map whose source and layer calls are stateful, so a removal is observable, and whose
-// `isStyleLoaded` answers false forever: the state MapLibre reports while tiles are loading.
-function makeLoadableMapConstruction(): void {
+// `isStyleLoaded` answers false by default: the state MapLibre reports while tiles are loading.
+function makeLoadableMapConstruction({ isStyleLoaded = false } = {}): void {
   vi.mocked(MapLibreMap).mockImplementation(function LoadableMap(this: object) {
     const sources = new Set<string>()
     const layers = new Set<string>()
@@ -168,7 +168,7 @@ function makeLoadableMapConstruction(): void {
       once: vi.fn(),
       off: vi.fn(),
       remove: vi.fn(),
-      isStyleLoaded: vi.fn(() => false),
+      isStyleLoaded: vi.fn(() => isStyleLoaded),
       project: vi.fn(() => ({ x: 0, y: 0 })),
       getCanvas: vi.fn(() => ({ style: {} })),
       addSource: vi.fn((id: string) => void sources.add(id)),
@@ -229,6 +229,17 @@ describe('TrackHoverView scoring overlay and the map style', () => {
     })
     expect(map.removeLayer.mock.calls.filter(([id]) => id === 'scoring-overlay-line')).toHaveLength(1)
     expect(map.removeSource.mock.calls.filter(([id]) => id === 'scoring-overlay')).toHaveLength(1)
+  })
+
+  it('draws the overlay at once, without waiting for style.load, when the style is already loaded', () => {
+    makeLoadableMapConstruction({ isStyleLoaded: true })
+
+    render(<TrackHoverView points={POINTS} scoring={OPEN_DISTANCE} />)
+
+    const map = loadableMaps()[0]!
+    expect(map.once.mock.calls.filter(([event]) => event === 'style.load')).toHaveLength(0)
+    expect(map.addSource.mock.calls.filter(([id]) => id === 'flight-track')).toHaveLength(1)
+    expect(scoringAddSourceCalls(map)).toHaveLength(1)
   })
 
   it("waits for the rebuilt map's style before drawing the overlay", () => {

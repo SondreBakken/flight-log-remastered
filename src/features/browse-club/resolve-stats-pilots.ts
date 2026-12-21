@@ -3,12 +3,12 @@ import type { ClubMember, ClubPilotStats } from '@/lib/flightlog/types'
 // `rqtid=1` carries no `user_id`, only a display name (see docs/flightlog-api.md's "THE
 // JOIN") — `userId` here is the RESULT of resolving that name against the roster, never
 // something the stats endpoint itself provides. `null` is a real, distinct outcome (zero or
-// more-than-one roster match, or a name repeated in the stats table), not "not yet resolved" — a caller must render it as "no link
-// available", never as a confident answer it doesn't have. This repo has shipped that exact
-// confident-wrong-answer failure five times before (#25, #6, #32, #8, #59); this type exists
-// so a sixth attempt at the same mistake, specifically for club stats, is a type error instead
-// of a runtime one — matching docs/flightlog-api.md's own count of what a silently-picked
-// ambiguous userId here would be.
+// more-than-one roster match, or a name repeated in the stats table), not "not yet resolved" —
+// a caller must render it as "no link available", never as a confident answer it doesn't have.
+// This repo has shipped that exact confident-wrong-answer failure five times before (#25, #6,
+// #32, #8, #59); this type exists so a sixth attempt at the same mistake, specifically for club
+// stats, is a type error instead of a runtime one — matching docs/flightlog-api.md's own count
+// of what a silently-picked ambiguous userId here would be.
 export type ResolvedClubStats = ClubPilotStats & { userId: number | null }
 
 // Both `ClubMember.name` and `ClubPilotStats.name` are already the output of cheerio's own
