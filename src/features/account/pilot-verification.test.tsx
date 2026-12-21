@@ -810,6 +810,42 @@ describe('PilotVerification, expired code (#431)', () => {
     expect(screen.queryByText(/It expires at/)).toBeNull()
   })
 
+  // setTimeout overflows above 2^31-1 ms and fires after about 1 ms, so an uncapped delay spins.
+  const MAX_TIMEOUT_DELAY_MS = 2_147_483_647
+  const FAR_CLOCK = '2026-07-01T10:32:00.000Z'
+  const REMAINING_AFTER_FIRST_ARM_MS = 1_567_716_353
+
+  it('arms one capped timer when the expiry is more than 2^31-1 ms ahead', () => {
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout')
+    vi.setSystemTime(new Date(FAR_CLOCK))
+    render(<PilotVerification onStatusChanged={vi.fn()} pilotId={PILOT_ID} status={pendingStatus} />)
+    const callsAfterRender = setTimeoutSpy.mock.calls.length
+
+    expect(setTimeoutSpy.mock.lastCall?.[1]).toBe(MAX_TIMEOUT_DELAY_MS)
+
+    act(() => {
+      vi.advanceTimersByTime(10)
+    })
+
+    expect(setTimeoutSpy.mock.calls.length - callsAfterRender).toBe(0)
+  })
+
+  it('flips to the expired copy at an expiry more than 2^31-1 ms ahead', () => {
+    renderPendingAt(FAR_CLOCK)
+
+    act(() => {
+      vi.advanceTimersByTime(MAX_TIMEOUT_DELAY_MS)
+    })
+    expect(screen.getByText(/It expires at/)).toBeTruthy()
+
+    act(() => {
+      vi.advanceTimersByTime(REMAINING_AFTER_FIRST_ARM_MS)
+    })
+
+    expect(screen.getByText(EXPIRED_COPY)).toBeTruthy()
+    expect(screen.queryByText(/It expires at/)).toBeNull()
+  })
+
   // The server render and the hydration pass must agree whatever the clock says, so the server
   // snapshot is always the live view; the client snapshot takes over after hydration.
   it('server-renders the live copy even when the client clock is past the expiry', () => {

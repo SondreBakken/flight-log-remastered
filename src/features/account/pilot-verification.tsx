@@ -221,6 +221,10 @@ export function PilotVerification({ status, pilotId, onStatusChanged }: PilotVer
   )
 }
 
+// setTimeout stores its delay as a signed 32-bit integer: anything above this overflows and fires
+// after about 1 ms.
+const MAX_TIMEOUT_DELAY_MS = 2 ** 31 - 1
+
 // Display only. useSyncExternalStore, not state plus an effect: the clock is an external store,
 // the server snapshot is always "not expired" so server and hydration render the live view, and
 // the client snapshot takes over right after hydration.
@@ -231,13 +235,14 @@ function useIsCodeExpired(otpExpiresAt: Date | null): boolean {
     (onChange: () => void) => {
       if (expiresMs == null || Date.now() >= expiresMs) return () => {}
       // Re-arms until the clock really reaches the expiry: a timer can fire early against Date (a
-      // clock stepped backwards, a delay past setTimeout's 2^31-1 ms cap), and React does not
-      // re-subscribe after a snapshot that still reads false.
+      // clock stepped backwards) or, for an expiry past setTimeout's cap, fire at the clamped
+      // delay with time still left, and React does not re-subscribe after a snapshot that still
+      // reads false.
       let timeoutId: ReturnType<typeof setTimeout>
       const arm = () => {
         const remainingMs = expiresMs - Date.now()
         if (remainingMs <= 0) return onChange()
-        timeoutId = setTimeout(arm, remainingMs)
+        timeoutId = setTimeout(arm, Math.min(remainingMs, MAX_TIMEOUT_DELAY_MS))
       }
       arm()
       return () => clearTimeout(timeoutId)
