@@ -25,7 +25,8 @@ import {
   groupTurnpointMarkersByPixelDistance,
   turnpointGroupLabel,
   turnpointGroupsSignature,
-  TURNPOINT_GROUPING_THRESHOLD_PX,
+  TURNPOINT_BADGE_HEIGHT_PX,
+  turnpointBadgeWidthPx,
   type TurnpointMarkerGroup,
 } from './turnpoint-markers'
 
@@ -84,14 +85,17 @@ function trackLineData(points: TrackPoint[]): TrackLineData {
 // labelled-pin primitive, which is why every other marker in this file (start/end/hover) is a
 // plain colour dot and this is the first one that needs its own element rather than just a
 // `color` option.
-// `min-w-5` (not a fixed `w-5`) with `px-1` lets a merged label's badge grow wide enough not
-// to clip, while a single letter stays exactly the same 20x20 circle it always was: its own
-// glyph plus padding never exceeds the 20px floor `min-w-5`/`h-5` sets.
+// The size is set inline from turnpointBadgeWidthPx, the same function the grouping's overlap
+// test reads (#469), so a merged label's badge is exactly as wide as the grouping assumed and a
+// single letter stays the 20x20 circle it always was. Tailwind's border-box sizing makes the
+// width include the border.
 function createTurnpointElement(label: string): HTMLDivElement {
   const element = document.createElement('div')
   element.textContent = label
   element.className =
-    'flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white px-1 text-[10px] font-semibold text-white shadow'
+    'flex items-center justify-center rounded-full border-2 border-white text-[10px] font-semibold text-white shadow'
+  element.style.width = `${turnpointBadgeWidthPx(label)}px`
+  element.style.height = `${TURNPOINT_BADGE_HEIGHT_PX}px`
   element.style.backgroundColor = SCORING_LINE_COLOR
   return element
 }
@@ -300,7 +304,6 @@ export function TrackMap({
         scoringGeometry.turnpointIndices,
         points,
         (point) => map.project(toLngLat(point)),
-        TURNPOINT_GROUPING_THRESHOLD_PX,
       )
       const signature = turnpointGroupsSignature(groups)
       if (signature === turnpointGroupSignature) return
@@ -334,7 +337,7 @@ export function TrackMap({
       // every turnpoint in its own A-E order regardless of shape; the drawn line does not
       // (see scoringLineCoordinates) because a triangle's loop and connector are not one
       // continuous path through that same order. Two or more turnpoints can render close
-      // enough on screen to overlap their 20px badges — through an exact shared coordinate
+      // enough on screen to overlap their badges — through an exact shared coordinate
       // (#78 — a repeated index, or two different indices resolving to the same point) or
       // merely near-identical ones a few metres apart (#83) — so
       // groupTurnpointMarkersByPixelDistance folds those into one marker with a combined label
