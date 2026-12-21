@@ -290,6 +290,14 @@ describe('TakeoffDirectory — input-driven filtering', () => {
     await screen.findByText('4 takeoffs')
   })
 
+  it('renders the singular noun when the country has exactly one takeoff', async () => {
+    stubFetch([makeRow(1, 'Bodø', 1)])
+
+    render(<TakeoffDirectory countryId={999} countryName="Norway" regions={REGIONS} />)
+
+    await screen.findByText('1 takeoff')
+  })
+
   // flightlog.org's own regionId 0 convention: a takeoff whose region was never registered,
   // 10.4% of Norway's real fixture — the literal `Region 0` string previously rendered here
   // claimed a region existed under that number when none does.

@@ -75,6 +75,14 @@ describe('FeedView followed takeoffs (#246)', () => {
       { shownCount: 0, followedCount: null, shownTakeoffCount: 20, followedTakeoffCount: 25 },
       'following 25 takeoffs — showing recent flights from the first 20 to keep this page fast',
     ],
+    [
+      { shownCount: 1, followedCount: 1, shownTakeoffCount: 0, followedTakeoffCount: null },
+      'following 1 pilot — showing recent flights from the first 1 to keep this page fast',
+    ],
+    [
+      { shownCount: 0, followedCount: null, shownTakeoffCount: 1, followedTakeoffCount: 1 },
+      'following 1 takeoff — showing recent flights from the first 1 to keep this page fast',
+    ],
   ])('summarises %o as "%s"', (counts, expected) => {
     render(<FeedView {...FEED_BASE} {...NO_TAKEOFFS} {...counts} />)
 

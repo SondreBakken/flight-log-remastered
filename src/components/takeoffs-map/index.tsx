@@ -1,6 +1,7 @@
 'use client'
 
 import { classes } from '@/lib/classes'
+import { pluralize } from '@/lib/text/pluralize'
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import {
   LngLatBounds,
@@ -420,7 +421,7 @@ export function TakeoffsMapLegend({ mapData }: { mapData: TakeoffsMapData }) {
   return (
     <div className="flex flex-col gap-1 text-xs opacity-70">
       <p>
-        {mapData.plottedCount} takeoffs plotted.{' '}
+        {pluralize(mapData.plottedCount, 'takeoff')} plotted.{' '}
         {mapData.excludedCount > 0 &&
           `${mapData.excludedCount} excluded — no recorded location.`}
       </p>
