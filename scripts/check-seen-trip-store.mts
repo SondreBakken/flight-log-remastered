@@ -373,7 +373,7 @@ await withFreshStore('write-guard', () => {}, ({ storage: freshStorage, fakeLoca
     writeGuardWarnings++
   }
 
-  let overLimitCommits = 0
+  const overLimitPilotIds: number[] = []
   let overLimitCommitWroteToStorage = false
   let rawWhenGuardFirstTriggered: string | null = null
   // Each pilot gets its own single-element fetched/rendered set, so every commit is a
@@ -387,7 +387,7 @@ await withFreshStore('write-guard', () => {}, ({ storage: freshStorage, fakeLoca
     freshStorage.recordSeenTripIds(pilotId, { fetchedTripIds: new Set([1]), renderedTripIds: new Set([1]) })
     const guardTriggeredForThisCommit = writeGuardWarnings > warningsBefore
     if (!guardTriggeredForThisCommit) continue
-    overLimitCommits++
+    overLimitPilotIds.push(pilotId)
     if (rawWhenGuardFirstTriggered === null) rawWhenGuardFirstTriggered = rawBefore
     if (freshFake.setItemCalls !== setItemCallsBefore || freshFake.raw(SEEN_TRIP_KEY) !== rawBefore) {
       overLimitCommitWroteToStorage = true
@@ -395,7 +395,7 @@ await withFreshStore('write-guard', () => {}, ({ storage: freshStorage, fakeLoca
   }
   console.warn = originalWarn
 
-  assert(overLimitCommits > 0, 'crossing the write guard warns instead of failing silently')
+  assert(overLimitPilotIds.length > 0, 'crossing the write guard warns instead of failing silently')
   assert(
     !overLimitCommitWroteToStorage,
     'no over-limit commit calls localStorage.setItem or changes the persisted raw value, even one that writes bytes matching what a correct guard would have left behind',
@@ -404,7 +404,7 @@ await withFreshStore('write-guard', () => {}, ({ storage: freshStorage, fakeLoca
   assert((persistedRaw?.length ?? 0) <= STORED_RAW_MAX_LENGTH, 'localStorage never receives a payload past the length guard')
   assert(persistedRaw === rawWhenGuardFirstTriggered, 'crossing the write guard leaves the previously persisted raw value byte-for-byte untouched, not overwritten')
   assert(
-    [...(freshStorage.getSeenTripIds(200_000) ?? [])].includes(1),
+    overLimitPilotIds.every((pilotId) => freshStorage.getSeenTripIds(pilotId)?.has(1) === true),
     'the in-memory value for this tab still updates for every pilot, even ones that stopped being persisted',
   )
 })

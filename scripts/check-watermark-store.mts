@@ -343,10 +343,10 @@ await withFreshStore('write-guard', () => {}, ({ storage: freshStorage, fakeLoca
     writeGuardWarnings++
   }
 
-  let overLimitCommits = 0
+  const overLimitPilotIds: number[] = []
   let overLimitCommitWroteToStorage = false
   let rawWhenGuardFirstTriggered: string | null = null
-  // 14-digit timestamps + 6-digit pilot ids serialize predictably (~24 chars/entry including
+  // 14-digit timestamps + 6-digit pilot ids serialize predictably (~26 chars/entry including
   // JSON punctuation), so ~1,000 entries comfortably crosses the 20,000-char guard.
   for (const pilotId of Array.from({ length: 1_000 }, (_, index) => 200_000 + index)) {
     const setItemCallsBefore = freshFake.setItemCalls
@@ -355,7 +355,7 @@ await withFreshStore('write-guard', () => {}, ({ storage: freshStorage, fakeLoca
     freshStorage.recordSeen(pilotId, '20260101000000')
     const guardTriggeredForThisCommit = writeGuardWarnings > warningsBefore
     if (!guardTriggeredForThisCommit) continue
-    overLimitCommits++
+    overLimitPilotIds.push(pilotId)
     if (rawWhenGuardFirstTriggered === null) rawWhenGuardFirstTriggered = rawBefore
     if (freshFake.setItemCalls !== setItemCallsBefore || freshFake.raw(WATERMARK_KEY) !== rawBefore) {
       overLimitCommitWroteToStorage = true
@@ -363,7 +363,7 @@ await withFreshStore('write-guard', () => {}, ({ storage: freshStorage, fakeLoca
   }
   console.warn = originalWarn
 
-  assert(overLimitCommits > 0, 'crossing the write guard warns instead of failing silently')
+  assert(overLimitPilotIds.length > 0, 'crossing the write guard warns instead of failing silently')
   assert(
     !overLimitCommitWroteToStorage,
     'no over-limit commit calls localStorage.setItem or changes the persisted raw value, even one that writes bytes matching what a correct guard would have left behind',
@@ -372,7 +372,7 @@ await withFreshStore('write-guard', () => {}, ({ storage: freshStorage, fakeLoca
   assert((persistedRaw?.length ?? 0) <= STORED_RAW_MAX_LENGTH, 'localStorage never receives a payload past the length guard')
   assert(persistedRaw === rawWhenGuardFirstTriggered, 'crossing the write guard leaves the previously persisted raw value byte-for-byte untouched, not overwritten')
   assert(
-    freshStorage.getWatermark(200_000) === '20260101000000',
+    overLimitPilotIds.every((pilotId) => freshStorage.getWatermark(pilotId) === '20260101000000'),
     'the in-memory value for this tab still advances for every pilot, even ones that stopped being persisted',
   )
 })
