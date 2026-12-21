@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { UserCheck, UserPlus } from 'lucide-react'
 import { FOLLOW_BUTTON_SIZE_CLASSES, getFollowButtonPresentation, type FollowButtonVariant } from './presentation'
 import { followTakeoffAction, unfollowTakeoffAction } from './actions'
-import { useTakeoffFollowedState } from './takeoff-followed-state'
+import { useTakeoffFollowedState } from './use-followed-state'
 import { catchActionRejection } from '@/lib/server-actions/catch-action-rejection'
 import type { TakeoffRef } from '@/lib/flightlog/types'
 
