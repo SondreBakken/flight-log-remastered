@@ -69,8 +69,21 @@ describe('null results', () => {
     ],
     ['no placemark of the kind', kmlWith(triangle('distance_fai_triangle', FAI_LOOP, FAI_CONNECTOR))],
     ['a metadata-only stub', kmlWith('<Placemark><Metadata type="distance_flat_triangle" /></Placemark>')],
+    [
+      'a LineString without coordinates',
+      kmlWith(
+        `<Placemark><Metadata type="distance_flat_triangle" /><MultiGeometry>
+          <LineString><coordinates>${FLAT_LOOP}</coordinates></LineString><LineString />
+        </MultiGeometry></Placemark>`,
+      ),
+    ],
   ])('ownTriangleCoordinates gives null for %s', (_label, kml) => {
     expect(ownTriangleCoordinates(kml, 'distance_flat_triangle')).toBeNull()
+  })
+
+  it('ownCoordinates gives null for an empty coordinates element', () => {
+    const kml = kmlWith(line('distance_open', '<coordinates></coordinates>'))
+    expect(ownCoordinates(kml, 'distance_open')).toBeNull()
   })
 
   it('ownCoordinates gives null for a triangle kind, which has no LineString', () => {
