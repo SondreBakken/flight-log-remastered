@@ -303,10 +303,10 @@ if (settled) {
     // visible in, not grow 2x per zoom level (64x from RAY_MIN_ZOOM to 15 for a fixed-degree
     // ray — see build-takeoffs-geojson.ts's own doc comment on rayLengthDegreesAtZoom). Measured
     // as real screen pixels via map.project(), on the SAME live site, at both ends of the band.
-    async function rayPixelLengthAt(zoom: number): Promise<number> {
+    async function rayPixelLengthAt(site: TakeoffSiteFeature, zoom: number): Promise<number> {
       await page.evaluate(
         ({ coordinates, zoom }) => window.__takeoffsMap!.jumpTo({ center: coordinates as [number, number], zoom }),
-        { coordinates: sampleSite.geometry.coordinates, zoom },
+        { coordinates: site.geometry.coordinates, zoom },
       )
       await page.waitForTimeout(500) // let the source re-query and the layer re-render at the new viewport
       return page.evaluate((layerId) => {
@@ -325,34 +325,36 @@ if (settled) {
     // Isolated, so the filter that hides rays of clustered sites cannot hide this one at zoom 9.
     const isolatedSite = someFeatures.find((site) => isIsolatedSite(site, mapData.sites.features))
     report(isolatedSite !== undefined, `a "some" site with no other plotted site within ${ISOLATION_LON} deg lon and ${ISOLATION_LAT} deg lat exists to sample rays at RAY_MIN_ZOOM`)
-    const sampleSite = isolatedSite ?? someFeatures[0]! // the FAIL above already names the missing isolated site
-    const rayPixelLengthAtMinZoom = await rayPixelLengthAt(RAY_MIN_ZOOM)
-    const rayPixelLengthAtZoom15 = await rayPixelLengthAt(15)
+    const sampleSite = isolatedSite ?? someFeatures[0] // both FAILs above name a missing sample site, so the ray and cluster checks below are skipped
+    if (sampleSite) {
+      const rayPixelLengthAtMinZoom = await rayPixelLengthAt(sampleSite, RAY_MIN_ZOOM)
+      const rayPixelLengthAtZoom15 = await rayPixelLengthAt(sampleSite, 15)
 
-    report(rayPixelLengthAtMinZoom > 0, `a ray renders at RAY_MIN_ZOOM (${RAY_MIN_ZOOM}) on the live sample site (got length ${rayPixelLengthAtMinZoom.toFixed(1)}px)`)
-    report(rayPixelLengthAtZoom15 > 0, `a ray renders at zoom 15 on the live sample site (got length ${rayPixelLengthAtZoom15.toFixed(1)}px)`)
-    const rayGrowthRatio = rayPixelLengthAtZoom15 / rayPixelLengthAtMinZoom
-    report(
-      rayGrowthRatio > 0.4 && rayGrowthRatio < 2.5,
-      `ray screen length stays roughly constant from zoom ${RAY_MIN_ZOOM} to 15, not a ~64x fixed-degree blowout (${rayPixelLengthAtMinZoom.toFixed(1)}px -> ${rayPixelLengthAtZoom15.toFixed(1)}px, ratio ${rayGrowthRatio.toFixed(2)})`,
-    )
+      report(rayPixelLengthAtMinZoom > 0, `a ray renders at RAY_MIN_ZOOM (${RAY_MIN_ZOOM}) on the live sample site (got length ${rayPixelLengthAtMinZoom.toFixed(1)}px)`)
+      report(rayPixelLengthAtZoom15 > 0, `a ray renders at zoom 15 on the live sample site (got length ${rayPixelLengthAtZoom15.toFixed(1)}px)`)
+      const rayGrowthRatio = rayPixelLengthAtZoom15 / rayPixelLengthAtMinZoom
+      report(
+        rayGrowthRatio > 0.4 && rayGrowthRatio < 2.5,
+        `ray screen length stays roughly constant from zoom ${RAY_MIN_ZOOM} to 15, not a ~64x fixed-degree blowout (${rayPixelLengthAtMinZoom.toFixed(1)}px -> ${rayPixelLengthAtZoom15.toFixed(1)}px, ratio ${rayGrowthRatio.toFixed(2)})`,
+      )
 
-    const unclusteredAtSite = await page.evaluate(
-      (layerIds) => layerIds.flatMap((layerId) => window.__takeoffsMap!.queryRenderedFeatures(undefined, { layers: [layerId] })).length,
-      siteLayers,
-    )
-    const clustersAtSite = await page.evaluate(
-      (layerId) => window.__takeoffsMap!.queryRenderedFeatures(undefined, { layers: [layerId] }).length,
-      CLUSTER_LAYER_ID,
-    )
-    const raysAtSite = await page.evaluate(
-      (layerId) => window.__takeoffsMap!.queryRenderedFeatures(undefined, { layers: [layerId] }).length,
-      WIND_RAY_LAYER_ID,
-    )
+      const unclusteredAtSite = await page.evaluate(
+        (layerIds) => layerIds.flatMap((layerId) => window.__takeoffsMap!.queryRenderedFeatures(undefined, { layers: [layerId] })).length,
+        siteLayers,
+      )
+      const clustersAtSite = await page.evaluate(
+        (layerId) => window.__takeoffsMap!.queryRenderedFeatures(undefined, { layers: [layerId] }).length,
+        CLUSTER_LAYER_ID,
+      )
+      const raysAtSite = await page.evaluate(
+        (layerId) => window.__takeoffsMap!.queryRenderedFeatures(undefined, { layers: [layerId] }).length,
+        WIND_RAY_LAYER_ID,
+      )
 
-    report(unclusteredAtSite > 0, `zoomed in on a real site, individual site markers now render (got ${unclusteredAtSite})`)
-    report(clustersAtSite === 0, `zoomed past clusterMaxZoom, nothing renders on the cluster layer any more (got ${clustersAtSite})`)
-    report(raysAtSite > 0, `zoomed past the wind-ray minzoom on a real directional site, at least one ray actually renders (got ${raysAtSite})`)
+      report(unclusteredAtSite > 0, `zoomed in on a real site, individual site markers now render (got ${unclusteredAtSite})`)
+      report(clustersAtSite === 0, `zoomed past clusterMaxZoom, nothing renders on the cluster layer any more (got ${clustersAtSite})`)
+      report(raysAtSite > 0, `zoomed past the wind-ray minzoom on a real directional site, at least one ray actually renders (got ${raysAtSite})`)
+    }
 
     // --- #421: at zoom 12 two sites closer than the cluster radius bundle into one circle, and
     // the rays of bundled sites must not draw beside it. A ray counts as stray when its site is
