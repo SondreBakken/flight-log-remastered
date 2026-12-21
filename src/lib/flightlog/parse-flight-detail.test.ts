@@ -244,3 +244,19 @@ describe('parseFlightDetail', () => {
     expect(parseFlightDetail(html, 803981)?.takeoffRef).toEqual({ countryId: 160, takeoffId: 179 })
   })
 })
+
+describe('parseFlightDetail — honeypot in cells', () => {
+  const TRAP = `<a href='/resources/ab12' class='hp-nav' rel='nofollow' data-trap='1'>Resources</a>`
+
+  it('reads description and glider without trap text', () => {
+    const html = POPULATED_HTML.replace('Advance Omega XAlps 4   ', `Advance Omega XAlps 4${TRAP}   `).replace(
+      'Fløy hele turen sammen med Arne Kristian.',
+      `Fløy hele turen sammen med Arne Kristian.${TRAP}`,
+    )
+
+    const detail = parseFlightDetail(html, 803981)
+
+    expect(detail?.glider).toBe('Advance Omega XAlps 4')
+    expect(detail?.description).not.toContain('Resources')
+  })
+})

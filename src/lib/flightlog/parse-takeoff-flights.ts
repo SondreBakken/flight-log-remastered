@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio'
-import { HONEYPOT_SELECTOR } from './honeypot'
+import { loadFlightlogHtml } from './honeypot'
 import type { Nodes } from './parse-flightlog-table'
 import type { TakeoffFlight } from './types'
 
@@ -57,11 +57,11 @@ function readGlider(cell: Nodes): string | null {
 function toFlight(cells: Nodes, date: string | null): TakeoffFlight | null {
   if (cells.length !== FLIGHT_ROW_CELL_COUNT) return null
 
-  const tripLink = cells.eq(1).find(`a[href*="a=${TRIP_LINK_ACTION}"]`).not(HONEYPOT_SELECTOR).first()
+  const tripLink = cells.eq(1).find(`a[href*="a=${TRIP_LINK_ACTION}"]`).first()
   const tripId = readIdFromHref(tripLink.attr('href'), 'trip_id')
 
   const profileCell = cells.eq(2)
-  const pilotLink = profileCell.find(`a[href*="a=${PILOT_LINK_ACTION}"]`).not(HONEYPOT_SELECTOR).first()
+  const pilotLink = profileCell.find(`a[href*="a=${PILOT_LINK_ACTION}"]`).first()
   const userId = readIdFromHref(pilotLink.attr('href'), 'user_id')
   const pilotName = textOrNull(pilotLink.text())
 
@@ -71,7 +71,7 @@ function toFlight(cells: Nodes, date: string | null): TakeoffFlight | null {
     tripId,
     userId,
     pilotName,
-    club: textOrNull(profileCell.find(`a[href*="a=${CLUB_LINK_ACTION}"]`).not(HONEYPOT_SELECTOR).first().text()),
+    club: textOrNull(profileCell.find(`a[href*="a=${CLUB_LINK_ACTION}"]`).first().text()),
     glider: readGlider(profileCell),
     duration: textOrNull(cells.eq(3).text()),
     distanceKm: readNumber(cells.eq(4).text()),
@@ -99,7 +99,7 @@ function collectFlightRowCandidates(rows: Nodes[]): { cells: Nodes; date: string
   return candidates
 }
 
-// The shared a=42/a=47 row walk: every 6-cell row under its date-group header, strictly
+// The shared a=42/a=47 row walk (`$` must come from `loadFlightlogHtml`, which strips honeypot nodes): every 6-cell row under its date-group header, strictly
 // extracted. `label` names the page in the error messages.
 export function parseFlightRows($: ReturnType<typeof cheerio.load>, table: Nodes, label: string): TakeoffFlight[] {
   const rows = table.find('tr').toArray().map((row) => $(row))
@@ -121,7 +121,7 @@ export function parseFlightRows($: ReturnType<typeof cheerio.load>, table: Nodes
 // here as a genuine inconsistency between the two responses, not a 404 — see
 // takeoff-flights.ts and page.tsx's own doc comments.
 export function parseTakeoffFlights(html: string, takeoffId: number): TakeoffFlight[] | null {
-  const $ = cheerio.load(html)
+  const $ = loadFlightlogHtml(html)
   const table = $(RESULTS_TABLE_SELECTOR).first()
   if (table.length === 0) {
     throw new Error(`Takeoff flights markup not recognised for takeoff ${takeoffId}: no results table found`)

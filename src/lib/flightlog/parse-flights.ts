@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio'
-import { HONEYPOT_SELECTOR } from './honeypot'
+import { loadFlightlogHtml } from './honeypot'
 import type { Nodes } from './parse-flightlog-table'
 import type { Flight, Pilot, TakeoffRef } from './types'
 
@@ -82,7 +82,7 @@ export const PROFILE_CELL_SELECTOR = 'td[width="s180"]'
 // throw on every ordinary "no such pilot" lookup too, unless it can tell this genuine not-found
 // shape apart from a truly unrecognised one first.
 export function hasProfileCell(html: string): boolean {
-  return cheerio.load(html)(PROFILE_CELL_SELECTOR).length > 0
+  return loadFlightlogHtml(html)(PROFILE_CELL_SELECTOR).length > 0
 }
 
 const PILOT_NOT_FOUND_TEXT = 'not found'
@@ -94,14 +94,14 @@ const PILOT_NOT_FOUND_TEXT = 'not found'
 // class or id of its own; a genuinely unrecognised page (WAF challenge, empty body, markup
 // drift) has no reason to also happen to contain this exact text.
 export function isPilotNotFoundPage(html: string): boolean {
-  const $ = cheerio.load(html)
+  const $ = loadFlightlogHtml(html)
   return $('div')
     .toArray()
     .some((el) => $(el).text().trim() === PILOT_NOT_FOUND_TEXT)
 }
 
 export function parsePilot(html: string, userId: number): Pilot {
-  const $ = cheerio.load(html)
+  const $ = loadFlightlogHtml(html)
   const profileCell = $(PROFILE_CELL_SELECTOR).first()
   const lines = profileCell
     .html()
@@ -113,12 +113,12 @@ export function parsePilot(html: string, userId: number): Pilot {
     userId,
     name: lines?.[0] ?? `Pilot ${userId}`,
     country: lines?.[1] ?? null,
-    club: textOrNull(profileCell.find('a[href*="a=26"]').not(HONEYPOT_SELECTOR).first().text()),
+    club: textOrNull(profileCell.find('a[href*="a=26"]').first().text()),
   }
 }
 
 export function parseFlights(html: string, userId: number): Flight[] {
-  const $ = cheerio.load(html)
+  const $ = loadFlightlogHtml(html)
 
   return $('tr')
     .toArray()

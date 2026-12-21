@@ -157,3 +157,19 @@ describe('parseTakeoffDetail', () => {
     expect(parseTakeoffDetail(html, 179)?.linkUrl).toBe('http://goo.gl/maps/eiVlQ')
   })
 })
+
+describe('parseTakeoffDetail — honeypot in cells', () => {
+  const TRAP = `<a href='/resources/ab12' class='hp-nav' rel='nofollow' data-trap='1'>Resources</a>`
+
+  it('reads description without trap text when a trap sits in the Description cell', () => {
+    const html = POPULATED_HTML.replace('Følg stien.<br />', `Følg stien.${TRAP}<br />`)
+
+    expect(parseTakeoffDetail(html, 179)?.description).toBe('Pilottrinn PP3/SP3\nVeibeskrivelse:\nFølg stien.')
+  })
+
+  it('reads every site record when a trap sits right after a class label', () => {
+    const html = POPULATED_HTML.replace('PG: ', `PG: ${TRAP}`)
+
+    expect(parseTakeoffDetail(html, 179)?.siteRecords).toEqual(parseTakeoffDetail(POPULATED_HTML, 179)?.siteRecords)
+  })
+})

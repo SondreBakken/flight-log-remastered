@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio'
-import { HONEYPOT_SELECTOR } from './honeypot'
+import { loadFlightlogHtml } from './honeypot'
 import type { Nodes } from './parse-flightlog-table'
 import type { PilotSearchResult } from './types'
 
@@ -21,9 +21,6 @@ const SEARCH_FORM_ACTION_PATTERN = /(?:\?|&)a=114(?:&|$)/
 // `a=280` or even `data=28`, silently treating an unrelated action code as a valid profile
 // link instead of failing the row.
 const PROFILE_LINK_ACTION_PATTERN = new RegExp(`(?:\\?|&)a=${PROFILE_LINK_ACTION}(?:&|$)`)
-// Every page on the site carries an `hp-nav` honeypot link (see docs/flightlog-api.md) — never
-// observed inside a=114's own results in practice, but that is incidental to where the trap
-// happens to render today, not a defence (same reasoning as honeypot.ts).
 // The banner flightlog.org renders above (not inside) the results div on a genuine zero-match
 // response — see docs/flightlog-api.md. Its presence is what tells a real "nobody matched" apart
 // from markup drift that happens to also yield zero candidates (a renamed `user_id=` param, an
@@ -65,7 +62,10 @@ function textOrNull(value: string): string | null {
 
 type Candidate = { anchor: Nodes; country: string | null }
 
-// Candidates are identified on "any non-honeypot anchor", not on `user_id=` — a drifted action
+// Every page on the site carries an `hp-nav` honeypot link (see docs/flightlog-api.md); it is
+// removed at load by `loadFlightlogHtml` (same reasoning as honeypot.ts), so no trap anchor can
+// become a candidate.
+// Candidates are identified on "any anchor", not on `user_id=` — a drifted action
 // code (28 -> something else) *or* a drifted id param (`user_id=` -> something else) still
 // counts every real result as a candidate that then fails strict extraction below (readUserId
 // returns null, so does toPilotSearchResult), tripping the floor instead of silently vanishing
@@ -74,7 +74,7 @@ type Candidate = { anchor: Nodes; country: string | null }
 // matching COUNTRY_HEADER_PATTERN is a "<Country>:" header (trim() already discards both
 // ordinary whitespace and the `&nbsp;`-only indent text nodes that precede every pilot link —
 // U+00A0 is "White Space" per the ECMAScript spec, so it disappears the same way a plain space
-// does); a real, non-honeypot `<a>` is a candidate row under whatever header was most recently
+// does); a real `<a>` is a candidate row under whatever header was most recently
 // seen. Everything else (the `<form>` itself, `<br>`) is neither and is simply skipped — but a
 // non-empty text node that ISN'T a country header (a stray result-count banner, say) throws
 // rather than silently overwriting currentCountry with garbage.
@@ -94,7 +94,6 @@ function collectCandidates($: ReturnType<typeof cheerio.load>, container: Nodes)
     }
     if (node.type === 'tag' && node.name === 'a') {
       const anchor = $(node)
-      if (anchor.is(HONEYPOT_SELECTOR)) return
       candidates.push({ anchor, country: currentCountry })
     }
   })
@@ -128,7 +127,7 @@ function dedupeByUserId(results: PilotSearchResult[]): PilotSearchResult[] {
 }
 
 export function parsePilotSearch(html: string): PilotSearchResult[] {
-  const $ = cheerio.load(html)
+  const $ = loadFlightlogHtml(html)
   const container = findResultsContainer($)
   if (container.length === 0) {
     throw new Error('Pilot search markup not recognised: no search form found')

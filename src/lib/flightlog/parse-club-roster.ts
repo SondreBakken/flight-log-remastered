@@ -1,5 +1,4 @@
-import * as cheerio from 'cheerio'
-import { HONEYPOT_SELECTOR } from './honeypot'
+import { loadFlightlogHtml } from './honeypot'
 import type { Nodes } from './parse-flightlog-table'
 import type { ClubMember } from './types'
 
@@ -28,7 +27,7 @@ function textOrNull(value: string): string | null {
 // what excludes them, the same way parse-clubs.ts's findClubAnchor is scoped to its own
 // results table rather than the document.
 function findMemberAnchor(row: Nodes): Nodes {
-  return row.find('a[href*="user_id="]').not(HONEYPOT_SELECTOR).first()
+  return row.find('a[href*="user_id="]').first()
 }
 
 function toMember(row: Nodes): ClubMember | null {
@@ -65,7 +64,7 @@ function dedupeByUserId(members: ClubMember[]): ClubMember[] {
 // does not re-check for that itself, so an empty string here is markup drift, not "no such
 // club", and throws rather than silently returning `[]`.
 export function parseClubRoster(html: string, clubId: number): ClubMember[] {
-  const $ = cheerio.load(html)
+  const $ = loadFlightlogHtml(html)
   const rosterTable = $(ROSTER_TABLE_SELECTOR).first()
   if (rosterTable.length === 0) {
     throw new Error(`Club roster markup not recognised for club ${clubId}: no roster table found`)
