@@ -19,3 +19,7 @@ import type { Pilot, PilotId } from './types'
 export function isFallbackPilot(pilotId: PilotId, pilot: Pilot): boolean {
   return pilot.name === `Pilot ${pilotId}` && pilot.country === null && pilot.club === null
 }
+
+export function unreadableProfileMessage(pilotId: PilotId): string {
+  return `flightlog.org has no readable profile for pilot ${pilotId}`
+}
