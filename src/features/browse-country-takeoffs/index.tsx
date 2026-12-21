@@ -10,6 +10,7 @@ import { useFollowedTakeoffs, type FollowedTakeoffs } from './use-followed-takeo
 import type { TakeoffDirectoryEntry } from './fetch-takeoffs'
 import { NameFilterInput } from '@/components/name-filter-input'
 import { TakeoffsMap, TakeoffsMapLegend } from '@/components/takeoffs-map'
+import { pluralize } from '@/lib/text/pluralize'
 import { buildTakeoffsMapData } from '@/components/takeoffs-map/build-takeoffs-geojson'
 import { OCTANTS_CLOCKWISE } from '@/lib/flightlog/wind'
 import type { GeoPoint } from '@/lib/geo/distance'
@@ -272,7 +273,7 @@ function TakeoffsMapSection({
 
 function TakeoffCountSummary({ state }: { state: TakeoffsState }) {
   if (state.status !== 'success') return null
-  return <p className="text-sm opacity-70">{state.takeoffs.length} takeoffs</p>
+  return <p className="text-sm opacity-70">{pluralize(state.takeoffs.length, 'takeoff')}</p>
 }
 
 // Refusal, unavailability, and "still asking" are all normal, expected rests for this control

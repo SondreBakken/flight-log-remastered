@@ -117,6 +117,12 @@ describe('TakeoffsMapLegend', () => {
     screen.getByText(/4064 takeoffs plotted/)
   })
 
+  it('reads singular when exactly one takeoff is plotted', () => {
+    render(<TakeoffsMapLegend mapData={mapData({ plottedCount: 1 })} />)
+
+    screen.getByText('1 takeoff plotted.')
+  })
+
   // D2: "the legend's excluded count clause deleted" is one of the six mutations that leaves
   // `pnpm run check` green — #12/#10's shared rule is that excluding takeoffs from the map is
   // fine, doing it silently is not. This is the only place that clause is asserted at the unit

@@ -17,6 +17,7 @@ import {
 } from './feed'
 import { followedPilotIdsOf, followedTakeoffsOf, type ViewerFollowState } from '@/lib/follows/viewer-follow-state'
 import type { PilotId, TakeoffRef } from '@/lib/flightlog/types'
+import { pluralize } from '@/lib/text/pluralize'
 import { Callout } from '@/components/callout'
 import { EmptyState } from '@/components/empty-state'
 
@@ -256,15 +257,15 @@ function summaryParts({
   if (shownCount > 0) {
     parts.push(
       followedCount === null
-        ? `${shownCount} pilot${shownCount === 1 ? '' : 's'} followed`
-        : `following ${followedCount} pilots — showing recent flights from the first ${shownCount} to keep this page fast`,
+        ? `${pluralize(shownCount, 'pilot')} followed`
+        : `following ${pluralize(followedCount, 'pilot')} — showing recent flights from the first ${shownCount} to keep this page fast`,
     )
   }
   if (shownTakeoffCount > 0) {
     parts.push(
       followedTakeoffCount === null
-        ? `${shownTakeoffCount} takeoff${shownTakeoffCount === 1 ? '' : 's'} followed`
-        : `following ${followedTakeoffCount} takeoffs — showing recent flights from the first ${shownTakeoffCount} to keep this page fast`,
+        ? `${pluralize(shownTakeoffCount, 'takeoff')} followed`
+        : `following ${pluralize(followedTakeoffCount, 'takeoff')} — showing recent flights from the first ${shownTakeoffCount} to keep this page fast`,
     )
   }
   return parts

@@ -7,6 +7,7 @@ import {
   UNCLUSTERED_SOME_LAYER_ID,
   WIND_RAY_LAYER_ID,
 } from '../src/components/takeoffs-map/site-layer-ids'
+import { pluralize } from '../src/lib/text/pluralize'
 import { RAY_MIN_ZOOM, type TakeoffSiteFeature } from '../src/components/takeoffs-map/build-takeoffs-geojson'
 import { TAKEOFF_ROW_COUNT_EXPECTATIONS } from './lib/curated-country-expectations'
 import { formatRange, inRange } from './lib/range'
@@ -246,9 +247,10 @@ if (settled) {
     // legend rendering NEITHER pattern at all (an empty string search below) still fails, which
     // is what actually enforces "not silent."
     const legendText = await page.evaluate(() => document.body.textContent ?? '')
+    const plottedText = `${pluralize(mapData.plottedCount, 'takeoff')} plotted`
     report(
-      legendText.includes(`${mapData.excludedCount} excluded`) && legendText.includes(`${mapData.plottedCount} takeoffs plotted`),
-      `the excluded/plotted counts are rendered as VISIBLE text on the page, matching mapData exactly, not just tracked internally (looked for "${mapData.plottedCount} takeoffs plotted" and "${mapData.excludedCount} excluded")`,
+      legendText.includes(`${mapData.excludedCount} excluded`) && legendText.includes(plottedText),
+      `the excluded/plotted counts are rendered as VISIBLE text on the page, matching mapData exactly, not just tracked internally (looked for "${plottedText}" and "${mapData.excludedCount} excluded")`,
     )
 
     // Both deliberate wind categories are real and present in the actual dataset — not a
