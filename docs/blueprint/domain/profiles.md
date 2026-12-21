@@ -44,7 +44,7 @@ classDiagram
 - Profile: certificate level is one of PP2 to PP5 (check constraint, src/lib/db/domain-schema.ts:69), and the date it was set changes only when the level changes (src/lib/profiles/update-certificate-level.ts:23).
 - Profile: a checklist toggle is merged in one upsert so concurrent toggles keep each other (src/lib/profiles/update-certificate-checklist-item.ts:27).
 - Profile: a checklist toggle accepts only a manual requirement id of a known level and a boolean checked, and sign-in is checked first (src/features/browse-pilot-certificate/actions.ts:36).
-- Profile: a pilot id is not unique across profiles; a visitor's certificate card takes the first match (src/lib/profiles/get-certificate-progress-by-pilot-id.ts), and a viewer linked to the pilot id sees their own row (src/lib/profiles/get-certificate-progress-by-user-id.ts).
+- Profile: a pilot id is not unique across profiles; a visitor's certificate card shows the profile verified for the pilot id, else the lowest user id (src/lib/profiles/get-certificate-progress-by-pilot-id.ts), and a viewer linked to the pilot id sees their own row (src/lib/profiles/get-certificate-progress-by-user-id.ts).
 - Pilot verification: issuing needs a linked pilot id (P0001, src/lib/profiles/issue-pilot-verification.ts:35).
 - Pilot verification: a code is not re-issued within 60 seconds (RL001, src/lib/db/domain-functions.test.ts:77); the start action also maps this (src/features/account/actions.ts:82).
 - Pilot verification: the code is a 6-digit CSPRNG value generated server-side and stored only as a hash (src/lib/profiles/generate-otp-code.ts:21, src/lib/profiles/issue-pilot-verification.ts:28); a fresh code resets failed attempts (src/lib/db/domain-functions.test.ts:71).
