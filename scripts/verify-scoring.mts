@@ -144,7 +144,12 @@ function readTurnpointMarkerTextFits(page: Page): Promise<boolean[]> {
   )
 }
 
-type BoundaryZoom = { zoom: number; horizontalGapPx: number }
+// At the 23.25px target dx the old 20px-circle model overlaps the 'A/B' pill (half width 16.5)
+// only while hypot(23.25 - 6.5, dy) < 20, i.e. dy < ~10.9px. A neighbour farther off vertically
+// passes on the base code, so the scene could never go red.
+const MAX_OLD_MODEL_OVERLAP_DY_PX = 10.9
+
+type BoundaryZoom = { zoom: number; horizontalGapPx: number; verticalGapPx: number }
 
 // Finds a zoom at which the merged A/B badge's most horizontally-offset neighbour sits in
 // (20, 26.5] px from it: past a single-letter badge's own 20px reach, inside the 26.5px a
@@ -186,7 +191,8 @@ function findBoundaryZoom(page: Page): Promise<BoundaryZoom | null> {
       else lowZoom = midZoom
     }
     map.jumpTo({ zoom: lowZoom })
-    return { zoom: lowZoom, horizontalGapPx: gap(neighbour).dx }
+    const { dx, dy } = gap(neighbour)
+    return { zoom: lowZoom, horizontalGapPx: dx, verticalGapPx: dy }
   })
 }
 
@@ -767,8 +773,11 @@ await runScene({
 async function assertNoPillOverlapAtBoundaryZoom(page: Page): Promise<void> {
   const boundary = await findBoundaryZoom(page)
   report(
-    boundary !== null && boundary.horizontalGapPx > 20 && boundary.horizontalGapPx <= 26.5,
-    `trip 985713: found a zoom where the merged A/B badge's nearest neighbour is horizontally in (20, 26.5] px away (got ${JSON.stringify(boundary)})`,
+    boundary !== null &&
+      boundary.horizontalGapPx > 20 &&
+      boundary.horizontalGapPx <= 26.5 &&
+      boundary.verticalGapPx < MAX_OLD_MODEL_OVERLAP_DY_PX,
+    `trip 985713: found a zoom where the merged A/B badge's nearest neighbour is horizontally in (20, 26.5] px away and under ${MAX_OLD_MODEL_OVERLAP_DY_PX}px vertically (got ${JSON.stringify(boundary)})`,
   )
   if (boundary === null) return
 
