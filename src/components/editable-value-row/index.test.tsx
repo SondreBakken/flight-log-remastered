@@ -102,7 +102,7 @@ describe('EditableValueRow toggle mode', () => {
   })
 })
 
-describe('EditableValueRow focus on close', () => {
+describe('EditableValueRow focus when the form opens or closes', () => {
   function Row({ showForm }: { showForm: boolean }) {
     return (
       <>
