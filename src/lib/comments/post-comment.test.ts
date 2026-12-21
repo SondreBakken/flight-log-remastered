@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { randomUUID } from 'node:crypto'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { comments } from '@/lib/db/schema'
 import {
@@ -105,5 +105,29 @@ describe('postComment', () => {
     const result = await postComment(database.db, { tripId: 309, userId: randomUUID(), body: 'no such user' })
 
     expect(result).toEqual({ kind: 'db-error', message: 'failed to save the comment' })
+  })
+
+  it('posts exactly 5 of 10 simultaneous comments by one user', async () => {
+    const userId = await createTestUser(database.client)
+
+    const results = await Promise.all(
+      Array.from({ length: 10 }, (_, index) => postComment(database.db, { tripId: 310, userId, body: `c${index}` })),
+    )
+
+    expect(results.filter((result) => result.kind === 'posted')).toHaveLength(5)
+    expect(results.filter((result) => result.kind === 'rate-limited')).toHaveLength(5)
+    expect(await findCommentsBy(userId)).toHaveLength(5)
+  })
+
+  it('holds a per-author advisory lock until the surrounding transaction ends', async () => {
+    const userId = await createTestUser(database.client)
+
+    await database.db.transaction(async (tx) => {
+      expect(await postComment(tx, { tripId: 311, userId, body: 'hello' })).toEqual({ kind: 'posted' })
+      const { rows } = await tx.execute(
+        sql`select count(*)::int as "held" from pg_locks where locktype = 'advisory' and pid = pg_backend_pid() and granted`,
+      )
+      expect(rows).toEqual([{ held: 1 }])
+    })
   })
 })

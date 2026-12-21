@@ -24,21 +24,44 @@ export type PostCommentResult =
 export async function postComment(db: Database, input: PostCommentInput): Promise<PostCommentResult> {
   if (isBlank(input.body)) return { kind: 'empty-body' }
 
-  const recentCount = await countRecentComments(db, input.userId).catch((error: unknown) => {
-    console.error('[comments] failed to check the comment rate limit:', error)
-    return null
-  })
-  if (recentCount === null) return { kind: 'db-error', message: 'failed to check the rate limit' }
+  return db.transaction((tx) => postWithinRateLimit(tx, input)).catch(dbErrorFor)
+}
+
+async function postWithinRateLimit(tx: Database, input: PostCommentInput): Promise<PostCommentResult> {
+  await lockAuthorComments(tx, input.userId)
+
+  const recentCount = await countRecentComments(tx, input.userId)
   if (recentCount >= RATE_LIMIT_MAX_COMMENTS) return { kind: 'rate-limited' }
 
   try {
-    await db.insert(comments).values({ tripId: input.tripId, userId: input.userId, body: input.body.trim() })
+    await tx.insert(comments).values({ tripId: input.tripId, userId: input.userId, body: input.body.trim() })
   } catch (error) {
-    console.error('[comments] failed to insert comment:', error)
-    return { kind: 'db-error', message: 'failed to save the comment' }
+    // Rethrown so drizzle rolls back: swallowing it would COMMIT a transaction Postgres has aborted.
+    throw new CommentInsertError(error)
   }
 
   return { kind: 'posted' }
+}
+
+class CommentInsertError extends Error {
+  constructor(cause: unknown) {
+    super('failed to insert comment', { cause })
+  }
+}
+
+function dbErrorFor(error: unknown): PostCommentResult {
+  if (error instanceof CommentInsertError) {
+    console.error('[comments] failed to insert comment:', error.cause)
+    return { kind: 'db-error', message: 'failed to save the comment' }
+  }
+  console.error('[comments] failed to check the comment rate limit:', error)
+  return { kind: 'db-error', message: 'failed to check the rate limit' }
+}
+
+// Concurrent posts by one author must see each other's inserts: without this lock they all count
+// before the first insert commits and every one passes. Released when the transaction ends.
+async function lockAuthorComments(tx: Database, userId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${userId}))`)
 }
 
 function isBlank(body: string): boolean {
