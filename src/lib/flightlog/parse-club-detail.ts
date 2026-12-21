@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio'
-import { HONEYPOT_SELECTOR } from './honeypot'
+import { loadFlightlogHtml } from './honeypot'
 import type { Nodes } from './parse-flightlog-table'
 import { readIdFromHref } from './parse-takeoff-flights'
 import type { ClubDetail } from './types'
@@ -118,10 +118,7 @@ function readMultilineText(cell: Nodes, { dropLinkText = false }: { dropLinkText
 export function parseClubDetail(html: string, clubId: number): ClubDetail | null {
   if (html.trim() === '') return null
 
-  const $ = cheerio.load(html)
-  // Trap nodes can sit anywhere (see honeypot.ts), so drop them before any read: text cells,
-  // the breadcrumb and the self-link identity check below then never see one.
-  $(HONEYPOT_SELECTOR).remove()
+  const $ = loadFlightlogHtml(html)
   const infoTable = $(INFO_TABLE_SELECTOR).first()
   if (infoTable.length === 0) {
     throw new Error(`Club detail markup not recognised for club ${clubId}: no info table found`)

@@ -1,4 +1,4 @@
-import * as cheerio from 'cheerio'
+import { loadFlightlogHtml } from './honeypot'
 import { parseFlightRows, RESULTS_TABLE_SELECTOR } from './parse-takeoff-flights'
 import type { TakeoffFlight } from './types'
 
@@ -12,7 +12,7 @@ const INDEX_DATE_PATTERN = /tripdate=(\d{4}-(?!00)\d{2}-(?!00)\d{2})(?!\d)/
 // heading names the country, not an identity this parser needs to check. An empty table is a
 // genuine empty list.
 export function parseCountryFlights(html: string, countryId: number): TakeoffFlight[] {
-  const $ = cheerio.load(html)
+  const $ = loadFlightlogHtml(html)
   const table = $(RESULTS_TABLE_SELECTOR).first()
   if (table.length === 0) {
     throw new Error(`Country flights markup not recognised for country ${countryId}: no results table found`)
@@ -24,7 +24,7 @@ export function parseCountryFlights(html: string, countryId: number): TakeoffFli
 // holds one day (the bare page lists just the newest), so this index is how a caller finds the
 // next day to fetch.
 export function parseCountryFlightDays(html: string): string[] {
-  const $ = cheerio.load(html)
+  const $ = loadFlightlogHtml(html)
   const days: string[] = []
   $('a[href*="tripdate="]').each((_, link) => {
     const day = $(link).attr('href')?.match(INDEX_DATE_PATTERN)?.[1]

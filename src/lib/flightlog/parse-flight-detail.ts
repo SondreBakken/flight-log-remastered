@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio'
-import { HONEYPOT_SELECTOR } from './honeypot'
+import { loadFlightlogHtml } from './honeypot'
 import type { Nodes } from './parse-flightlog-table'
 import type { FlightDetail } from './types'
 import { readIdFromHref } from './parse-takeoff-flights'
@@ -87,7 +87,7 @@ function readDescription(cell: Nodes): string | null {
 // already documents for the pilot-logbook scrape), so a missing ref here is a normal null, not
 // a thrown error.
 function readTakeoffRef(rows: Map<string, Nodes>): FlightDetail['takeoffRef'] {
-  const href = rows.get('Takeoff')?.find('a').not(HONEYPOT_SELECTOR).first().attr('href')
+  const href = rows.get('Takeoff')?.find('a').first().attr('href')
   const countryId = readIdFromHref(href, 'country_id')
   const takeoffId = readIdFromHref(href, 'start_id')
   return countryId === null || takeoffId === null ? null : { countryId, takeoffId }
@@ -100,11 +100,10 @@ const PILOT_LINK_ACTION = /[?&]a=28(?:&|$)/
 // div, so the whole document is searched. The pilot is the anchor right after `Pilots/Clubs`,
 // not the first a=28 link anywhere, since the page nav carries other a=28 links. Any shape
 // mismatch is a normal null, never a throw: the pilot is a bonus on top of the results table.
-// Every anchor inside a honeypot is dropped before the breadcrumb is walked (position not fixed).
+// Honeypot anchors (position not fixed) are already gone: the page is loaded through
+// `loadFlightlogHtml`.
 function readPilot($: ReturnType<typeof cheerio.load>): FlightDetail['pilot'] {
-  const anchors = $('a')
-    .toArray()
-    .filter((anchor) => $(anchor).closest(HONEYPOT_SELECTOR).length === 0)
+  const anchors = $('a').toArray()
   const breadcrumbIndex = anchors.findIndex((anchor) => $(anchor).text().trim() === BREADCRUMB_ANCHOR_TEXT)
   const pilotAnchor = breadcrumbIndex === -1 ? undefined : anchors[breadcrumbIndex + 1]
   if (!pilotAnchor) return null
@@ -126,7 +125,7 @@ function readPilot($: ReturnType<typeof cheerio.load>): FlightDetail['pilot'] {
 // no-track notice — collapsing them would make a genuinely broken parser indistinguishable from
 // an ordinary "no such trip".
 export function parseFlightDetail(html: string, tripId: number): FlightDetail | null {
-  const $ = cheerio.load(html)
+  const $ = loadFlightlogHtml(html)
   const contentDiv = $(CONTENT_DIV_SELECTOR).first()
   if (contentDiv.length === 0) {
     throw new Error(`Flight detail markup not recognised for trip ${tripId}: no content container found`)

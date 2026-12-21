@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio'
-import { HONEYPOT_SELECTOR } from './honeypot'
+import { loadFlightlogHtml } from './honeypot'
 import type { Nodes } from './parse-flightlog-table'
 import type { SiteRecord, SiteRecordClass, TakeoffDetail } from './types'
 import { readIdFromHref } from './parse-takeoff-flights'
@@ -157,7 +157,7 @@ function readSiteRecords($: ReturnType<typeof cheerio.load>, cell: Nodes, takeof
 // thrown error, and to the second with `notFound()` — collapsing them into the same return
 // shape would make a genuinely broken parser indistinguishable from an ordinary 404.
 export function parseTakeoffDetail(html: string, takeoffId: number): TakeoffDetail | null {
-  const $ = cheerio.load(html)
+  const $ = loadFlightlogHtml(html)
   const table = $(RESULTS_TABLE_SELECTOR).first()
   if (table.length === 0) {
     throw new Error(`Takeoff detail markup not recognised for takeoff ${takeoffId}: no results table found`)
@@ -184,7 +184,7 @@ export function parseTakeoffDetail(html: string, takeoffId: number): TakeoffDeta
     region: readLabelledText(rows, 'region'),
     altitude: readLabelledText(rows, 'Altitude'),
     description: readDescription(descriptionCell),
-    linkUrl: linkCell ? (linkCell.find('a').not(HONEYPOT_SELECTOR).first().attr('href') ?? null) : null,
+    linkUrl: linkCell ? (linkCell.find('a').first().attr('href') ?? null) : null,
     createdAt: readLabelledText(rows, 'created', dateOrNull),
     updatedAt: readLabelledText(rows, 'Updated', dateOrNull),
     siteRecords: readSiteRecords($, siteRecordCell, takeoffId),

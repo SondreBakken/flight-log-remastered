@@ -1,15 +1,11 @@
-import * as cheerio from 'cheerio'
-import { HONEYPOT_SELECTOR } from './honeypot'
+import { loadFlightlogHtml } from './honeypot'
 import type { Nodes } from './parse-flightlog-table'
 import type { Club } from './types'
 
 const CLUB_LINK_ACTION = 26
-// Every page on the site carries an `hp-nav` honeypot link — regenerated per request,
-// off-screen, `rel='nofollow'`, `data-trap='1'` (see docs/flightlog-api.md). Its real href
-// never contains `club_id=`, so on the live site it never reaches `findClubAnchor` at all —
-// but that is incidental, not a defence: a page that placed a trap *inside* the results
-// table with a `club_id=` href would be indistinguishable from a real row without this
-// explicit exclusion. Match on the markers, not on where the trap happens to live.
+// Every page on the site carries an `hp-nav` honeypot link (see docs/flightlog-api.md). A trap
+// placed *inside* the results table with a `club_id=` href is removed by `loadFlightlogHtml`
+// before any row is read, so `findClubAnchor` never sees one.
 // Anchors the results table itself (cellspacing/cellpadding/bgcolor are literal HTML
 // attributes cheerio parses off the tag, not a style string needing substring matching —
 // unlike the div wrapper this replaces, there is no whitespace-in-value edge case to
@@ -41,7 +37,7 @@ function readInteger(raw: string): number | null {
 }
 
 function findClubAnchor(row: Nodes): Nodes {
-  return row.find('a[href*="club_id="]').not(HONEYPOT_SELECTOR).first()
+  return row.find('a[href*="club_id="]').first()
 }
 
 // The member-count cell has no matching open tag for its trailing </a> — real malformed
@@ -71,7 +67,7 @@ function dedupeByClubId(clubs: Club[]): Club[] {
 }
 
 export function parseClubs(html: string, countryId: number): Club[] {
-  const $ = cheerio.load(html)
+  const $ = loadFlightlogHtml(html)
   const resultsTable = $(RESULTS_TABLE_SELECTOR).first()
   if (resultsTable.length === 0) {
     throw new Error(`Club list markup not recognised for country ${countryId}`)

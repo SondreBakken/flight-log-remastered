@@ -148,3 +148,19 @@ describe('parseTakeoffFlights', () => {
     })
   })
 })
+
+describe('parseTakeoffFlights — honeypot in cells', () => {
+  const TRAP = `<a href='/resources/ab12' class='hp-nav' rel='nofollow' data-trap='1'>Resources</a>`
+
+  it('reads glider and note without trap text', () => {
+    const html = POPULATED_HTML.replace('Gin Camino M (white/red)</td>', `Gin Camino M (white/red)${TRAP}</td>`).replace(
+      'Første timen var det ikk</td>',
+      `Første timen var det ikk${TRAP}</td>`,
+    )
+
+    const [flight] = parseTakeoffFlights(html, 179) ?? []
+
+    expect(flight?.glider).toBe('Gin Camino M (white/red)')
+    expect(flight?.note).toBe('(SBÅ-Blåfarveverket/Åmot) Første timen var det ikk')
+  })
+})

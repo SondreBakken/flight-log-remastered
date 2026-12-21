@@ -1,4 +1,4 @@
-import * as cheerio from 'cheerio'
+import { loadFlightlogHtml } from './honeypot'
 import { PROFILE_CELL_SELECTOR } from './parse-flights'
 
 // Same cell parsePilot (parse-flights.ts, which owns PROFILE_CELL_SELECTOR) reads for
@@ -55,7 +55,7 @@ function readMailtoAddress(hrefWithoutPrefix: string): string | null {
 // (see is-fallback-pilot.ts) has no mailto anchor either, so this alone cannot tell "opted out"
 // from "no such pilot" apart.
 export function parsePilotEmail(html: string): string | null {
-  const $ = cheerio.load(html)
+  const $ = loadFlightlogHtml(html)
   const profileCell = $(PROFILE_CELL_SELECTOR).first()
   const mailtoHref = profileCell.find('a[href^="mailto:"]').first().attr('href')
   if (mailtoHref === undefined) return null

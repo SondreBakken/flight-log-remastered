@@ -95,4 +95,13 @@ describe('parsePilotEmail', () => {
   it('treats a mailto href with percent-encoded angle brackets as no-email rather than surfacing them', () => {
     expect(parsePilotEmail(htmlWithMailtoHref('mailto:%3Cbob@x.com%3E'))).toBeNull()
   })
+
+  it('returns the real address when a honeypot mailto anchor precedes it', () => {
+    const html = WITH_PHOTO_AND_EMAIL_HTML.replace(
+      '<a href="mailto:owner@example.com">',
+      `<a href='mailto:trap@example.com' class='hp-nav' rel='nofollow' data-trap='1'>x</a><a href="mailto:owner@example.com">`,
+    )
+
+    expect(parsePilotEmail(html)).toBe('owner@example.com')
+  })
 })

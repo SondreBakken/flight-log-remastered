@@ -511,11 +511,13 @@ honeypot copy, same as every other page) around one results block:
   happens to sit only in the shared nav chrome above the results table, never inside it, so
   immunity today is incidental to where the trap happens to be, not to what the selector checks.
   A trap constructed with a `club_id=` and an `a=26` href, placed inside the results table, is
-  indistinguishable from a real row by href alone. The parsers (`parse-clubs.ts`, `parse-pilot-search.ts`, `parse-flight-detail.ts`, `parse-club-detail.ts`, `parse-takeoff-flights.ts`, `parse-takeoff-detail.ts`, `parse-flights.ts`, via the shared `HONEYPOT_SELECTOR` in `honeypot.ts`) therefore
-  exclude anchors carrying `class="hp-nav"`, `data-trap`, or `rel="nofollow"` explicitly,
-  regardless of where in the document they sit or what their href contains — a structural check,
-  not a positional one. `parse-club-detail.ts` strips every trap node from the whole document
-  before any read, so trap text in a cell and a trap self-link are excluded too.
+  indistinguishable from a real row by href alone. Every page-shell parser therefore loads its
+  HTML through `loadFlightlogHtml` in `honeypot.ts`, which removes every node matching
+  `HONEYPOT_SELECTOR` (`class="hp-nav"`, `data-trap`, `rel="nofollow"`) from the whole document
+  before any read, regardless of where it sits or what its href contains — a structural check,
+  not a positional one. Trap text in a cell, a trap self-link and a trap anchor count are
+  excluded too. `parse-country-counts.ts` loads a cut fragment instead and filters trap anchors
+  itself.
 - The stray `</a>` closing the second `<td>` (no matching open tag) is real markup, not a transcription
   error — another malformed-HTML case like the flight rows, needs cheerio.
 - Second `<td>` is a plain integer, the club's MEMBER count — not a link, and despite this
@@ -622,7 +624,7 @@ separate ones for takeoff detail vs. flights.
   `Members: 0`, and a present-but-empty roster table — the same "container present, positive
   shape confirmed, zero rows" pattern `a=25` uses for a country with no clubs, just reached via
   a 0-byte-body check instead of a missing-table check. `parseClubDetail` therefore short-
-  circuits on an empty trimmed body and returns `null` before ever calling `cheerio.load` on it
+  circuits on an empty trimmed body and returns `null` before ever loading it
   — collapsing this into "unrecognised markup" (a throw) or "an empty club" (rendering
   `Members: 0`) would both be wrong in different ways, the same two-outcome split `a=22`'s own
   `parseTakeoffDetail` already documents for its own not-found case.
@@ -777,7 +779,7 @@ Two lists, each opened by a heading line:
 
 Entry shape: `<a href='…country_id=N'>Name</a> (count)<br>`, count a bare integer (e.g. `(1293)`). A
 country absent from the clubs list has no clubs. Join key against `rqtid=9` is `country_id`; names
-may differ, so the app shows the `rqtid=9` name. `parseCountryCounts` skips honeypot anchors and
+may differ, so the app shows the `rqtid=9` name. `parseCountryCounts` skips honeypot anchors (its fragment is not loaded through `loadFlightlogHtml`) and
 entries whose count is not digits, and keeps the first entry on a duplicate id.
 
 ### Flight detail (`a=34`) — #215
@@ -812,7 +814,7 @@ GET /fl.html?l=1&a=34&trip_id=9000005
   Pilots/Clubs -> <pilot> -> Flights -> …`; the pilot is an anchor `…a=28&user_id=<id>` right
   after the `Pilots/Clubs` anchor (confirmed live on a tracked trip). The per-request `hp-nav`
   honeypot anchor (`data-trap='1'`) can sit anywhere in the page, including with an `a=28&user_id=`
-  href, so anchors inside `.hp-nav` or `[data-trap]` are ignored before the breadcrumb is walked.
+  href, so `loadFlightlogHtml` removes every honeypot node before the breadcrumb is walked.
   Missing or malformed breadcrumb gives a null pilot, not a parse error.
 - **Untracked flight (`fixtures/a34-1001964-detail.html`, this app's own pilot account, which
   has no GPS tracks at all — see #215's own background).** Every row above is still present,
