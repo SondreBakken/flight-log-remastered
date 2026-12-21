@@ -325,7 +325,7 @@ if (settled) {
     // Isolated, so the filter that hides rays of clustered sites cannot hide this one at zoom 9.
     const isolatedSite = someFeatures.find((site) => isIsolatedSite(site, mapData.sites.features))
     report(isolatedSite !== undefined, `a "some" site with no other plotted site within ${ISOLATION_LON} deg lon and ${ISOLATION_LAT} deg lat exists to sample rays at RAY_MIN_ZOOM`)
-    const sampleSite = isolatedSite ?? someFeatures[0] // both FAILs above name a missing sample site, so the ray and cluster checks below are skipped
+    const sampleSite = isolatedSite ?? someFeatures[0] // undefined only when there are no "some" sites at all: the FAIL above then names it, and the ray and cluster checks below are skipped
     if (sampleSite) {
       const rayPixelLengthAtMinZoom = await rayPixelLengthAt(sampleSite, RAY_MIN_ZOOM)
       const rayPixelLengthAtZoom15 = await rayPixelLengthAt(sampleSite, 15)

@@ -1,11 +1,9 @@
 'use client'
 
-import { fetchOwnVerification } from './fetch-own-verification'
+import { fetchOwnVerification, type OwnVerificationStatus } from './fetch-own-verification'
 import { useOwnAccountLookup, type OwnAccountLookup } from './use-own-account-lookup'
 
-type OwnVerificationLookup = Awaited<ReturnType<typeof fetchOwnVerification>>
-
-const OWN_VERIFICATION_LOOKUP: OwnAccountLookup<OwnVerificationLookup, boolean> = {
+const OWN_VERIFICATION_LOOKUP: OwnAccountLookup<OwnVerificationStatus, boolean> = {
   fetchAnswer: fetchOwnVerification,
   initialState: false,
   toState: (status) => status === 'verified',
