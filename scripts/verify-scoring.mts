@@ -117,6 +117,79 @@ function anyTwoRectsIntersect(rects: DOMRect[]): boolean {
   return rects.some((rect, index) => rects.some((other, otherIndex) => otherIndex > index && rectsIntersect(rect, other)))
 }
 
+// A rounded badge is a capsule: a horizontal segment (width minus the two end caps) swept by a
+// circle of radius height/2. Two capsules overlap iff the gap between their segments is under the
+// sum of the radii. Stricter than rectsIntersect, which also flags the empty corners of two
+// rounded badges, and the same shape groupTurnpointMarkersByPixelDistance's pass 2 guarantees
+// (#469).
+function pillsOverlap(a: DOMRect, b: DOMRect): boolean {
+  const segmentA = a.width - a.height
+  const segmentB = b.width - b.height
+  const centerDx = Math.abs(a.left + a.width / 2 - (b.left + b.width / 2))
+  const centerDy = Math.abs(a.top + a.height / 2 - (b.top + b.height / 2))
+  return Math.hypot(Math.max(0, centerDx - (segmentA + segmentB) / 2), centerDy) < (a.height + b.height) / 2
+}
+
+function anyTwoPillsOverlap(rects: DOMRect[]): boolean {
+  return rects.some((rect, index) => rects.some((other, otherIndex) => otherIndex > index && pillsOverlap(rect, other)))
+}
+
+// Whether each marker's text fits its computed width (turnpointBadgeWidthPx's 7px-per-glyph
+// model), in marker order. scrollWidth only exceeds clientWidth when the glyphs spill.
+function readTurnpointMarkerTextFits(page: Page): Promise<boolean[]> {
+  return page.evaluate(() =>
+    Array.from(document.querySelectorAll('[data-testid="turnpoint-marker"]')).map(
+      (element) => element.scrollWidth <= element.clientWidth,
+    ),
+  )
+}
+
+type BoundaryZoom = { zoom: number; horizontalGapPx: number }
+
+// Finds a zoom at which the merged A/B badge's most horizontally-offset neighbour sits in
+// (20, 26.5] px from it: past a single-letter badge's own 20px reach, inside the 26.5px a
+// merged 'A/B' pill reaches (#469). Anchors are read back from the marker DOM at the current
+// (fit) zoom and unprojected, then the zoom is bisected through map.project: distances scale
+// monotonically with zoom. Optional calls throughout: a missing handle returns null (the caller
+// reports FAIL) instead of throwing.
+function findBoundaryZoom(page: Page): Promise<BoundaryZoom | null> {
+  return page.evaluate(() => {
+    const map = window.__flightTrackMap
+    const canvas = document.querySelector('.maplibregl-canvas')?.getBoundingClientRect()
+    if (!map?.project || !map.jumpTo || !map.unproject || !canvas) return null
+    const centers = Array.from(document.querySelectorAll('[data-testid="turnpoint-marker"]')).map((element) => {
+      const rect = element.getBoundingClientRect()
+      return {
+        label: element.getAttribute('data-label') ?? '',
+        lngLat: map.unproject([rect.left + rect.width / 2 - canvas.left, rect.top + rect.height / 2 - canvas.top]),
+      }
+    })
+    const merged = centers.find((center) => center.label === 'A/B')
+    if (!merged) return null
+    const gap = (other: (typeof centers)[number]) => {
+      const a = map.project(merged.lngLat)
+      const b = map.project(other.lngLat)
+      return { dx: Math.abs(a.x - b.x), dy: Math.abs(a.y - b.y) }
+    }
+    const neighbour = centers
+      .filter((center) => center !== merged)
+      .sort((a, b) => gap(a).dy / (gap(a).dx || 1) - gap(b).dy / (gap(b).dx || 1))[0]
+    if (!neighbour) return null
+
+    const targetPx = 23.25
+    let lowZoom = map.getZoom() - 10
+    let highZoom = map.getZoom()
+    for (let step = 0; step < 40; step++) {
+      const midZoom = (lowZoom + highZoom) / 2
+      map.jumpTo({ zoom: midZoom })
+      if (gap(neighbour).dx > targetPx) highZoom = midZoom
+      else lowZoom = midZoom
+    }
+    map.jumpTo({ zoom: lowZoom })
+    return { zoom: lowZoom, horizontalGapPx: gap(neighbour).dx }
+  })
+}
+
 async function selectOptionByLabelPrefix(page: Page, prefix: string): Promise<void> {
   await page.evaluate((labelPrefix) => {
     const options = Array.from(
@@ -304,7 +377,7 @@ async function assertToggleToFivePointDistance(page: Page, summaryBeforeToggle: 
     'trip 1001428: toggling the overlay does not move the map (same center/zoom, so the map was synced onto, not recreated)',
   )
   // Not 5: this flight's own 5-point turnpoints A and B (track_idx 2/233, FsInfo's own 0.91 km
-  // apart) project ~16.4px apart at this flight's fit zoom (~9.38) — under the 20px badge, so
+  // apart) project ~16.4px apart at this flight's fit zoom (~9.38) — under the 20px badge height, so
   // #83's pixel-distance grouping merges them into one 'A/B' badge here too. This geometry has
   // no exact-coordinate collision at all (#78 never applied to it); the pre-#83 count of 5 was
   // only ever "no two of these five happen to share a coordinate", not "no two of these five
@@ -313,7 +386,7 @@ async function assertToggleToFivePointDistance(page: Page, summaryBeforeToggle: 
   // pair on a triangle does.
   //
   // The margin on this one is thin: A/B's ~16.4px only needs the fit zoom to climb ~0.29 zoom
-  // levels (a ~22% pixel-distance increase) before it clears the 20px threshold and this
+  // levels (a ~22% pixel-distance increase) before it clears the 20px badge height and this
   // assertion (and the zoom-reactivity one below) would need a different geometry to hold. The
   // fit zoom itself is not a constant in this file — it falls out of fitBounds(padding: 48)
   // against this scene's own runScene viewport (1400x1200) and the page's layout (max-w-5xl,
@@ -338,7 +411,7 @@ async function assertToggleToFivePointDistance(page: Page, summaryBeforeToggle: 
 // notice grouping had stopped re-deriving. Picks up where assertToggleToFivePointDistance left
 // off (5-point geometry selected, A and B merged into one 'A/B' badge at this flight's fit zoom
 // ~9.38, per that function's own margin comment above) and zooms in past that ~0.29-zoom-level
-// margin to 10, comfortably clearing the 20px badge threshold.
+// margin to 10, comfortably clearing the 20px badge height.
 async function assertZoomReactiveTurnpointGrouping(page: Page): Promise<void> {
   await page.evaluate(() => window.__flightTrackMap?.setZoom(10))
 
@@ -687,6 +760,37 @@ await runScene({
   },
 })
 
+// #469: grouping used to treat every badge as a 20px circle, so a single badge 21 to 26px from a
+// merged 'A/B' pill (wider than 20px) overlapped it without merging. Zooms this flight's fit view
+// out to the boundary where such a neighbour is horizontally (20, 26.5] px from the merged badge,
+// then asserts the rendered pills do not overlap and every label fits its badge width.
+async function assertNoPillOverlapAtBoundaryZoom(page: Page): Promise<void> {
+  const boundary = await findBoundaryZoom(page)
+  report(
+    boundary !== null && boundary.horizontalGapPx > 20 && boundary.horizontalGapPx <= 26.5,
+    `trip 985713: found a zoom where the merged A/B badge's nearest neighbour is horizontally in (20, 26.5] px away (got ${JSON.stringify(boundary)})`,
+  )
+  if (boundary === null) return
+
+  await waitForMapSettled(page, { handle: '__flightTrackMap', sourceId: 'scoring-overlay' })
+  await waitForPaintIdle(page, { handle: '__flightTrackMap', tailMs: 500 })
+
+  const rects = await readTurnpointMarkerRects(page)
+  const textFits = await readTurnpointMarkerTextFits(page)
+  const labels = await readTurnpointMarkerLabels(page)
+
+  console.log('turnpoint markers at the boundary zoom:', boundary, labels)
+
+  report(
+    !anyTwoPillsOverlap(rects),
+    `trip 985713: at the boundary zoom no two turnpoint badges overlap as pills (${rects.length} markers: ${JSON.stringify(labels)})`,
+  )
+  report(
+    textFits.every(Boolean),
+    `trip 985713: at the boundary zoom every turnpoint label fits its badge width (scrollWidth <= clientWidth, got ${JSON.stringify(textFits)})`,
+  )
+}
+
 // === Scene 6: trip 985713, flat triangle selected — merged turnpoint markers, BOTH collision
 // shapes on the one fixture (#78 exact-coordinate, #83 near-coordinate) ====================
 //
@@ -695,8 +799,8 @@ await runScene({
 // same coordinate — the #78 case, through two DIFFERENT indices rather than a repeated one the
 // way 984290's FAI triangle collides. D (track_idx 353) and E (track_idx 354) are NEVER
 // coordinate-equal — they sit ~9.4 m apart, projecting to ~3.55px apart at this flight's fit
-// zoom (~13.86) — but that is still well under the 20px badge
-// (TURNPOINT_GROUPING_THRESHOLD_PX in track-map.tsx), so
+// zoom (~13.86) — but that is still well under the 20px badge height
+// (TURNPOINT_BADGE_HEIGHT_PX in turnpoint-markers.ts), so
 // groupTurnpointMarkersByPixelDistance merges them too (#83). Before #83's fix this scene's own
 // D/E pair was the fixture #83 was filed against: two badges sitting close enough to visually
 // intersect but never merging, which is exactly what this scene now asserts does NOT happen.
@@ -743,6 +847,8 @@ await runScene({
       !anyTwoRectsIntersect(rects),
       `trip 985713: no two turnpoint marker bounding rects intersect (${rects.length} markers checked)`,
     )
+
+    await assertNoPillOverlapAtBoundaryZoom(page)
   },
 })
 
