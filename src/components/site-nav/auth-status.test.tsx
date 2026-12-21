@@ -38,6 +38,15 @@ describe('AuthStatus', () => {
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
   })
 
+  it('renders nothing when the session lookup failed', () => {
+    mockUseSignedInUser.mockReturnValue({ kind: 'error' })
+
+    render(<AuthStatus />)
+
+    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
+  })
+
   it('links to sign-in when there is no session', () => {
     mockUseSignedInUser.mockReturnValue({ kind: 'signed-out' })
 

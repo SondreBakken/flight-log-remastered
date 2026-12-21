@@ -10,7 +10,8 @@ import { CommentForm } from './comment-form'
 export function CommentComposer({ tripId }: { tripId: number }) {
   const authState = useSignedInUser()
 
-  if (authState.kind === 'loading') return null
+  // 'error' hides the composer like 'loading': Better Auth refetches the session on focus and reconnect.
+  if (authState.kind === 'loading' || authState.kind === 'error') return null
 
   if (authState.kind === 'signed-out') {
     return (
