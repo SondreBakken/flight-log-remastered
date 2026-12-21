@@ -125,6 +125,31 @@ describe('BrowseClub', () => {
     expect(screen.getAllByRole('button', { name: /follow/i })).toHaveLength(3)
   })
 
+  it('links and follows a name once, not per row, when the stats table repeats it', () => {
+    const roster: ClubMember[] = [{ userId: 1, name: 'Ola Hansen' }]
+    const stats: ClubPilotStats[] = [
+      { name: 'Ola Hansen', flights: 40, distanceKm: 300, hours: 50 },
+      { name: 'Ola Hansen', flights: 2, distanceKm: 0, hours: 0.5 },
+    ]
+
+    render(
+      <BrowseClub
+        countryId={160}
+        countryName="Norway"
+        detail={DETAIL}
+        roster={roster}
+        stats={stats}
+        isSignedIn
+        followedPilotIds={[]}
+      />,
+    )
+
+    const links = screen.getAllByRole('link', { name: 'Ola Hansen' })
+    expect(links).toHaveLength(1)
+    expect(links[0].getAttribute('href')).toBe('/pilots/1')
+    expect(screen.getAllByRole('button', { name: /follow/i })).toHaveLength(1)
+  })
+
   it('marks a roster follow button as already-followed when its pilot id is in followedPilotIds', () => {
     const roster: ClubMember[] = [{ userId: 1, name: 'Already Followed' }]
     render(

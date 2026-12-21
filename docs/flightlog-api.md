@@ -663,7 +663,9 @@ to have no reliable per-pilot key for this table, only a name. Cross-referencing
 and the ambiguity is real: Voss's 290-row stats table resolves 289 rows to exactly one roster
 `user_id` and leaves exactly 1, one shared name, unresolved, because that name belongs to
 two distinct roster members (two user_ids) and there is nothing in either response to say which
-one actually flew.
+one actually flew. The ambiguity also runs the other way: a name repeated in the stats table
+(two rows, one roster member) is unresolved on every one of its rows, since nothing says which
+row belongs to that member.
 
 This app's own join (`src/features/browse-club/resolve-stats-pilots.ts`) is built FROM the
 roster, not from the stats table: Voss has 1271 members and only 290 with any recorded flight,
@@ -671,9 +673,10 @@ so "never flown" is the common case, not the exception, and a member list built 
 from `rqtid=1` instead would silently omit 981 real members. A roster member's own follow
 button is therefore unconditional (the roster always has their `user_id`, independent of
 whether they show up in `rqtid=1` at all); a stats-leaderboard row's follow button/link is
-conditional, resolved only where its name indexes to exactly one roster `user_id` — zero
-matches (a name in `rqtid=1` that isn't in the current roster at all) and more-than-one match
-(the shared-name case) both resolve to no link, never a guess. This repo has shipped the
+conditional, resolved only where its name indexes to exactly one roster `user_id` and appears
+once in `rqtid=1` — zero matches (a name in `rqtid=1` that isn't in the current roster at
+all), more-than-one match (the shared-name case) and a name repeated in `rqtid=1` all resolve
+to no link, never a guess. This repo has shipped the
 "parser answers confidently with the wrong thing" failure five times before this issue (#25,
 #6, #32, #8, #59) — silently picking one of two ambiguous `user_id`s here would be a sixth.
 

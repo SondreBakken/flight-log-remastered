@@ -36,7 +36,7 @@ story (checks, pins, fixture regeneration) live in [`docs/testing.md`](docs/test
 - `/countries/[countryId]/clubs/[clubId]` a single club: description, coordinates, member
   roster (every member, each with a follow button), and a pilot-stats leaderboard sortable by
   flights/distance/hours, with a follow button only where a leaderboard row's name resolves to
-  exactly one roster member
+  exactly one roster member and appears once in the leaderboard
 - `/countries/[countryId]/takeoffs` searchable/filterable takeoff directory for a curated
   country (list and map views), linking each takeoff into its own detail page
 - `/countries/[countryId]/takeoffs/[takeoffId]` a single takeoff: description, region,

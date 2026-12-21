@@ -59,4 +59,29 @@ describe('resolveStatsPilots', () => {
     expect(resolved.find((row) => row.name === 'Pilot Four')?.userId).toBeNull()
     expect(resolved.find((row) => row.name === 'Pilot One')?.userId).toBe(1)
   })
+
+  it('leaves userId null on every row of a name the stats table repeats, even when the roster has one member by that name', () => {
+    const roster: ClubMember[] = [{ userId: 1, name: 'Ola Hansen' }]
+    const stats: ClubPilotStats[] = [
+      { name: 'Ola Hansen', flights: 40, distanceKm: 300, hours: 50 },
+      { name: 'Ola Hansen', flights: 2, distanceKm: 0, hours: 0.5 },
+    ]
+
+    expect(resolveStatsPilots(roster, stats).map((row) => row.userId)).toEqual([null, null])
+  })
+
+  it('leaves userId null for a name repeated on both sides while a unique name beside it still resolves', () => {
+    const roster: ClubMember[] = [
+      { userId: 900004, name: 'Pilot Four' },
+      { userId: 900017, name: 'Pilot Four' },
+      { userId: 1, name: 'Pilot One' },
+    ]
+    const stats: ClubPilotStats[] = [
+      { name: 'Pilot Four', flights: 3, distanceKm: 10, hours: 2 },
+      { name: 'Pilot Four', flights: 1, distanceKm: 0, hours: 0.2 },
+      { name: 'Pilot One', flights: 14, distanceKm: 0, hours: 1.1 },
+    ]
+
+    expect(resolveStatsPilots(roster, stats).map((row) => row.userId)).toEqual([null, null, 1])
+  })
 })
