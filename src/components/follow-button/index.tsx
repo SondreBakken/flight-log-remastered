@@ -7,7 +7,7 @@ import { clearWatermark } from '@/lib/watermark-store/storage'
 import { clearSeenTripIds } from '@/lib/seen-trip-store/storage'
 import { FOLLOW_BUTTON_SIZE_CLASSES, getFollowButtonPresentation, type FollowButtonVariant } from './presentation'
 import { followPilotAction, unfollowPilotAction } from './actions'
-import { useFollowedState } from './use-followed-state'
+import { usePilotFollowedState } from './use-followed-state'
 import { catchActionRejection } from '@/lib/server-actions/catch-action-rejection'
 import type { PilotId } from '@/lib/flightlog/types'
 
@@ -16,7 +16,7 @@ type FollowButtonProps = {
   variant: FollowButtonVariant
   // Both resolved once server-side per page (see resolve-viewer-follow-state.ts), not read here
   // via a client-side auth subscription or database query. isFollowed is the source of truth;
-  // useFollowedState lays this button's own confirmed toggle over it until the next prop arrives.
+  // usePilotFollowedState lays the newest confirmed toggle for this pilot over it until the next prop arrives.
   isFollowed: boolean
   isSignedIn: boolean
 }
@@ -28,7 +28,7 @@ type FollowButtonProps = {
 // composition lives here instead: both localStorage stores are unrelated to #115's server-backed
 // follow list and stay untouched by it, but unfollowing must still clear them, same as before.
 export function FollowButton({ pilotId, variant, isFollowed, isSignedIn }: FollowButtonProps) {
-  const { followed, confirmToggle } = useFollowedState(isFollowed)
+  const { followed, confirmToggle } = usePilotFollowedState(pilotId, isFollowed)
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
 

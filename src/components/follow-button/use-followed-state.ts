@@ -1,39 +1,58 @@
 'use client'
 
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useState, useSyncExternalStore } from 'react'
+import type { PilotId, TakeoffRef } from '@/lib/flightlog/types'
 
-// The follow state a button shows: the server's isFollowed prop, with a toggle confirmed by this
-// button's own action laid over it until the prop next changes or the page is hidden. The prop
-// alone cannot show a toggle yet, because the page's follow state is only re-resolved after the
-// action's refresh() lands. A copy seeded from the prop once would ignore every later prop, and
-// next.config.ts's cacheComponents keeps a left page mounted in a hidden Activity, so the copy
-// would survive the visit and show stale state on return.
-export function useFollowedState(isFollowed: boolean) {
-  const [toggled, setToggled] = useState<boolean | null>(null)
+type Entry = { followed: boolean; seq: number }
+
+// One entry per followed pilot or takeoff, shared by every follow button for it. The same pilot or
+// takeoff renders on several routes, and next.config.ts's cacheComponents keeps a left route
+// mounted in a hidden Activity. The action's refresh() re-renders only the page the click came
+// from, so a hidden button would keep its old prop and show a stale label on return.
+const entries = new Map<string, Entry>()
+const listeners = new Set<() => void>()
+let latestSeq = 0
+
+function recordToggle(key: string, followed: boolean) {
+  entries.set(key, { followed, seq: ++latestSeq })
+  listeners.forEach((listener) => listener())
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+// The follow state a button shows: the isFollowed prop, with the newest confirmed toggle for this
+// key laid over it until the prop next changes. A prop that arrives after a toggle is newer than
+// it (sequence numbers order the two), so the toggle gives way; a button mounted after a toggle
+// starts from the current sequence and shows its own prop.
+function useFollowedToggle(key: string, isFollowed: boolean) {
+  const entry = useSyncExternalStore(
+    subscribe,
+    () => entries.get(key),
+    () => undefined,
+  )
   const [seenProp, setSeenProp] = useState(isFollowed)
-  const isVisibleRef = useRef(false)
+  const [propSeq, setPropSeq] = useState(() => latestSeq)
 
-  // A new prop is newer than any toggle made against the old one, so the toggle gives way.
   if (seenProp !== isFollowed) {
     setSeenProp(isFollowed)
-    setToggled(null)
+    setPropSeq(latestSeq)
   }
 
-  // The cleanup runs when the page is hidden as well as on unmount. A hidden page's prop may
-  // never change (a toggle elsewhere only reaches it through the next render), so the toggle is
-  // dropped on leaving and the prop shown on return is the one the server resolves then.
-  useLayoutEffect(() => {
-    isVisibleRef.current = true
-    return () => {
-      isVisibleRef.current = false
-      setToggled(null)
-    }
-  }, [])
+  // A confirmed action is the truth even when it lands while this button is hidden.
+  const confirmToggle = useCallback((followed: boolean) => recordToggle(key, followed), [key])
 
-  // An action that finishes while the page is hidden must not leave a toggle for the return.
-  const confirmToggle = useCallback((followed: boolean) => {
-    if (isVisibleRef.current) setToggled(followed)
-  }, [])
+  return { followed: entry && entry.seq > propSeq ? entry.followed : isFollowed, confirmToggle }
+}
 
-  return { followed: toggled ?? isFollowed, confirmToggle }
+export function usePilotFollowedState(pilotId: PilotId, isFollowed: boolean) {
+  return useFollowedToggle(`pilot:${pilotId}`, isFollowed)
+}
+
+export function useTakeoffFollowedState({ countryId, takeoffId }: TakeoffRef, isFollowed: boolean) {
+  return useFollowedToggle(`takeoff:${countryId}:${takeoffId}`, isFollowed)
 }

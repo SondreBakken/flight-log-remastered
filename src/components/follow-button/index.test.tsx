@@ -1,7 +1,8 @@
 import { Activity } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { FollowButton } from './index'
+import { TakeoffFollowButton } from './takeoff-follow-button'
 import { getWatermark, recordSeen } from '@/lib/watermark-store/storage'
 import { getSeenTripIds, recordSeenTripIds } from '@/lib/seen-trip-store/storage'
 import { renderInErrorBoundary } from '@/lib/testing/error-boundary'
@@ -259,7 +260,7 @@ describe('FollowButton follows the server state', () => {
     expect(button().textContent).toBe('Following')
   })
 
-  it('keeps the server value after a toggle confirmed while the page was hidden, and still clears the stored trips', async () => {
+  it('keeps the confirmed toggle after an action that finished while the page was hidden, and still clears the stored trips', async () => {
     recordSeen(PILOT_ID, '20260101000000')
     recordSeenTripIds(PILOT_ID, { fetchedTripIds: new Set([1]), renderedTripIds: new Set([1]) })
     let resolveAction!: (result: { status: 'success' }) => void
@@ -273,10 +274,10 @@ describe('FollowButton follows the server state', () => {
     rerender(inActivity('visible', true))
 
     expect(getSeenTripIds(PILOT_ID)).toBeNull()
-    expect(button().textContent).toBe('Following')
+    expect(button().textContent).toBe('Follow')
   })
 
-  it('keeps the server value after a toggle confirmed before the page was hidden', async () => {
+  it('keeps the confirmed toggle after the page was hidden and shown again', async () => {
     mockUnfollowPilotAction.mockResolvedValue({ status: 'success' })
     const { rerender } = render(inActivity('visible', true))
     fireEvent.click(button())
@@ -286,6 +287,94 @@ describe('FollowButton follows the server state', () => {
     rerender(inActivity('hidden', true))
     rerender(inActivity('visible', true))
 
-    expect(button().textContent).toBe('Following')
+    expect(button().textContent).toBe('Follow')
+  })
+})
+
+describe('FollowButton shares confirmed toggles by pilot', () => {
+  const renderButton = (isFollowed: boolean, pilotId = PILOT_ID) => (
+    <FollowButton isFollowed={isFollowed} isSignedIn pilotId={pilotId} variant="prominent" />
+  )
+  const page = (hiddenIsFollowed: boolean, visibleIsFollowed: boolean, hiddenMode: 'visible' | 'hidden' = 'hidden') => (
+    <>
+      <Activity mode={hiddenMode}>
+        <div data-testid="hidden-page">{renderButton(hiddenIsFollowed)}</div>
+      </Activity>
+      <div data-testid="visible-page">{renderButton(visibleIsFollowed)}</div>
+    </>
+  )
+  const inPage = (testId: string) => within(screen.getByTestId(testId)).getByRole<HTMLButtonElement>('button')
+
+  it('shows Following on a hidden button for the same pilot once it is revealed', async () => {
+    mockFollowPilotAction.mockResolvedValue({ status: 'success' })
+    const { rerender } = render(page(false, false))
+
+    fireEvent.click(inPage('visible-page'))
+    await waitFor(() => expect(inPage('visible-page').disabled).toBe(false))
+    rerender(page(false, false, 'visible'))
+
+    expect(inPage('hidden-page').textContent).toBe('Following')
+    expect(inPage('visible-page').textContent).toBe('Following')
+  })
+
+  it('shows Following on both buttons for one pilot on one page', async () => {
+    mockFollowPilotAction.mockResolvedValue({ status: 'success' })
+    render(page(false, false, 'visible'))
+
+    fireEvent.click(inPage('visible-page'))
+    await waitFor(() => expect(inPage('visible-page').disabled).toBe(false))
+
+    expect(inPage('hidden-page').textContent).toBe('Following')
+  })
+
+  it('shows Follow on the revealed button after an unfollow elsewhere and follows rather than unfollowing again', async () => {
+    mockUnfollowPilotAction.mockResolvedValue({ status: 'success' })
+    mockFollowPilotAction.mockResolvedValue({ status: 'success' })
+    const { rerender } = render(page(true, true))
+
+    fireEvent.click(inPage('visible-page'))
+    await waitFor(() => expect(inPage('visible-page').disabled).toBe(false))
+    rerender(page(true, true, 'visible'))
+    expect(inPage('hidden-page').textContent).toBe('Follow')
+    fireEvent.click(inPage('hidden-page'))
+
+    await waitFor(() => expect(mockFollowPilotAction).toHaveBeenCalledWith(PILOT_ID))
+    expect(mockUnfollowPilotAction).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves another pilot and a takeoff with the same numeric id untouched', async () => {
+    mockFollowPilotAction.mockResolvedValue({ status: 'success' })
+    render(
+      <>
+        <div data-testid="pilot-42">{renderButton(false, 42)}</div>
+        <div data-testid="pilot-43">{renderButton(false, 43)}</div>
+        <div data-testid="takeoff-42">
+          <TakeoffFollowButton countryId={160} isFollowed={false} isSignedIn takeoffId={42} variant="prominent" />
+        </div>
+      </>,
+    )
+
+    fireEvent.click(inPage('pilot-42'))
+    await waitFor(() => expect(inPage('pilot-42').disabled).toBe(false))
+
+    expect(inPage('pilot-42').textContent).toBe('Following')
+    expect(inPage('pilot-43').textContent).toBe('Follow')
+    expect(inPage('takeoff-42').textContent).toBe('Follow')
+  })
+
+  it('shows its own isFollowed prop on a button mounted after a confirmed toggle', async () => {
+    mockFollowPilotAction.mockResolvedValue({ status: 'success' })
+    const { rerender } = render(<div data-testid="first">{renderButton(false)}</div>)
+    fireEvent.click(inPage('first'))
+    await waitFor(() => expect(inPage('first').disabled).toBe(false))
+
+    rerender(
+      <>
+        <div data-testid="first">{renderButton(false)}</div>
+        <div data-testid="second">{renderButton(false)}</div>
+      </>,
+    )
+
+    expect(inPage('second').textContent).toBe('Follow')
   })
 })
