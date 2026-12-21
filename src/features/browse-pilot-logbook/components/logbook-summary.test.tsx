@@ -63,4 +63,10 @@ describe('LogbookSummary', () => {
 
     expect(listItems('Top gliders')).toEqual(['g66', 'g55', 'g44', 'g33', 'g22'])
   })
+
+  it('rounds a half-tenth total distance up', () => {
+    render(<LogbookSummary flights={[flight({ distanceKm: 1.15 })]} />)
+
+    expect(screen.getByText('Distance').nextSibling?.textContent).toBe('1.2 km')
+  })
 })

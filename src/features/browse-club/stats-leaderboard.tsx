@@ -8,7 +8,7 @@ import { EmptyState } from '@/components/empty-state'
 import type { ResolvedClubStats } from './resolve-stats-pilots'
 import { sortResolvedStats, type ClubStatsSortKey, type SortDirection } from './sort-resolved-stats'
 import { STACKED_CELL } from '@/features/browse-pilot-logbook/stacked-cell'
-import { MISSING_VALUE, formatDecimalHours } from '@/lib/flightlog/format-flight'
+import { MISSING_VALUE, formatDecimalHours, formatKm } from '@/lib/flightlog/format-flight'
 import type { PilotId } from '@/lib/flightlog/types'
 
 type StatsLeaderboardProps = {
@@ -101,7 +101,7 @@ export function StatsLeaderboard({ stats, isSignedIn, followedPilotIds }: StatsL
 // rqtid=1 reports a pilot without distance as 0.0000, so 0 cannot be told apart from "no tracks"
 // and renders as missing (#290). Hours is not treated this way and still shows 0.0.
 function formatDistanceKm(distanceKm: number): string {
-  return distanceKm === 0 ? MISSING_VALUE : distanceKm.toFixed(1)
+  return distanceKm === 0 ? MISSING_VALUE : formatKm(distanceKm)
 }
 
 // A stats row's own `userId` is `null` whenever its name resolved to zero OR more than one

@@ -348,4 +348,21 @@ describe('TakeoffDetailView', () => {
 
     expect(container.querySelectorAll('a svg').length).toBeGreaterThanOrEqual(2)
   })
+
+  it('rounds a half-tenth site record distance up', () => {
+    render(
+      <TakeoffDetailView
+        countryId={160}
+        countryName="Norway"
+        detail={{ ...DETAIL, siteRecords: [{ recordClass: 'PG', pilotName: 'Pilot Seventeen', distanceKm: 12.35, tripId: 9000005 }] }}
+        flights={[]}
+        mapEntry={null}
+        currentYear={2026}
+        isSignedIn={false} isFollowed={false}
+        followedPilotIds={[]}
+      />,
+    )
+
+    screen.getByText(/Pilot Seventeen — 12\.4 km/)
+  })
 })

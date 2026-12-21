@@ -87,4 +87,17 @@ describe('SignedOutHome', () => {
     expect(screen.getByText(/recent flights are unavailable/i)).toBeTruthy()
     expectDiscoveryLinks()
   })
+
+  it('rounds a half-tenth distance up and shows a dash for a flight with no distance', async () => {
+    mockedRecent.mockResolvedValue([
+      { ...FLIGHT, tripId: 9000003, pilotName: 'Half Tenth', distanceKm: 1.15 },
+      { ...FLIGHT, tripId: 9000004, pilotName: 'No Distance', distanceKm: null },
+    ])
+
+    await renderHome()
+
+    const distanceCell = (name: string) => screen.getByText(name).closest('tr')?.querySelectorAll('td')[3].textContent
+    expect(distanceCell('Half Tenth')).toBe('1.2 km')
+    expect(distanceCell('No Distance')).toBe('-')
+  })
 })
