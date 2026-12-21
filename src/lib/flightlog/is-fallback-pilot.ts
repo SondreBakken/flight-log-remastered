@@ -16,10 +16,10 @@ import type { Pilot, PilotId } from './types'
 // has no such dependency, so is-fallback-pilot.test.ts can import and mutation-test it directly
 // against a fixture Pilot object, without a live flightlog.org fetch (same reasoning as
 // outbound-gate.ts's own split between its testable core and its 'server-only' caller).
-export function unreadableProfileMessage(pilotId: PilotId): string {
-  return `flightlog.org has no readable profile for pilot ${pilotId}`
-}
-
 export function isFallbackPilot(pilotId: PilotId, pilot: Pilot): boolean {
   return pilot.name === `Pilot ${pilotId}` && pilot.country === null && pilot.club === null
+}
+
+export function unreadableProfileMessage(pilotId: PilotId): string {
+  return `flightlog.org has no readable profile for pilot ${pilotId}`
 }
