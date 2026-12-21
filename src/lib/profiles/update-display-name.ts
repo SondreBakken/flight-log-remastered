@@ -1,5 +1,6 @@
 import { profiles } from '@/lib/db/schema'
 import type { Database } from '@/lib/db/client'
+import { normalizeDisplayName } from './normalize-display-name'
 
 export type UpdateDisplayNameInput = {
   userId: string
@@ -15,7 +16,7 @@ export type UpdateDisplayNameResult = { kind: 'saved' } | { kind: 'db-error'; me
 // A blank name is stored as null, so clearing the field reverts the user's comments to
 // "Anonymous" rather than an empty name line.
 export async function updateDisplayName(db: Database, input: UpdateDisplayNameInput): Promise<UpdateDisplayNameResult> {
-  const displayName = input.displayName.trim() || null
+  const displayName = normalizeDisplayName(input.displayName)
 
   try {
     await db
