@@ -73,11 +73,15 @@ function makePilot(overrides: Partial<Pilot> & { userId: number }): Pilot {
 }
 
 function success(overrides: Partial<PilotFeedSuccess> & { pilotId: number }): PilotFeedSuccess {
+  const flights = overrides.flights ?? []
   return {
     status: 'success',
     pilot: makePilot({ userId: overrides.pilotId }),
-    flights: [],
+    flights,
     trackedTrips: [],
+    // Every fixture year counts as looked up, so a flight with no track entry still reads
+    // 'untracked' unless a case overrides this to put its year outside the resolved years.
+    resolvedTrackYears: [...new Set(flights.map((flight) => Number(flight.date.slice(0, 4))))],
     // null (never seen before) by default, so every existing fixture that doesn't care about
     // newness keeps reading every tracked flight as 'new' — matches buildFeedEntries's own
     // classifyTrackedNewness null-watermark case, not a fabricated default value.
@@ -275,6 +279,11 @@ assertEqual(
     'loadRecentFlightsForPilot: resolves tracks using years derived from the RECENT SLICE, never the full history — this fixture is built so the two derivations actually diverge ([2025] from the slice vs [2025, 2020] from the full history), so the wiring bug (deriving years from full history) cannot pass by accident',
   )
   assertEqual(body.flights.length, RECENT_FLIGHTS_PER_PILOT, 'loadRecentFlightsForPilot: the returned flights are the sliced recent flights')
+  assertEqual(
+    body.resolvedTrackYears,
+    [2025],
+    'loadRecentFlightsForPilot: reports the years it resolved tracks for, so the feed can tell an unchecked year from an untracked flight',
+  )
 }
 
 // =====================================================================================

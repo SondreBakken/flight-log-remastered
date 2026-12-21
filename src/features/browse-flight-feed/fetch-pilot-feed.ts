@@ -47,7 +47,14 @@ export async function fetchPilotFeed(pilotId: number, signal?: AbortSignal): Pro
     if (parsed === null) {
       return { status: 'error', pilotId, message: `pilot ${pilotId}: malformed response` }
     }
-    return { status: 'success', pilotId, pilot: parsed.pilot, flights: parsed.flights, trackedTrips: parsed.trackedTrips }
+    return {
+      status: 'success',
+      pilotId,
+      pilot: parsed.pilot,
+      flights: parsed.flights,
+      trackedTrips: parsed.trackedTrips,
+      resolvedTrackYears: parsed.resolvedTrackYears,
+    }
   } catch (error) {
     return { status: 'error', pilotId, message: browserFailureMessage(pilotId, error) }
   }

@@ -51,11 +51,13 @@ function makePilot(userId: number): Pilot {
 }
 
 function success(overrides: Partial<PilotFeedSuccess> & { pilotId: number }): PilotFeedResult {
+  const flights = overrides.flights ?? []
   return {
     status: 'success',
     pilot: makePilot(overrides.pilotId),
-    flights: [],
+    flights,
     trackedTrips: [],
+    resolvedTrackYears: [...new Set(flights.map((flight) => Number(flight.date.slice(0, 4))))],
     watermarkAtLoad: null,
     seenTripIdsAtLoad: null,
     ...overrides,
@@ -302,12 +304,46 @@ describe('id memory closes the year-window gap for a TRACKED flight (blocking fi
       pilotId: 1,
       flights: [flight],
       trackedTrips: [], // this load could not resolve a track for it
+      resolvedTrackYears: [], // the flight's year slid out of the resolved window
       watermarkAtLoad: '20260101000000', // load 1 already advanced this
       seenTripIdsAtLoad: idMemoryAfterLoad1 ?? null,
     })
     const load2Entries = buildFeedEntries([load2Result], 10)
-    expect(load2Entries[0]?.track).toBe('untracked') // sanity: genuinely unresolved this load
+    expect(load2Entries[0]?.track).toBe('unknown') // sanity: its year was not looked up this load
     expect(load2Entries[0]?.newness).toBe('not-new')
+  })
+})
+
+describe('buildFeedEntries — track state against the resolved track years (#564)', () => {
+  const tracked2025 = makeFlight({ userId: 1, date: '2025-05-01' })
+  const untracked2026 = makeFlight({ userId: 1, date: '2026-05-01' })
+  const untracked2023 = makeFlight({ userId: 1, date: '2023-05-01' })
+
+  function trackOf(result: PilotFeedResult, flight: Flight): string | undefined {
+    return buildFeedEntries([result], 10).find((entry) => entry.flight.tripId === flight.tripId)?.track
+  }
+
+  it('separates a looked-up untracked row, a tracked row and a row outside the resolved years', () => {
+    const result = success({
+      pilotId: 1,
+      flights: [untracked2026, tracked2025, untracked2023],
+      trackedTrips: [{ tripId: tracked2025.tripId, updatedAt: '20250501000000' }],
+      resolvedTrackYears: [2026, 2025],
+    })
+    expect(trackOf(result, untracked2026)).toBe('untracked')
+    expect(trackOf(result, tracked2025)).toBe('tracked')
+    expect(trackOf(result, untracked2023)).toBe('unknown')
+  })
+
+  it('reads an untracked row as unknown and keeps a tracked row tracked when no year was resolved', () => {
+    const result = success({
+      pilotId: 1,
+      flights: [tracked2025, untracked2026],
+      trackedTrips: [{ tripId: tracked2025.tripId, updatedAt: '20250501000000' }],
+      resolvedTrackYears: [],
+    })
+    expect(trackOf(result, tracked2025)).toBe('tracked')
+    expect(trackOf(result, untracked2026)).toBe('unknown')
   })
 })
 

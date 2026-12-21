@@ -50,6 +50,7 @@ function stubbedFeedResponse(): RecentFlightsSuccessBody {
       },
     ],
     trackedTrips: [{ tripId: 991729, updatedAt: '20260523164423' }],
+    resolvedTrackYears: [2026],
   }
 }
 
@@ -167,6 +168,7 @@ describe('useFlightFeedResults — watermark wiring (issue #5)', () => {
       pilot: busyPilot,
       flights: busyFlights,
       trackedTrips: busyFlights.map((f) => ({ tripId: f.tripId, updatedAt: '20260601000000' })),
+      resolvedTrackYears: [2026],
     }
     const quietBody: RecentFlightsSuccessBody = {
       pilot: quietPilot,
@@ -187,6 +189,7 @@ describe('useFlightFeedResults — watermark wiring (issue #5)', () => {
         },
       ],
       trackedTrips: [{ tripId: 2000, updatedAt: '20200101000000' }],
+      resolvedTrackYears: [2020],
     }
 
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
@@ -246,7 +249,7 @@ describe('useFlightFeedResults — watermark wiring (issue #5)', () => {
       // already counted on load 1 — the measured regression the review proved via a real
       // window-shift merge.
       globalThis.fetch = vi.fn(async () =>
-        jsonResponse({ ...stubbedFeedResponse(), trackedTrips: [] }),
+        jsonResponse({ ...stubbedFeedResponse(), trackedTrips: [], resolvedTrackYears: [2028, 2027] }),
       ) as unknown as typeof fetch
       const secondLoadHook = await loadFreshUseFlightFeedResults()
       let latest: FlightFeedResults | undefined
@@ -255,10 +258,43 @@ describe('useFlightFeedResults — watermark wiring (issue #5)', () => {
       )
       await waitFor(() => expect(latest?.isLoading).toBe(false))
 
-      expect(latest?.entries[0]?.track).toBe('untracked') // sanity: this load genuinely has no resolved track for it
+      expect(latest?.entries[0]?.track).toBe('unknown') // sanity: this load never looked up the flight's year
       expect(latest?.entries[0]?.newness).toBe('not-new')
     },
   )
+})
+
+describe('useFlightFeedResults — track state outside the resolved track years (#564)', () => {
+  it('marks a pilot row whose year was never looked up "unknown", leaving tracked and looked-up rows alone', async () => {
+    window.localStorage.clear()
+    const flightIn = (tripId: number, date: string) => ({
+      ...stubbedFeedResponse().flights[0]!,
+      tripId,
+      date,
+    })
+    const body: RecentFlightsSuccessBody = {
+      pilot,
+      flights: [flightIn(1, '2026-05-01'), flightIn(2, '2025-05-01'), flightIn(3, '2023-05-01')],
+      trackedTrips: [{ tripId: 2, updatedAt: '20250501000000' }],
+      resolvedTrackYears: [2026, 2025],
+    }
+    const originalFetch = globalThis.fetch
+    try {
+      globalThis.fetch = vi.fn(async () => jsonResponse(body)) as unknown as typeof fetch
+      const useHook = await loadFreshUseFlightFeedResults()
+      let latest: FlightFeedResults | undefined
+      render(<FeedHarness useHook={useHook} pilotIds={[PILOT_ID]} onResults={(results) => (latest = results)} />)
+      await waitFor(() => expect(latest?.isLoading).toBe(false))
+
+      expect(latest?.entries.map((entry) => [entry.flight.tripId, entry.track])).toEqual([
+        [1, 'untracked'],
+        [2, 'tracked'],
+        [3, 'unknown'],
+      ])
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
 })
 
 const SEEN_TRIP_KEY = 'flight-log:seen-untracked-trips'
@@ -283,6 +319,7 @@ function untrackedFlightBody(tripId: number): RecentFlightsSuccessBody {
       },
     ],
     trackedTrips: [], // no track uploaded — this is what makes the flight untracked
+    resolvedTrackYears: [2026],
   }
 }
 
@@ -373,6 +410,7 @@ describe('useFlightFeedResults — seen-trip-store wiring for UNTRACKED flights 
       pilot: busyPilot,
       flights: busyFlights,
       trackedTrips: busyFlights.map((f) => ({ tripId: f.tripId, updatedAt: '20260601000000' })),
+      resolvedTrackYears: [2026],
     }
 
     // This pilot's own 5 untracked flights: 4 old ones that lose out to busyPilot's flights for
@@ -410,6 +448,7 @@ describe('useFlightFeedResults — seen-trip-store wiring for UNTRACKED flights 
       pilot,
       flights: [...oldUntrackedFlights, rendersFlight],
       trackedTrips: [], // every one of this pilot's flights is untracked
+      resolvedTrackYears: [2026, 2020],
     }
 
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
@@ -461,6 +500,7 @@ describe('useFlightFeedResults — seen-trip-store wiring for UNTRACKED flights 
       pilot: busyPilot,
       flights: busyFlights,
       trackedTrips: busyFlights.map((f) => ({ tripId: f.tripId, updatedAt: '20260601000000' })),
+      resolvedTrackYears: [2026],
     }
     // quietPilot's single flight is UNTRACKED (no trackedTrips entry) and far older than
     // every one of busyPilot's 30 flights, so it gets truncated out of the merged feed
@@ -484,6 +524,7 @@ describe('useFlightFeedResults — seen-trip-store wiring for UNTRACKED flights 
         },
       ],
       trackedTrips: [],
+      resolvedTrackYears: [2020],
     }
 
     // Seed quietPilot with a STALE entry — a trip id (9999) that is NOT among their fetched

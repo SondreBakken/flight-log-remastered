@@ -7,7 +7,8 @@ import { CalendarDate } from '@/components/calendar-date'
 import { formatFlightDistance, formatFlightDuration } from '@/lib/flightlog/format-flight'
 import type { FeedEntry, TrackState } from '../feed'
 
-// 'unknown' (a takeoff-sourced row, never looked up) must not read as 'untracked' ("none").
+// 'unknown' (a takeoff-sourced row, or a pilot row from a year outside the resolved track years:
+// never looked up) must not read as 'untracked' ("none").
 const TRACK_CELL: Record<TrackState, ReactNode> = {
   tracked: <span>View track</span>,
   untracked: <span className="text-muted">none</span>,
