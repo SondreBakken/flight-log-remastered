@@ -93,7 +93,7 @@ describe('parseCountryFlights — honeypot in cells', () => {
 describe('parseCountryFlightDays — honeypot', () => {
   it('leaves out a day only a trap anchor links to', () => {
     const html = `<html><body>2026-11-10 : <a href='x&year=2026&tripdate=2026-11-10'>1 flights</a><br>
-<a href='?tripdate=2026-01-01' class='hp-nav' rel='nofollow' data-trap='1'>Resources</a></body></html>`
+${trap('?tripdate=2026-01-01')}</body></html>`
 
     expect(parseCountryFlightDays(html)).toEqual(['2026-11-10'])
   })

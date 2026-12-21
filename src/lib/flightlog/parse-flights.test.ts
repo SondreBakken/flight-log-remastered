@@ -109,7 +109,7 @@ describe('hasProfileCell / isPilotNotFoundPage (#173 follow-up)', () => {
 
 describe('parsePilot — honeypot club link', () => {
   it('reads the club from the real a=26 link, not a trap anchor placed before it', () => {
-    const html = `<html><body><table><tr><td width="s180">Pilot Name<br>Norway<br><a href='?l=1&a=26&club_id=1' class='hp-nav' rel='nofollow' data-trap='1'>Resources</a><a href='?l=1&a=26&country_id=160&club_id=51'>Voss HPK</a></td></tr></table></body></html>`
+    const html = `<html><body><table><tr><td width="s180">Pilot Name<br>Norway<br>${trap('?l=1&a=26&club_id=1')}<a href='?l=1&a=26&country_id=160&club_id=51'>Voss HPK</a></td></tr></table></body></html>`
 
     expect(parsePilot(html, 4549).club).toBe('Voss HPK')
   })

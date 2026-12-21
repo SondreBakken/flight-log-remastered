@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseClubs } from './parse-clubs'
+import { trap } from './test-trap'
 
 // Trimmed from the real `a=25&country_id=160` response, with real quirks preserved: the
 // malformed trailing `</a>` after the member-count cell (needs cheerio, not a strict
@@ -95,7 +96,7 @@ describe('parseClubs', () => {
 
   it('reads the member count without trap text when a trap sits in the member cell', () => {
     const html = `<html><body><div style='padding:0px 10px'><table cellspacing='1' cellpadding='3' bgcolor='black'>
-    <tr><td bgcolor='white'><a href='https://flightlog.org/fl.html?l=1&country_id=160&a=26&club_id=53'>Albatross Aero Klubb</a></td><td bgcolor='white'>12<a href='/resources/ab12' class='hp-nav' rel='nofollow' data-trap='1'>Resources</a></td></tr>
+    <tr><td bgcolor='white'><a href='https://flightlog.org/fl.html?l=1&country_id=160&a=26&club_id=53'>Albatross Aero Klubb</a></td><td bgcolor='white'>12${trap()}</td></tr>
     </table></div></body></html>`
 
     expect(parseClubs(html, 160)).toEqual([{ clubId: 53, name: 'Albatross Aero Klubb', memberCount: 12 }])
