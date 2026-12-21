@@ -38,11 +38,12 @@ function abortSignalFor(signal: AbortSignal | undefined): AbortSignal {
 export async function fetchPilotFeed(pilotId: number, signal?: AbortSignal): Promise<FetchedPilotFeedResult> {
   try {
     const response = await fetch(`/api/pilots/${pilotId}/recent-flights`, { signal: abortSignalFor(signal) })
-    const body: unknown = await response.json()
     if (!response.ok) {
-      return { status: 'error', pilotId, message: messageFor(response.status, body) }
+      // A proxy or platform error page is not JSON; its status is still worth reporting.
+      const errorBody: unknown = await response.json().catch(() => null)
+      return { status: 'error', pilotId, message: messageFor(response.status, errorBody) }
     }
-    const parsed = parseRecentFlightsSuccessBody(body)
+    const parsed = parseRecentFlightsSuccessBody(await response.json())
     if (parsed === null) {
       return { status: 'error', pilotId, message: `pilot ${pilotId}: malformed response` }
     }
