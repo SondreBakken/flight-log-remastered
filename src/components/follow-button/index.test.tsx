@@ -342,7 +342,7 @@ describe('FollowButton shares confirmed toggles by pilot', () => {
     expect(mockUnfollowPilotAction).toHaveBeenCalledTimes(1)
   })
 
-  it('leaves another pilot and a takeoff with the same numeric id untouched', async () => {
+  it('leaves another pilot and a takeoff untouched', async () => {
     mockFollowPilotAction.mockResolvedValue({ status: 'success' })
     render(
       <>
