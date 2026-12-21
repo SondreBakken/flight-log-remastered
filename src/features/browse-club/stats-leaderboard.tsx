@@ -105,13 +105,13 @@ function formatDistanceKm(distanceKm: number): string {
 }
 
 // A stats row's own `userId` is `null` whenever its name resolved to zero OR more than one
-// roster member (see resolve-stats-pilots.ts) — two different causes with one shared
-// consequence, "no link available", not as a name that merely looks like every other row.
+// roster member, or the stats table repeats the name (see resolve-stats-pilots.ts) — three
+// different causes with one shared consequence, "no link available", not as a name that merely looks like every other row.
 // `userId === null` therefore renders the bare name, no Link and no FollowButton, rather than
 // picking one of the ambiguous matches or omitting the row outright: the pilot's stats are
 // still real and worth showing, only the identity behind them isn't known. The wording below
 // says "no profile link available" rather than committing to either cause, since `userId ===
-// null` alone can't tell a genuine zero-match from an ambiguous multi-match apart. A `title`
+// null` alone can't tell a genuine zero-match from an ambiguous match apart. A `title`
 // alone is also not enough signal — invisible on touch, never focusable, not announced by a
 // screen reader — so the same explanation is repeated as visible text via `sr-only`.
 function StatsRow({ row, isFollowed, isSignedIn }: { row: ResolvedClubStats; isFollowed: boolean; isSignedIn: boolean }) {
