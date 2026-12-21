@@ -1,9 +1,10 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { UpstreamState, UpstreamStatusReading } from '@/lib/flightlog/upstream-status'
 import { fetchUpstreamStatus } from './fetch-upstream-status'
 import { formatLastChecked } from './format-last-checked'
+import { createNewestRequest } from './newest-request'
 
 // serverNowMs is never read while lastCheckedAt is null.
 const UNKNOWN_STATUS: UpstreamStatusReading = { state: 'unknown', lastCheckedAt: null, serverNowMs: 0 }
@@ -28,22 +29,21 @@ const STATE_COLOR_CLASSES: Record<UpstreamState, string> = {
 export default function UpstreamStatusDot() {
   const [status, setStatus] = useState<UpstreamStatusReading>(UNKNOWN_STATUS)
   const [isOpen, setIsOpen] = useState(false)
-  const latestRequestRef = useRef(0)
+  const [newestRequest] = useState(createNewestRequest)
 
   const refresh = useCallback(() => {
-    // Only the newest request may write: an older, slower answer would bring back a stale status.
-    const request = ++latestRequestRef.current
+    const request = newestRequest.begin()
     fetchUpstreamStatus()
       .then((next) => {
-        if (request !== latestRequestRef.current) return
+        if (!newestRequest.isLatest(request)) return
         setStatus(next)
       })
       .catch((error: unknown) => {
         console.error('[site-nav] failed to load flightlog.org status:', error)
-        if (request !== latestRequestRef.current) return
+        if (!newestRequest.isLatest(request)) return
         setStatus(UNKNOWN_STATUS)
       })
-  }, [])
+  }, [newestRequest])
 
   useEffect(() => {
     refresh()
