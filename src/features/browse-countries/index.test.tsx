@@ -54,6 +54,23 @@ describe('CountryIndex', () => {
     expect(screen.getByLabelText('Country name')).toBeTruthy()
   })
 
+  it('shows the name-ordered fallback, not "No countries match", when the club counts join to no country', () => {
+    render(
+      <CountryIndex
+        countries={countries}
+        counts={{ pilots: new Map([[999, 5000]]), clubs: new Map([[999, 4]]) }}
+      />,
+    )
+
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Bouvet Island',
+      'Norway',
+      'Sweden',
+    ])
+    expect(screen.queryByText(/No countries match/)).toBeNull()
+    expect(screen.queryByText(/pilots,/)).toBeNull()
+  })
+
   it('filters by name case-insensitively, shows all on blank input, and says when nothing matches', () => {
     render(<CountryIndex countries={countries} counts={null} />)
     const input = screen.getByLabelText('Country name')

@@ -7,10 +7,6 @@ export type CountryRow = {
   clubs: number
 }
 
-function hasClubCounts(counts: CountryCounts | null): counts is CountryCounts {
-  return counts !== null && counts.clubs.size > 0
-}
-
 export type CountryListData =
   | { kind: 'ranked'; rows: CountryRow[] }
   | { kind: 'fallback'; countries: Country[] }
@@ -19,13 +15,16 @@ function byName(a: Country, b: Country): number {
   return a.name.localeCompare(b.name)
 }
 
-// Join on country_id only and show the rqtid=9 name. Without club counts (a=3 failed or
-// parsed empty) the result is a `fallback` listing every country by name, so unreadable a=3
-// markup never empties the page.
+function fallbackList(countries: Country[]): CountryListData {
+  return { kind: 'fallback', countries: [...countries].sort(byName) }
+}
+
+// Join on country_id only and show the rqtid=9 name. When counts are missing, or the join leaves
+// no country with clubs (a=3 parsed empty or keyed by ids matching no rqtid=9 country), the
+// result is a `fallback` listing every country by name, so unreadable or mis-keyed a=3 data
+// never empties the page.
 export function buildCountryRows(countries: Country[], counts: CountryCounts | null): CountryListData {
-  if (!hasClubCounts(counts)) {
-    return { kind: 'fallback', countries: [...countries].sort(byName) }
-  }
+  if (counts === null) return fallbackList(countries)
 
   const rows = countries
     .map((country) => ({
@@ -35,6 +34,8 @@ export function buildCountryRows(countries: Country[], counts: CountryCounts | n
     }))
     .filter((row) => row.clubs > 0)
     .sort((a, b) => b.pilots - a.pilots || b.clubs - a.clubs || byName(a, b))
+
+  if (rows.length === 0) return fallbackList(countries)
 
   return { kind: 'ranked', rows }
 }

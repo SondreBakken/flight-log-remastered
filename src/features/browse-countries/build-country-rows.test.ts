@@ -35,6 +35,7 @@ describe('buildCountryRows', () => {
 
   it.each([
     ['empty clubs map', { pilots: new Map([[1, 5]]), clubs: new Map<number, number>() }],
+    ['clubs keyed only by unknown ids', { pilots: new Map([[999, 5000]]), clubs: new Map([[999, 4]]) }],
     ['null counts', null],
   ])('falls back to every country in name order, without counts, for %s', (_label, counts) => {
     expect(buildCountryRows(countries, counts)).toEqual({
