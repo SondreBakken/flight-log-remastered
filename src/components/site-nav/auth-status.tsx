@@ -17,7 +17,8 @@ const MUTED_CLASSES = 'opacity-70'
 export default function AuthStatus() {
   const state = useSignedInUser()
 
-  if (state.kind === 'loading') return null
+  // 'error' hides the status like 'loading': Better Auth refetches the session on focus and reconnect.
+  if (state.kind === 'loading' || state.kind === 'error') return null
 
   if (state.kind === 'signed-out') {
     return (

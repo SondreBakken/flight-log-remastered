@@ -19,6 +19,15 @@ describe('CommentComposer', () => {
     expect(screen.queryByLabelText('Add a comment')).toBeNull()
   })
 
+  it('renders nothing when the session lookup failed', () => {
+    mockUseSignedInUser.mockReturnValue({ kind: 'error' })
+
+    render(<CommentComposer tripId={1} />)
+
+    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull()
+    expect(screen.queryByLabelText('Add a comment')).toBeNull()
+  })
+
   it('shows a sign-in prompt, not the form, when there is no session', () => {
     mockUseSignedInUser.mockReturnValue({ kind: 'signed-out' })
 

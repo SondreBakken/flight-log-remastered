@@ -22,6 +22,26 @@ describe('useSignedInUser', () => {
     expect(renderHook(() => useSignedInUser()).result.current).toEqual({ kind: 'signed-out' })
   })
 
+  it('is an error when the session request failed and no session is held', () => {
+    mockUseSession.mockReturnValue({ data: null, isPending: false, error: new Error('get-session failed') })
+
+    expect(renderHook(() => useSignedInUser()).result.current).toEqual({ kind: 'error' })
+  })
+
+  it('stays signed in when a refetch failed while a session was already held', () => {
+    mockUseSession.mockReturnValue({
+      data: { user: { id: 'user-1', email: 'pilot@example.com' }, session: { id: 'session-1' } },
+      isPending: false,
+      error: new Error('get-session failed'),
+    })
+
+    expect(renderHook(() => useSignedInUser()).result.current).toEqual({
+      kind: 'signed-in',
+      userId: 'user-1',
+      email: 'pilot@example.com',
+    })
+  })
+
   it("is signed in with the session user's id and email", () => {
     mockUseSession.mockReturnValue({
       data: { user: { id: 'user-1', email: 'pilot@example.com' }, session: { id: 'session-1' } },
