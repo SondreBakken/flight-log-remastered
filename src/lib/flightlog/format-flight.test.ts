@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Flight } from './types'
-import { MISSING_VALUE, formatFlightDistance, formatDecimalHours, formatFlightDuration, formatHours, formatTrackDuration } from './format-flight'
+import { MISSING_VALUE, formatFlightDistance, formatDecimalHours, formatFlightDuration, formatHours, formatKm, formatMetresAsKm, formatTrackDuration } from './format-flight'
 
 const baseFlight: Flight = {
   tripId: 1,
@@ -16,6 +16,52 @@ const baseFlight: Flight = {
   openDistanceKm: null,
   note: null,
 }
+
+describe('formatKm', () => {
+  it.each([
+    [1.15, '1.2'],
+    [12.35, '12.4'],
+    [8.35, '8.4'],
+    [1.05, '1.1'],
+    [0.25, '0.3'],
+    [0, '0.0'],
+    [0.05, '0.1'],
+    [0.04, '0.0'],
+    [391.5, '391.5'],
+    [12.3456, '12.3'],
+    [1.2349, '1.2'],
+  ])('renders %s km as %s', (km, expected) => {
+    expect(formatKm(km)).toBe(expected)
+  })
+})
+
+describe('formatMetresAsKm', () => {
+  it.each([
+    [1150, '1.2'],
+    [12350, '12.4'],
+    [1250, '1.3'],
+    [0, '0.0'],
+    [49.9, '0.0'],
+    [50, '0.1'],
+    [111194.9, '111.2'],
+  ])('renders %s m as %s', (metres, expected) => {
+    expect(formatMetresAsKm(metres)).toBe(expected)
+  })
+})
+
+describe('formatFlightDistance', () => {
+  it('rounds a half-tenth distance up', () => {
+    expect(formatFlightDistance({ ...baseFlight, distanceKm: 1.15 })).toBe('1.2 km')
+  })
+
+  it('falls back to the open distance and rounds it the same way', () => {
+    expect(formatFlightDistance({ ...baseFlight, distanceKm: null, openDistanceKm: 12.35 })).toBe('12.4 km')
+  })
+
+  it('renders MISSING_VALUE when both distances are null', () => {
+    expect(formatFlightDistance(baseFlight)).toBe(MISSING_VALUE)
+  })
+})
 
 describe('formatFlightDuration', () => {
   it('renders a single-flight row\'s duration unmodified', () => {
